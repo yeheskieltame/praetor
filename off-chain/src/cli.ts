@@ -1,127 +1,188 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import { createGiftCardContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
-
-// Runnable entry point for `just dev` / `npm start` and the `create` / `redeem`
-// commands. It submits real transactions when the blueprint is bundled and the
-// required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
+// Praetor command line. Reads ../.env and .env.local (see .env.example).
 //
-//   npm start                       # status: blueprint + env readiness
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+//   npx tsx src/cli.ts status
+//   npx tsx src/cli.ts deploy                         # writes ../deployments/<network>.json
+//   npx tsx src/cli.ts price <feedId>
+//   npx tsx src/cli.ts faucet <address> <tUSD>
+//   npx tsx src/cli.ts deposit <tUSD> | withdraw <shares>
+//   npx tsx src/cli.ts open <feedId> <long|short> <margin tUSD> <leverage>
+//   npx tsx src/cli.ts positions
+//   npx tsx src/cli.ts close <txHash#index> | liquidate <txHash#index>
+//   npx tsx src/cli.ts keeper [intervalSeconds]       # liquidates unhealthy positions
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-function printStatus(): void {
-  if (!hasBundledBlueprint()) {
-    console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
-    return;
+import { hasBundledBlueprint } from "./blueprint.js";
+import { isLiquidatable, pnl } from "./math.js";
+import { createProvider, createWallet, fetchPrice, loadEnv, resolveNetwork, signPrice, verificationKeyFromSeed } from "./node.js";
+import { DEFAULT_MARKETS, deploymentFromJson, deploymentToJson, Praetor } from "./praetor.js";
+
+const TUSD = 1_000_000n;
+const toUnits = (s: string) => BigInt(Math.round(Number(s) * 1_000_000));
+const fmt = (n: bigint) => (Number(n) / Number(TUSD)).toLocaleString("en-US", { maximumFractionDigits: 6 });
+
+async function setup() {
+  const loaded = loadEnv();
+  if (!loaded.ok) {
+    console.error("Missing configuration (see .env.example):");
+    for (const m of loaded.missing) console.error(`  - ${m}`);
+    process.exit(1);
   }
-
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
-
-  const env = loadEnv();
-  if (env.ok) {
-    console.log("Environment ready.");
-    console.log("Run a transaction:");
-    console.log("  npx tsx src/cli.ts create <tokenName> <lovelace>");
-    console.log("  npx tsx src/cli.ts redeem <createTxHash>");
-  } else {
-    console.log("To submit transactions, set the following (see .env.example):");
-    for (const key of env.missing) console.log(`  - ${key}`);
-  }
+  const { env } = loaded;
+  const provider = createProvider(env.provider);
+  const wallet = await createWallet(env, provider);
+  const network = await resolveNetwork(env, provider);
+  const name = env.provider.kind === "yaci" ? "devnet" : env.network;
+  const file = `../deployments/${name}.json`;
+  return { env, provider, wallet, network, file };
 }
 
-function requireEnv() {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
-    );
-  }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
-  return env.env;
+function oracleSeed(): string {
+  const seed = (process.env.ORACLE_SIGNER_SEED ?? "").trim();
+  if (!seed) throw new Error("ORACLE_SIGNER_SEED (32 bytes hex) is required for the signed oracle");
+  return seed;
 }
 
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const env = requireEnv();
-  const { contract, wallet, provider } = await createGiftCardContractFromEnv({ env });
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Once it is confirmed on chain, redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
+async function signedPrice(feedId: number) {
+  const p = await fetchPrice(feedId);
+  return signPrice(oracleSeed(), p);
 }
 
-async function redeem(createTxHash: string): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createGiftCardContractFromEnv({ env });
+async function load() {
+  const s = await setup();
+  if (!existsSync(s.file)) throw new Error(`${s.file} not found: run \`deploy\` first`);
+  const deployment = deploymentFromJson(readFileSync(s.file, "utf8"));
+  return { ...s, praetor: new Praetor({ provider: s.provider, network: s.network, wallet: s.wallet, deployment }) };
+}
 
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
-  }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
+async function submit(built: { sign(): Promise<unknown>; submit(): Promise<unknown>; txHash: string }) {
   await built.sign();
   await built.submit();
-  const { txHash } = built;
-
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
+  console.log(`submitted ${built.txHash}`);
+  return built.txHash;
 }
 
-async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
+async function waitFor(provider: { fetchUTxOs(h: string): Promise<unknown[]> }, txHash: string) {
+  for (let i = 0; i < 180; i++) {
+    try {
+      if ((await provider.fetchUTxOs(txHash)).length > 0) return;
+    } catch {
+      // not yet indexed
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error(`${txHash} not confirmed`);
+}
 
-  switch (command) {
-    case undefined:
-    case "status":
-      printStatus();
-      break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
+function parseRef(s: string) {
+  const [txHash, ix] = s.split("#");
+  return { txHash, outputIndex: Number(ix ?? 0) };
+}
+
+async function findPosition(praetor: Praetor, refStr: string) {
+  const r = parseRef(refStr);
+  const p = (await praetor.positions()).find((x) => x.utxo.input.txHash === r.txHash && x.utxo.input.outputIndex === r.outputIndex);
+  if (!p) throw new Error(`position ${refStr} not found`);
+  return p;
+}
+
+async function main() {
+  const [cmd, ...args] = process.argv.slice(2);
+  switch (cmd ?? "status") {
+    case "status": {
+      console.log(`blueprint bundled: ${hasBundledBlueprint()}`);
+      const env = loadEnv();
+      console.log(env.ok ? `environment ready (${env.env.network}, ${env.env.provider.kind})` : `missing: ${env.missing.join(", ")}`);
+      return;
+    }
+    case "deploy": {
+      const s = await setup();
+      const deployment = await Praetor.deploy({
+        provider: s.provider,
+        network: s.network,
+        wallet: s.wallet,
+        networkId: s.env.networkId,
+        oracle: { kind: "signed", vk: verificationKeyFromSeed(oracleSeed()) },
+        markets: DEFAULT_MARKETS,
+        initialLiquidity: 10_000n * TUSD,
+        faucetSupply: 1_000_000_000n * TUSD,
+        applyDelayMs: 600_000,
+        onTx: async (h) => {
+          console.log(`  tx ${h}`);
+          await waitFor(s.provider, h);
+        },
+      });
+      mkdirSync("../deployments", { recursive: true });
+      writeFileSync(s.file, deploymentToJson(deployment));
+      console.log(`deployed → ${s.file}`);
+      return;
+    }
+    case "price": {
+      const p = await fetchPrice(Number(args[0]));
+      console.log(`${p.feedId}: ${Number(p.mantissa) * 10 ** p.expo} (${p.source}, ${new Date(Number(p.timestampMs)).toISOString()})`);
+      return;
+    }
+    case "faucet": {
+      const { praetor } = await load();
+      await submit(await praetor.faucet(toUnits(args[1]), args[0]));
+      return;
+    }
+    case "deposit": {
+      const { praetor } = await load();
+      await submit(await praetor.deposit(toUnits(args[0])));
+      return;
+    }
+    case "withdraw": {
+      const { praetor } = await load();
+      await submit(await praetor.withdraw(toUnits(args[0])));
+      return;
+    }
+    case "open": {
+      const { praetor } = await load();
+      const [feed, side, margin, lev] = args;
+      if (side !== "long" && side !== "short") throw new Error("side must be long or short");
+      const price = await signedPrice(Number(feed));
+      await submit(await praetor.open({ feedId: Number(feed), side, margin: toUnits(margin), leverage: Number(lev), price }));
+      return;
+    }
+    case "positions": {
+      const { praetor } = await load();
+      for (const { utxo, datum } of await praetor.positions()) {
+        console.log(`${utxo.input.txHash}#${utxo.input.outputIndex}  ${datum.side} feed ${datum.feedId}  margin ${fmt(datum.margin)}  notional ${fmt(datum.notional)}`);
       }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
+      return;
+    }
+    case "close":
+    case "liquidate": {
+      const { praetor } = await load();
+      const pos = await findPosition(praetor, args[0]);
+      const price = await signedPrice(pos.datum.feedId);
+      await submit(cmd === "close" ? await praetor.close(pos.utxo, price) : await praetor.liquidate(pos.utxo, price));
+      return;
+    }
+    case "keeper": {
+      const { praetor } = await load();
+      const every = Number(args[0] ?? 0);
+      do {
+        for (const pos of await praetor.positions()) {
+          const price = await signedPrice(pos.datum.feedId).catch(() => null);
+          if (!price) continue;
+          const move = pnl(pos.datum.side, pos.datum.notional, pos.datum.entry, price);
+          if (isLiquidatable(pos.datum.margin, move, pos.datum.notional, pos.datum.maintMarginBps)) {
+            console.log(`liquidating ${pos.utxo.input.txHash}#${pos.utxo.input.outputIndex}`);
+            await submit(await praetor.liquidate(pos.utxo, price)).catch((e) => console.error(String(e)));
+          }
+        }
+        if (every > 0) await new Promise((r) => setTimeout(r, every * 1000));
+      } while (every > 0);
+      return;
+    }
     default:
-      throw new Error(`Unknown command "${command}". Use: status | create | redeem`);
+      console.error(`unknown command: ${cmd}`);
+      process.exit(1);
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });

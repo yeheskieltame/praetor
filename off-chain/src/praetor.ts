@@ -1,0 +1,492 @@
+// Praetor transaction builders (browser-safe: no Node-only imports).
+//
+// A deployment is: a test stablecoin (native script, devnet/preprod only), a
+// ContractsLibrary Settings instance holding the PraetorConfig, the `praetor`
+// validator parameterised by (seed, settings policy, oracle) and published as a
+// reference script, and the pool UTxO. Every builder returns an UNSIGNED
+// BuiltTx: `await built.sign(); await built.submit()`.
+import {
+  applyParamsToScript,
+  deserializeAddress,
+  deserializeDatum,
+  guard,
+  type IFetcher,
+  type ISubmitter,
+  mint,
+  type NativeScript,
+  type NetworkInput,
+  output,
+  pubKeyAddress,
+  referenceInput,
+  resolveNativeScriptHash,
+  resolveScriptHash,
+  serializeAddressObj,
+  spend,
+  stringToHex,
+  TxBuilder,
+  type TxWallet,
+  type UTxO,
+  validity,
+} from "@meshsdk/core";
+import {
+  launchParts,
+  SETTINGS_TOKEN_NAME,
+  settingsScript,
+  settingsScriptAddress,
+} from "@contracts-library/meshjs";
+
+import { praetorCode } from "./blueprint.js";
+import {
+  configToData,
+  datumKind,
+  launchPoolRedeemer,
+  type Market,
+  type OracleSource,
+  type OutRef,
+  outRefToData,
+  type PoolAction,
+  type PoolDatum,
+  poolDatumFromJson,
+  poolDatumToData,
+  poolOpRedeemer,
+  poolSpendRedeemer,
+  type PositionDatum,
+  positionDatumFromJson,
+  positionDatumToData,
+  positionSpendRedeemer,
+  type PraetorConfig,
+} from "./data.js";
+import { bps, pnl, type Side, settleClose, settleLiquidation } from "./math.js";
+import type { SignedPrice } from "./oracle.js";
+
+export const PLUTUS = "V3" as const;
+export const POOL_NFT = stringToHex("POOL");
+export const LP_TOKEN = stringToHex("PLP");
+export const STABLE_NAME = stringToHex("tUSD");
+
+/** 24/7 markets first so the app is tryable on weekends; agricultural feeds trade in exchange hours. */
+export const DEFAULT_MARKETS: Market[] = [
+  { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+];
+
+export type Deployment = {
+  networkId: 0 | 1;
+  stable: { policyId: string; assetName: string; keyHash: string };
+  settings: { policyId: string; address: string };
+  pool: { seed: OutRef; policyId: string; address: string; refScript: OutRef };
+  oracle: OracleSource;
+  config: PraetorConfig;
+};
+
+export type PraetorProvider = IFetcher & ISubmitter;
+
+export type PoolState = { utxo: UTxO; datum: PoolDatum; stable: bigint };
+export type PositionState = { utxo: UTxO; datum: PositionDatum };
+
+const quantity = (u: UTxO, unit: string): bigint =>
+  BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+
+const ref = (u: UTxO): OutRef => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
+
+function bumpOi(pd: PoolDatum, feedId: number, side: Side, delta: bigint): PoolDatum["oi"] {
+  const bump = (e: PoolDatum["oi"][number]) =>
+    side === "long" ? { ...e, long: e.long + delta } : { ...e, short: e.short + delta };
+  return pd.oi.some((e) => e.feedId === feedId)
+    ? pd.oi.map((e) => (e.feedId === feedId ? bump(e) : e))
+    : [...pd.oi, bump({ feedId, long: 0n, short: 0n })];
+}
+
+export function praetorScriptCbor(seed: OutRef, settingsPolicy: string, oracle: OracleSource): string {
+  return applyParamsToScript(praetorCode(), [outRefToData(seed), settingsPolicy, oracleToParam(oracle)], "Mesh");
+}
+
+function oracleToParam(o: OracleSource) {
+  // Same encoding as data.ts `oracleToData`, inlined to keep params explicit.
+  return o.kind === "pyth"
+    ? { alternative: 0, fields: [o.policy] }
+    : { alternative: 1, fields: [o.vk] };
+}
+
+export class Praetor {
+  readonly deployment: Deployment;
+  private readonly provider: PraetorProvider;
+  private readonly wallet: TxWallet;
+  private readonly builder: TxBuilder;
+
+  constructor(input: { provider: PraetorProvider; network: NetworkInput; wallet: TxWallet; deployment: Deployment }) {
+    this.provider = input.provider;
+    this.wallet = input.wallet;
+    this.deployment = input.deployment;
+    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+  }
+
+  // ---------------------------------------------------------------- units
+
+  get stableUnit() {
+    return this.deployment.stable.policyId + this.deployment.stable.assetName;
+  }
+  get poolUnit() {
+    return this.deployment.pool.policyId + POOL_NFT;
+  }
+  get lpUnit() {
+    return this.deployment.pool.policyId + LP_TOKEN;
+  }
+  market(feedId: number): Market {
+    const m = this.deployment.config.markets.find((x) => x.feedId === feedId);
+    if (!m) throw new Error(`feed ${feedId} is not a Praetor market`);
+    return m;
+  }
+
+  // ---------------------------------------------------------------- reads
+
+  private async scriptUtxos(): Promise<UTxO[]> {
+    return this.provider.fetchAddressUTxOs(this.deployment.pool.address);
+  }
+
+  async readPool(): Promise<PoolState> {
+    const utxo = (await this.scriptUtxos()).find((u) => quantity(u, this.poolUnit) === 1n);
+    if (!utxo?.output.plutusData) throw new Error("pool UTxO not found");
+    return {
+      utxo,
+      datum: poolDatumFromJson(deserializeDatum(utxo.output.plutusData)),
+      stable: quantity(utxo, this.stableUnit),
+    };
+  }
+
+  async positions(owner?: string): Promise<PositionState[]> {
+    const out: PositionState[] = [];
+    for (const u of await this.scriptUtxos()) {
+      if (!u.output.plutusData || quantity(u, this.poolUnit) === 1n) continue;
+      const json = deserializeDatum(u.output.plutusData);
+      if (datumKind(json) !== "position") continue;
+      const datum = positionDatumFromJson(json);
+      if (!owner || datum.owner === owner) out.push({ utxo: u, datum });
+    }
+    return out;
+  }
+
+  private async settingsUtxo(): Promise<UTxO> {
+    const unit = this.deployment.settings.policyId + SETTINGS_TOKEN_NAME;
+    const utxos = await this.provider.fetchAddressUTxOs(this.deployment.settings.address);
+    const u = utxos.find((x) => quantity(x, unit) === 1n);
+    if (!u) throw new Error("settings UTxO not found");
+    return u;
+  }
+
+  private async refScript() {
+    const [u] = await this.provider.fetchUTxOs(
+      this.deployment.pool.refScript.txHash,
+      this.deployment.pool.refScript.outputIndex,
+    );
+    if (!u) throw new Error("reference script UTxO not found");
+    return { reference: u, version: PLUTUS };
+  }
+
+  async ownerKeyHash(): Promise<string> {
+    return deserializeAddress(await this.wallet.getChangeAddress()).pubKeyHash;
+  }
+
+  // ---------------------------------------------------------------- shared parts
+
+  private async poolParts(pool: PoolState, action: PoolAction, price: SignedPrice | null, next: PoolDatum, stableOut: bigint) {
+    const script = await this.refScript();
+    return [
+      spend.plutus({
+        utxo: pool.utxo,
+        script,
+        redeemer: { data: poolSpendRedeemer(action, price) },
+        datum: "inline",
+        label: "pool-in",
+      }),
+      referenceInput({ utxo: await this.settingsUtxo() }),
+      output({
+        address: this.deployment.pool.address,
+        value: { [this.stableUnit]: stableOut, [this.poolUnit]: 1n },
+        datum: { type: "inline", data: poolDatumToData(next) },
+        label: "pool",
+      }),
+    ];
+  }
+
+  private stableOutput(address: string, amount: bigint, tag: OutRef, label: string) {
+    return amount > 0n
+      ? [output({ address, value: { [this.stableUnit]: amount }, datum: { type: "inline", data: outRefToData(tag) }, label })]
+      : [];
+  }
+
+  private window() {
+    const now = Date.now();
+    return validity({ from: now - 30_000, until: now + 90_000 });
+  }
+
+  // ---------------------------------------------------------------- LP
+
+  async deposit(amount: bigint) {
+    const pool = await this.readPool();
+    const nav = pool.stable + pool.datum.reserved;
+    const shares = pool.datum.shares === 0n ? amount : (amount * pool.datum.shares) / nav;
+    const script = await this.refScript();
+    return this.builder.build(
+      [
+        ...(await this.poolParts(pool, { kind: "deposit", amount }, null, { ...pool.datum, shares: pool.datum.shares + shares }, pool.stable + amount)),
+        mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [LP_TOKEN]: shares } }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  async withdraw(shares: bigint) {
+    const pool = await this.readPool();
+    const nav = pool.stable + pool.datum.reserved;
+    const pay = (shares * nav) / pool.datum.shares;
+    const script = await this.refScript();
+    return this.builder.build(
+      [
+        ...(await this.poolParts(pool, { kind: "withdraw", shares }, null, { ...pool.datum, shares: pool.datum.shares - shares }, pool.stable - pay)),
+        mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [LP_TOKEN]: -shares } }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  // ---------------------------------------------------------------- trading
+
+  async open(p: { feedId: number; side: Side; margin: bigint; leverage: number; price: SignedPrice }) {
+    const market = this.market(p.feedId);
+    const cfg = this.deployment.config;
+    const pool = await this.readPool();
+    const owner = await this.ownerKeyHash();
+    const notional = p.margin * BigInt(p.leverage);
+    const reserve = bps(notional, market.maxGainBps);
+    const fee = bps(notional, market.openFeeBps);
+    const treasuryCut = bps(fee, cfg.protocolFeeShareBps);
+    const position: PositionDatum = {
+      owner,
+      feedId: p.feedId,
+      side: p.side,
+      entry: { mantissa: p.price.mantissa, expo: p.price.expo },
+      notional,
+      margin: p.margin,
+      reserve,
+      maintMarginBps: market.maintMarginBps,
+      closeFeeBps: market.closeFeeBps,
+      liqFeeBps: market.liqFeeBps,
+      maxStalenessMs: market.maxStalenessMs,
+    };
+    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved + reserve, oi: bumpOi(pool.datum, p.feedId, p.side, notional) };
+    const positionName = pool.utxo.input.txHash;
+    const script = await this.refScript();
+    return this.builder.build(
+      [
+        ...(await this.poolParts(pool, { kind: "open", feedId: p.feedId, side: p.side, margin: p.margin, leverage: p.leverage, owner }, p.price, next, pool.stable - reserve + fee - treasuryCut)),
+        mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [positionName]: 1n } }),
+        output({
+          address: this.deployment.pool.address,
+          value: { [this.stableUnit]: p.margin + reserve, [this.deployment.pool.policyId + positionName]: 1n },
+          datum: { type: "inline", data: positionDatumToData(position) },
+          label: "position",
+        }),
+        ...this.stableOutput(cfg.treasury, treasuryCut, ref(pool.utxo), "treasury"),
+        guard.pubKey({ keyHash: owner }),
+        this.window(),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  private async settle(position: UTxO, price: SignedPrice, kind: "close" | "liquidate") {
+    const cfg = this.deployment.config;
+    const pool = await this.readPool();
+    const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
+    const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
+    const tag = ref(position);
+    const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
+    let toPool: bigint;
+    let extra: ReturnType<typeof output>[] = [];
+    if (kind === "close") {
+      const [toTrader, feeTaken, back] = settleClose(ps.margin, ps.reserve, move, bps(ps.notional, ps.closeFeeBps));
+      const treasuryCut = bps(feeTaken, cfg.protocolFeeShareBps);
+      toPool = back + feeTaken - treasuryCut;
+      extra = [
+        ...this.stableOutput(await this.wallet.getChangeAddress(), toTrader, tag, "owner"),
+        ...this.stableOutput(cfg.treasury, treasuryCut, tag, "treasury"),
+      ];
+    } else {
+      const [toTrader, , back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
+      toPool = back;
+      extra = this.stableOutput(ownerAddress, toTrader, tag, "owner");
+    }
+    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved - ps.reserve, oi: bumpOi(pool.datum, ps.feedId, ps.side, -ps.notional) };
+    const positionName = position.output.amount.find((a) => a.unit.startsWith(this.deployment.pool.policyId))!.unit.slice(56);
+    const script = await this.refScript();
+    return this.builder.build(
+      [
+        ...(await this.poolParts(pool, { kind }, price, next, pool.stable + toPool)),
+        spend.plutus({ utxo: position, script, redeemer: { data: positionSpendRedeemer() }, datum: "inline", label: "position-in" }),
+        mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [positionName]: -1n } }),
+        ...extra,
+        ...(kind === "close" ? [guard.pubKey({ keyHash: ps.owner })] : []),
+        this.window(),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  close(position: UTxO, price: SignedPrice) {
+    return this.settle(position, price, "close");
+  }
+
+  liquidate(position: UTxO, price: SignedPrice) {
+    return this.settle(position, price, "liquidate");
+  }
+
+  /** Mint test stablecoin to `to` (deployer wallet only: the policy is its key). */
+  async faucet(amount: bigint, to: string) {
+    return this.builder.build(
+      [
+        mint.native({ script: stableScript(this.deployment.stable.keyHash), assets: { [this.deployment.stable.assetName]: amount } }),
+        output({ address: to, value: { [this.stableUnit]: amount } }),
+      ],
+      { payer: this.wallet },
+    );
+  }
+
+  // ---------------------------------------------------------------- deploy
+
+  static async deploy(o: {
+    provider: PraetorProvider;
+    network: NetworkInput;
+    wallet: TxWallet;
+    oracle: OracleSource;
+    markets: Market[];
+    initialLiquidity: bigint;
+    faucetSupply: bigint;
+    applyDelayMs: number;
+    networkId?: 0 | 1;
+    treasury?: string;
+    onTx: (txHash: string) => Promise<unknown>;
+  }): Promise<Deployment> {
+    const networkId = o.networkId ?? 0;
+    const builder = new TxBuilder({ network: o.network, provider: o.provider });
+    const me = await o.wallet.getChangeAddress();
+    const keyHash = deserializeAddress(me).pubKeyHash;
+    const send = async (built: { sign(): Promise<unknown>; submit(): Promise<unknown>; txHash: string }) => {
+      await built.sign();
+      await built.submit();
+      await o.onTx(built.txHash);
+      return built.txHash;
+    };
+
+    // 1. Test stablecoin minted to the deployer, plus two pure-ADA outputs that
+    //    become the one-shot seeds of the Settings NFT and of the pool.
+    const stablePolicy = resolveNativeScriptHash(stableScript(keyHash));
+    const seedLovelace = 5_000_000n;
+    const mintTx = await send(
+      await builder.build(
+        [
+          mint.native({ script: stableScript(keyHash), assets: { [STABLE_NAME]: o.faucetSupply } }),
+          output({ address: me, value: { [stablePolicy + STABLE_NAME]: o.faucetSupply } }),
+          output({ address: me, value: { lovelace: seedLovelace }, label: "settings-seed" }),
+          output({ address: me, value: { lovelace: seedLovelace }, label: "pool-seed" }),
+        ],
+        { payer: o.wallet },
+      ),
+    );
+
+    // 2. ContractsLibrary Settings instance holding the PraetorConfig.
+    const config: PraetorConfig = {
+      stablePolicy,
+      stableName: STABLE_NAME,
+      treasury: o.treasury ?? me,
+      protocolFeeShareBps: 2000,
+      minMargin: 10_000_000n,
+      markets: o.markets,
+    };
+    const seeds = (await o.provider.fetchUTxOs(mintTx)).filter(
+      (u) => u.output.amount.length === 1 && BigInt(u.output.amount[0].quantity) === seedLovelace,
+    );
+    if (seeds.length < 2) throw new Error("seed outputs of the first deploy transaction not found");
+    const [settingsSeed, poolSeed] = seeds;
+    const auth = { kind: "key" as const, hash: keyHash };
+    const sScript = settingsScript({ seedUtxo: settingsSeed.input, proposeAuth: auth, applyAuth: auth, applyDelay: o.applyDelayMs, settingsTokenName: SETTINGS_TOKEN_NAME });
+    await send(
+      await builder.build(
+        launchParts({ script: sScript, seedUtxo: settingsSeed, datum: { current: configToData(config), next: null, nextApply: null }, applyAuth: auth, networkId, minUtxoLovelace: 5_000_000n }),
+        { payer: o.wallet, canSelect: (u) => !(u.txHash === poolSeed.input.txHash && u.outputIndex === poolSeed.input.outputIndex) },
+      ),
+    );
+    const settingsPolicy = resolveScriptHash(sScript.code, sScript.version);
+
+    // 3. The parameterised praetor validator, published as a reference script.
+    const seed = ref(poolSeed);
+    const code = praetorScriptCbor(seed, settingsPolicy, o.oracle);
+    const policyId = resolveScriptHash(code, PLUTUS);
+    const poolAddress = builder.scriptAddress({ code, version: PLUTUS });
+    const refTx = await send(
+      await builder.build([output({ address: me, value: {}, scriptRef: { code, version: PLUTUS }, label: "ref" })], {
+        payer: o.wallet,
+        canSelect: (u) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex),
+      }),
+    );
+    const refOutputs = await o.provider.fetchUTxOs(refTx);
+    const refUtxo = refOutputs.find((u) => u.output.scriptRef);
+    if (!refUtxo) throw new Error("reference script output not found");
+
+    const deployment: Deployment = {
+      networkId,
+      stable: { policyId: stablePolicy, assetName: STABLE_NAME, keyHash },
+      settings: { policyId: settingsPolicy, address: settingsScriptAddress(sScript, networkId) },
+      pool: { seed, policyId, address: poolAddress, refScript: ref(refUtxo) },
+      oracle: o.oracle,
+      config,
+    };
+
+    // 4. Launch the pool: spend the seed, mint POOL + initial LP shares.
+    const praetor = new Praetor({ provider: o.provider, network: o.network, wallet: o.wallet, deployment });
+    const settingsUtxo = await praetor.settingsUtxo();
+    await send(
+      await builder.build(
+        [
+          spend.pubKey({ utxo: poolSeed }),
+          referenceInput({ utxo: settingsUtxo }),
+          mint.plutus({
+            script: { reference: refUtxo, version: PLUTUS },
+            policyId,
+            redeemer: { data: launchPoolRedeemer() },
+            assets: { [POOL_NFT]: 1n, [LP_TOKEN]: o.initialLiquidity },
+          }),
+          output({
+            address: poolAddress,
+            value: { [stablePolicy + STABLE_NAME]: o.initialLiquidity, [policyId + POOL_NFT]: 1n },
+            datum: { type: "inline", data: poolDatumToData({ shares: o.initialLiquidity, reserved: 0n, oi: [] }) },
+          }),
+        ],
+        { payer: o.wallet },
+      ),
+    );
+    return deployment;
+  }
+}
+
+export function stableScript(keyHash: string): NativeScript {
+  return { type: "sig", keyHash };
+}
+
+/** JSON-safe form of a deployment (bigints as strings), and back. */
+export function deploymentToJson(d: Deployment): string {
+  return JSON.stringify(d, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2);
+}
+
+export function deploymentFromJson(s: string): Deployment {
+  const d = JSON.parse(s);
+  d.config.minMargin = BigInt(d.config.minMargin);
+  for (const m of d.config.markets) m.maxOi = BigInt(m.maxOi);
+  return d as Deployment;
+}

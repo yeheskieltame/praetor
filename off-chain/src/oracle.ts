@@ -75,7 +75,7 @@ async function fetchPublic(feedId: number): Promise<MarketPrice> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`;
   const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
   if (!res.ok) throw new Error(`public price source returned HTTP ${res.status} for ${symbol}`);
-  const meta = (await res.json())?.chart?.result?.[0]?.meta;
+  const meta = ((await res.json()) as any)?.chart?.result?.[0]?.meta;
   const value = Number(meta?.regularMarketPrice);
   const tsSec = Number(meta?.regularMarketTime);
   if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(tsSec)) throw new Error(`no price for ${symbol}`);
@@ -96,7 +96,7 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
     }),
   });
   if (!res.ok) throw new Error(`Pyth Lazer returned HTTP ${res.status}`);
-  const body = await res.json();
+  const body = (await res.json()) as any;
   const feed = body?.parsed?.priceFeeds?.find((f: { priceFeedId: number }) => f.priceFeedId === feedId);
   if (!feed?.price) throw new Error(`Pyth Lazer has no price for feed ${feedId}`);
   return {

@@ -1,9 +1,7 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
-//
-//   import { GiftCardContract, getGiftCardValidators } from "praetor-off-chain";
-//
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables) live behind the "praetor-off-chain/node"
-// subpath so they never reach a browser bundle.
-export * from "./contract.js";
+// Library entry point (browser-safe): Praetor builders, datum codecs and the
+// settlement math mirror. Node-only helpers (env, providers, oracle signer)
+// live behind the "praetor-off-chain/node" subpath.
+export * from "./blueprint.js";
+export * from "./data.js";
+export * from "./math.js";
+export * from "./praetor.js";

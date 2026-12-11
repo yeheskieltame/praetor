@@ -1,7 +1,7 @@
 {
   "name": "praetor-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for praetor — importable as a library",
+  "description": "Praetor off-chain: transaction builders, datum codecs, oracle signer and CLI",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
