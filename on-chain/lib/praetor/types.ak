@@ -65,6 +65,7 @@ pub type PositionDatum {
   maint_margin_bps: Int,
   close_fee_bps: Int,
   liq_fee_bps: Int,
+  max_staleness_ms: Int,
 }
 
 pub type PraetorDatum {

@@ -1,0 +1,411 @@
+//// Pool and position validation logic of the `praetor` multivalidator.
+////
+//// One pool UTxO (identified by the `POOL` NFT) holds LP liquidity. Each open
+//// position is its own UTxO at the same script address, holding the trader's
+//// margin plus the reserve the pool set aside for the maximum gain, and a
+//// position NFT. All settlement logic runs in the pool spend; a position UTxO
+//// can only be spent together with the pool.
+
+use aiken/builtin
+use aiken/collection/dict
+use aiken/collection/list
+use aiken/crypto.{VerificationKeyHash, blake2b_224}
+use cardano/address.{Address, Script, VerificationKey}
+use cardano/assets.{
+  AssetName, Assets, PolicyId, from_asset, merge, quantity_of, tokens,
+  without_lovelace, zero,
+}
+use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
+use contracts_library/settings/types.{SettingsDatum} as settings_types
+use praetor/math
+use praetor/oracle.{OracleSource, SignedPrice, read_price}
+use praetor/types.{
+  Close, Deposit, LaunchPool, Liquidate, Long, Market, MintAction, Open,
+  OpenInterest, Pool, PoolAction, PoolDatum, PoolOp, Position, PositionDatum,
+  PraetorConfig, PraetorDatum, Short, Side, Withdraw,
+}
+
+pub type SpendRedeemer {
+  PoolSpend { action: PoolAction, price: Option<SignedPrice> }
+  PositionSpend
+}
+
+pub const pool_nft: AssetName = "POOL"
+
+pub const lp_token: AssetName = "PLP"
+
+/// Asset name of the ContractsLibrary Settings NFT ("settings").
+pub const settings_nft: AssetName = "settings"
+
+/// Position NFT name: unique because a pool input reference is spent once.
+pub fn position_name(pool_input: OutputReference) -> AssetName {
+  blake2b_224(builtin.serialise_data(pool_input))
+}
+
+// ------------------------------- SHARED HELPERS -------------------------------
+
+fn read_config(settings_policy: PolicyId, tx: Transaction) -> PraetorConfig {
+  expect Some(input) =
+    list.find(
+      tx.reference_inputs,
+      fn(i) { quantity_of(i.output.value, settings_policy, settings_nft) == 1 },
+    )
+  expect InlineDatum(raw) = input.output.datum
+  expect sd: SettingsDatum = raw
+  expect cfg: PraetorConfig = sd.current
+  cfg
+}
+
+fn stable_of(cfg: PraetorConfig, value: Assets) -> Int {
+  quantity_of(value, cfg.stable_policy, cfg.stable_name)
+}
+
+fn stable(cfg: PraetorConfig, n: Int) -> Assets {
+  from_asset(cfg.stable_policy, cfg.stable_name, n)
+}
+
+fn own_hash(own_ref: OutputReference, tx: Transaction) -> (Input, PolicyId) {
+  expect Some(input) = transaction.find_input(tx.inputs, own_ref)
+  expect Script(hash) = input.output.address.payment_credential
+  (input, hash)
+}
+
+/// The tokens this transaction mints/burns under `policy`.
+fn minted(tx: Transaction, policy: PolicyId) -> Assets {
+  tokens(tx.mint, policy)
+    |> dict.foldl(zero, fn(name, qty, acc) { merge(acc, from_asset(policy, name, qty)) })
+}
+
+/// Paid to `addr` at least `amount` stable, tagged with `tag` (anti double
+/// satisfaction). Nothing is required when `amount` is zero.
+fn paid_tagged(
+  cfg: PraetorConfig,
+  tx: Transaction,
+  addr: Address,
+  amount: Int,
+  tag: OutputReference,
+) -> Bool {
+  amount == 0 || list.any(
+    tx.outputs,
+    fn(o) {
+      o.address == addr && o.datum == InlineDatum(tag) && stable_of(
+        cfg,
+        o.value,
+      ) >= amount
+    },
+  )
+}
+
+fn paid_to_key_tagged(
+  cfg: PraetorConfig,
+  tx: Transaction,
+  key: VerificationKeyHash,
+  amount: Int,
+  tag: OutputReference,
+) -> Bool {
+  amount == 0 || list.any(
+    tx.outputs,
+    fn(o) {
+      o.address.payment_credential == VerificationKey(key) && o.datum == InlineDatum(
+        tag,
+      ) && stable_of(cfg, o.value) >= amount
+    },
+  )
+}
+
+fn find_market(cfg: PraetorConfig, feed_id: Int) -> Market {
+  expect Some(m) = list.find(cfg.markets, fn(m) { m.feed_id == feed_id })
+  m
+}
+
+fn bump_oi(
+  oi: List<OpenInterest>,
+  feed_id: Int,
+  side: Side,
+  delta: Int,
+) -> List<OpenInterest> {
+  let bump =
+    fn(e: OpenInterest) {
+      when side is {
+        Long -> OpenInterest { ..e, long: e.long + delta }
+        Short -> OpenInterest { ..e, short: e.short + delta }
+      }
+    }
+  if list.any(oi, fn(e) { e.feed_id == feed_id }) {
+    list.map(
+      oi,
+      fn(e) {
+        if e.feed_id == feed_id {
+          bump(e)
+        } else {
+          e
+        }
+      },
+    )
+  } else {
+    list.concat(oi, [bump(OpenInterest { feed_id, long: 0, short: 0 })])
+  }
+}
+
+fn side_oi(oi: List<OpenInterest>, feed_id: Int, side: Side) -> Int {
+  when list.find(oi, fn(e) { e.feed_id == feed_id }) is {
+    Some(e) ->
+      when side is {
+        Long -> e.long
+        Short -> e.short
+      }
+    None -> 0
+  }
+}
+
+// ------------------------------- SPEND ----------------------------------------
+
+pub fn spend(
+  _seed: OutputReference,
+  settings_policy: PolicyId,
+  oracle: OracleSource,
+  datum: Option<PraetorDatum>,
+  redeemer: SpendRedeemer,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  let (own_input, own) = own_hash(own_ref, tx)
+  when redeemer is {
+    PositionSpend -> {
+      // A position may only move together with the pool, which runs the rules.
+      expect Some(Position(_)) = datum
+      expect quantity_of(own_input.output.value, own, pool_nft) == 0
+      list.any(
+        tx.inputs,
+        fn(i) { quantity_of(i.output.value, own, pool_nft) == 1 },
+      )
+    }
+    PoolSpend { action, price } -> {
+      expect Some(Pool(pd)) = datum
+      expect quantity_of(own_input.output.value, own, pool_nft) == 1
+      let cfg = read_config(settings_policy, tx)
+      let own_address = own_input.output.address
+      // Other inputs at this script address are positions.
+      let others =
+        list.filter(
+          tx.inputs,
+          fn(i) {
+            i.output.address.payment_credential == Script(own) && i.output_reference != own_ref
+          },
+        )
+      expect Some(pool_out) =
+        list.find(
+          tx.outputs,
+          fn(o) {
+            o.address == own_address && quantity_of(o.value, own, pool_nft) == 1
+          },
+        )
+      expect InlineDatum(raw_out) = pool_out.datum
+      expect Pool(pd_out): PraetorDatum = raw_out
+      let free_in = stable_of(cfg, own_input.output.value)
+      let nav = free_in + pd.reserved
+      // The pool output carries exactly: stable + POOL (plus lovelace).
+      let pool_out_is =
+        fn(amount: Int) {
+          amount >= 0 && without_lovelace(pool_out.value) == (
+            stable(cfg, amount) |> merge(from_asset(own, pool_nft, 1))
+          )
+        }
+      when action is {
+        Deposit { amount } -> {
+          let s = math.shares_for_deposit(amount, pd.shares, nav)
+          and {
+            others == [],
+            amount > 0,
+            s > 0,
+            pool_out_is(free_in + amount),
+            pd_out == PoolDatum { ..pd, shares: pd.shares + s },
+            minted(tx, own) == from_asset(own, lp_token, s),
+          }
+        }
+        Withdraw { shares } -> {
+          let pay = math.payout_for_shares(shares, pd.shares, nav)
+          let left = pd.shares - shares
+          and {
+            others == [],
+            shares > 0,
+            left >= 0,
+            left > 0 || pd.reserved == 0,
+            pay <= free_in,
+            pool_out_is(free_in - pay),
+            pd_out == PoolDatum { ..pd, shares: left },
+            minted(tx, own) == from_asset(own, lp_token, -shares),
+          }
+        }
+        Open { feed_id, side, margin, leverage, owner } -> {
+          let market = find_market(cfg, feed_id)
+          let notional = margin * leverage
+          let reserve = math.bps(notional, market.max_gain_bps)
+          let fee = math.bps(notional, market.open_fee_bps)
+          let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
+          let entry =
+            read_price(oracle, tx, feed_id, market.max_staleness_ms, price)
+          let name = position_name(own_ref)
+          let expected_position =
+            PositionDatum {
+              owner,
+              feed_id,
+              side,
+              entry,
+              notional,
+              margin,
+              reserve,
+              maint_margin_bps: market.maint_margin_bps,
+              close_fee_bps: market.close_fee_bps,
+              liq_fee_bps: market.liq_fee_bps,
+              max_staleness_ms: market.max_staleness_ms,
+            }
+          let oi = bump_oi(pd.oi, feed_id, side, notional)
+          and {
+            others == [],
+            market.enabled,
+            leverage >= 1,
+            leverage <= market.max_leverage,
+            margin >= cfg.min_margin,
+            reserve <= free_in,
+            side_oi(oi, feed_id, side) <= market.max_oi,
+            list.has(tx.extra_signatories, owner),
+            pool_out_is(free_in - reserve + fee - treasury_cut),
+            pd_out == PoolDatum { ..pd, reserved: pd.reserved + reserve, oi },
+            minted(tx, own) == from_asset(own, name, 1),
+            list.any(
+              tx.outputs,
+              fn(o) {
+                o.address == own_address && without_lovelace(o.value) == (
+                  stable(cfg, margin + reserve)
+                    |> merge(from_asset(own, name, 1))
+                ) && o.datum == InlineDatum(Position(expected_position))
+              },
+            ),
+            paid_tagged(cfg, tx, cfg.treasury, treasury_cut, own_ref),
+          }
+        }
+        Close -> {
+          expect [pos_input] = others
+          let (ps, name) = read_position(pos_input, own)
+          let exit =
+            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price)
+          let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
+          let (to_trader, fee_taken, to_pool) =
+            math.settle_close(
+              ps.margin,
+              ps.reserve,
+              pnl,
+              math.bps(ps.notional, ps.close_fee_bps),
+            )
+          let treasury_cut = math.bps(fee_taken, cfg.protocol_fee_share_bps)
+          let tag = pos_input.output_reference
+          and {
+            list.has(tx.extra_signatories, ps.owner),
+            pool_out_is(free_in + to_pool + fee_taken - treasury_cut),
+            pd_out == settled(pd, ps),
+            minted(tx, own) == from_asset(own, name, -1),
+            paid_to_key_tagged(cfg, tx, ps.owner, to_trader, tag),
+            paid_tagged(cfg, tx, cfg.treasury, treasury_cut, tag),
+          }
+        }
+        Liquidate -> {
+          expect [pos_input] = others
+          let (ps, name) = read_position(pos_input, own)
+          let exit =
+            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price)
+          let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
+          let (to_trader, _to_liquidator, to_pool) =
+            math.settle_liquidation(
+              ps.margin,
+              ps.reserve,
+              pnl,
+              math.bps(ps.notional, ps.liq_fee_bps),
+            )
+          and {
+            math.is_liquidatable(
+              ps.margin,
+              pnl,
+              ps.notional,
+              ps.maint_margin_bps,
+            ),
+            pool_out_is(free_in + to_pool),
+            pd_out == settled(pd, ps),
+            minted(tx, own) == from_asset(own, name, -1),
+            paid_to_key_tagged(
+              cfg,
+              tx,
+              ps.owner,
+              to_trader,
+              pos_input.output_reference,
+            ),
+          }
+        }
+      }
+    }
+  }
+}
+
+/// Position datum and NFT name of a position input. The input must hold
+/// exactly one token of this policy, quantity 1, that is neither POOL nor PLP.
+fn read_position(input: Input, own: PolicyId) -> (PositionDatum, AssetName) {
+  expect [Pair(name, 1)] = tokens(input.output.value, own) |> dict.to_pairs
+  expect name != pool_nft && name != lp_token
+  expect InlineDatum(raw) = input.output.datum
+  expect Position(ps): PraetorDatum = raw
+  (ps, name)
+}
+
+fn settled(pd: PoolDatum, ps: PositionDatum) -> PoolDatum {
+  PoolDatum {
+    ..pd,
+    reserved: pd.reserved - ps.reserve,
+    oi: bump_oi(pd.oi, ps.feed_id, ps.side, -ps.notional),
+  }
+}
+
+// ------------------------------- MINT -----------------------------------------
+
+pub fn mint(
+  seed: OutputReference,
+  settings_policy: PolicyId,
+  redeemer: MintAction,
+  policy_id: PolicyId,
+  tx: Transaction,
+) -> Bool {
+  when redeemer is {
+    LaunchPool -> {
+      let cfg = read_config(settings_policy, tx)
+      expect Some(_) = transaction.find_input(tx.inputs, seed)
+      expect [Pair(_, initial)] =
+        tokens(tx.mint, policy_id)
+          |> dict.delete(pool_nft)
+          |> dict.to_pairs
+      and {
+        initial > 0,
+        minted(tx, policy_id) == (
+          from_asset(policy_id, pool_nft, 1)
+            |> merge(from_asset(policy_id, lp_token, initial))
+        ),
+        list.any(
+          tx.outputs,
+          fn(o) {
+            o.address.payment_credential == Script(policy_id) && without_lovelace(
+              o.value,
+            ) == (
+              stable(cfg, initial) |> merge(from_asset(policy_id, pool_nft, 1))
+            ) && o.datum == InlineDatum(
+              Pool(PoolDatum { shares: initial, reserved: 0, oi: [] }),
+            )
+          },
+        ),
+      }
+    }
+    // Amounts are enforced by the pool spend, which must run in the same tx.
+    PoolOp ->
+      list.any(
+        tx.inputs,
+        fn(i) { quantity_of(i.output.value, policy_id, pool_nft) == 1 },
+      )
+  }
+}

@@ -1,0 +1,757 @@
+//// Scenario tests for the pool/position validator logic (`praetor/pool`).
+//// Numbers (base units, 6 decimals):
+////   pool 1_000 tUSD / 1_000 shares; trader margin 100 × 5 = 500 notional;
+////   reserve 50% of notional = 250; open/close fee 10 bps = 0.5;
+////   protocol share 20% of fees; liquidation fee 1% = 5; maintenance 5% = 25.
+////   Gold entry 4000.00, exits 4400 (+10%), 3600 (−10%), 3400 (−15%), 6400 (+60%).
+
+use aiken/crypto.{VerificationKeyHash}
+use aiken/interval
+use aiken/primitive/bytearray
+use cardano/address.{Address, from_script, from_verification_key}
+use cardano/assets.{Assets, PolicyId, from_asset, from_lovelace, merge, zero}
+use cardano/transaction.{
+  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
+}
+use contracts_library/settings/types.{SettingsDatum} as settings
+use praetor/oracle.{Signed, SignedPrice}
+use praetor/pool.{
+  PoolSpend, PositionSpend, lp_token, pool_nft, position_name,
+  settings_nft,
+}
+use praetor/types.{
+  Open,
+  Close, Deposit, LaunchPool, Liquidate, Long, Market, OpenInterest, Pool,
+  PoolAction, PoolDatum, PoolOp, Position, PositionDatum, PraetorConfig, Price,
+  Withdraw,
+}
+
+// ------------------------------- FIXTURES -------------------------------------
+
+const own: PolicyId = #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+const settings_policy: PolicyId =
+  #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+const stable_policy: PolicyId =
+  #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+const stable_name = "tUSD"
+
+const owner: VerificationKeyHash =
+  #"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+
+const treasury_vkh: VerificationKeyHash =
+  #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+
+const oracle_vk =
+  #"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c"
+
+const t0 = 1_765_400_000_000
+
+const t1 = 1_765_403_600_000
+
+const gold = 3153
+
+fn ref(byte: ByteArray, ix: Int) -> OutputReference {
+  let b4 = bytearray.concat(bytearray.concat(byte, byte), bytearray.concat(byte, byte))
+  let b16 = bytearray.concat(bytearray.concat(b4, b4), bytearray.concat(b4, b4))
+  OutputReference { transaction_id: bytearray.concat(b16, b16), output_index: ix }
+}
+
+const seed_ref_byte = #"11"
+
+const pool_ref_byte = #"33"
+
+const pos_ref_byte = #"44"
+
+fn seed_ref() -> OutputReference {
+  ref(seed_ref_byte, 0)
+}
+
+fn pool_ref() -> OutputReference {
+  ref(pool_ref_byte, 0)
+}
+
+fn pos_ref() -> OutputReference {
+  ref(pos_ref_byte, 1)
+}
+
+fn opened_at_ref() -> OutputReference {
+  ref(#"55", 0)
+}
+
+fn gold_market() -> Market {
+  Market {
+    feed_id: gold,
+    max_leverage: 10,
+    maint_margin_bps: 500,
+    open_fee_bps: 10,
+    close_fee_bps: 10,
+    liq_fee_bps: 100,
+    max_gain_bps: 5000,
+    max_oi: 2_000_000_000,
+    max_staleness_ms: 60_000,
+    enabled: True,
+  }
+}
+
+fn config_with(markets: List<Market>) -> PraetorConfig {
+  PraetorConfig {
+    stable_policy,
+    stable_name,
+    treasury: from_verification_key(treasury_vkh),
+    protocol_fee_share_bps: 2000,
+    min_margin: 10_000_000,
+    markets,
+  }
+}
+
+fn settings_input_with(policy: PolicyId, cfg: PraetorConfig) -> Input {
+  let current: Data = cfg
+  Input {
+    output_reference: ref(#"22", 0),
+    output: Output {
+      address: from_script(policy),
+      value: from_lovelace(2_000_000)
+        |> merge(from_asset(policy, settings_nft, 1)),
+      datum: InlineDatum(
+        SettingsDatum { current, next: None, next_apply: None },
+      ),
+      reference_script: None,
+    },
+  }
+}
+
+fn settings_input() -> Input {
+  settings_input_with(settings_policy, config_with([gold_market()]))
+}
+
+fn stable(n: Int) -> Assets {
+  from_asset(stable_policy, stable_name, n)
+}
+
+fn pool_output(amount: Int, pd: PoolDatum) -> Output {
+  Output {
+    address: from_script(own),
+    value: from_lovelace(5_000_000)
+      |> merge(stable(amount))
+      |> merge(from_asset(own, pool_nft, 1)),
+    datum: InlineDatum(Pool(pd)),
+    reference_script: None,
+  }
+}
+
+fn pool_input(amount: Int, pd: PoolDatum) -> Input {
+  Input { output_reference: pool_ref(), output: pool_output(amount, pd) }
+}
+
+fn long_position(entry: Int) -> PositionDatum {
+  PositionDatum {
+    owner,
+    feed_id: gold,
+    side: Long,
+    entry: Price(entry, -2),
+    notional: 500_000_000,
+    margin: 100_000_000,
+    reserve: 250_000_000,
+    maint_margin_bps: 500,
+    close_fee_bps: 10,
+    liq_fee_bps: 100,
+    max_staleness_ms: 60_000,
+  }
+}
+
+fn position_output(name: ByteArray, ps: PositionDatum) -> Output {
+  Output {
+    address: from_script(own),
+    value: from_lovelace(2_000_000)
+      |> merge(stable(ps.margin + ps.reserve))
+      |> merge(from_asset(own, name, 1)),
+    datum: InlineDatum(Position(ps)),
+    reference_script: None,
+  }
+}
+
+fn position_input() -> Input {
+  Input {
+    output_reference: pos_ref(),
+    output: position_output(position_name(opened_at_ref()), long_position(400000)),
+  }
+}
+
+fn tagged(addr: Address, amount: Int, tag: OutputReference) -> Output {
+  Output {
+    address: addr,
+    value: from_lovelace(1_500_000) |> merge(stable(amount)),
+    datum: InlineDatum(tag),
+    reference_script: None,
+  }
+}
+
+fn owner_out(amount: Int) -> Output {
+  tagged(from_verification_key(owner), amount, pos_ref())
+}
+
+fn treasury_out(amount: Int, tag: OutputReference) -> Output {
+  tagged(from_verification_key(treasury_vkh), amount, tag)
+}
+
+fn signed(mantissa: Int, ts: Int, signature: ByteArray) -> Option<SignedPrice> {
+  Some(SignedPrice { feed_id: gold, mantissa, expo: -2, timestamp_ms: ts, signature })
+}
+
+fn p4000() -> Option<SignedPrice> {
+  signed(
+    400000,
+    t0,
+    #"b8aad86ef48325a89b5cef2a773a61dee9e1f7f26f1d3ce653909c0f7a14da399f67dbe24bad3625285465ef45b6392d5c855066e7f87a66c8605bc9d66b3d00",
+  )
+}
+
+fn p4400() -> Option<SignedPrice> {
+  signed(
+    440000,
+    t1,
+    #"52076b4fe46d9b3c2ffbab3b3a42497b0ba46570e1a5b6eee6e6dfdff36d167ef8f86559636b381cf1572a1c9c5216ca8f843a6d0a2076d63b0911def172ee0e",
+  )
+}
+
+fn p3400() -> Option<SignedPrice> {
+  signed(
+    340000,
+    t1,
+    #"e46904b535cb4823a24058cb82f06685d1eb04d2e5b872d9cb883ff76693a801dcc24b76985b2d58d99cf0c62bef4e2d203eb9fb809245d42642975f234b4e0e",
+  )
+}
+
+fn p3600() -> Option<SignedPrice> {
+  signed(
+    360000,
+    t1,
+    #"04495d59bb3e12e807995953fb1524ac5929c4f9aeb157379363288430d72d0aabc8c1bb552dd6bcc5da72e456ff9a5e3179e027533d5d58ce09d40ac839580f",
+  )
+}
+
+fn p6400() -> Option<SignedPrice> {
+  signed(
+    640000,
+    t1,
+    #"875cca022bbb34689e763a1ea79e3163304df1f72b336f98daafe8ad9bef63a101447e83cc068ca35dc1e4d45768686e9a66d8b548566b39ffa131ca0a0d8104",
+  )
+}
+
+fn run_pool(
+  pd: PoolDatum,
+  action: PoolAction,
+  price: Option<SignedPrice>,
+  tx: Transaction,
+) -> Bool {
+  pool.spend(
+    seed_ref(),
+    settings_policy,
+    Signed(oracle_vk),
+    Some(Pool(pd)),
+    PoolSpend { action, price },
+    pool_ref(),
+    tx,
+  )
+}
+
+fn base_pd() -> PoolDatum {
+  PoolDatum { shares: 1_000_000_000, reserved: 0, oi: [] }
+}
+
+fn open_pd() -> PoolDatum {
+  PoolDatum {
+    shares: 1_000_000_000,
+    reserved: 250_000_000,
+    oi: [OpenInterest(gold, 500_000_000, 0)],
+  }
+}
+
+fn closed_pd() -> PoolDatum {
+  PoolDatum {
+    shares: 1_000_000_000,
+    reserved: 0,
+    oi: [OpenInterest(gold, 0, 0)],
+  }
+}
+
+// ------------------------------- DEPOSIT / WITHDRAW ---------------------------
+
+fn deposit_tx(minted: Int, out_shares: Int) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [pool_input(1_000_000_000, base_pd())],
+    reference_inputs: [settings_input()],
+    outputs: [
+      pool_output(
+        1_500_000_000,
+        PoolDatum { ..base_pd(), shares: out_shares },
+      ),
+    ],
+    mint: from_asset(own, lp_token, minted),
+  }
+}
+
+test deposit_mints_pro_rata() {
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    deposit_tx(500_000_000, 1_500_000_000),
+  )
+}
+
+test deposit_overmint_fails() fail {
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    deposit_tx(600_000_000, 1_600_000_000),
+  )
+}
+
+test deposit_extra_pool_nft_fails() fail {
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    Transaction {
+      ..deposit_tx(500_000_000, 1_500_000_000),
+      mint: from_asset(own, lp_token, 500_000_000)
+        |> merge(from_asset(own, pool_nft, 1)),
+    },
+  )
+}
+
+test deposit_with_position_input_fails() fail {
+  let tx = deposit_tx(500_000_000, 1_500_000_000)
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    Transaction { ..tx, inputs: [pool_input(1_000_000_000, base_pd()), position_input()] },
+  )
+}
+
+fn withdraw_tx(burn: Int, out_amount: Int) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [pool_input(750_000_000, PoolDatum { ..base_pd(), reserved: 250_000_000 })],
+    reference_inputs: [settings_input()],
+    outputs: [
+      pool_output(
+        out_amount,
+        PoolDatum {
+          shares: 1_000_000_000 - burn,
+          reserved: 250_000_000,
+          oi: [],
+        },
+      ),
+    ],
+    mint: from_asset(own, lp_token, -burn),
+  }
+}
+
+test withdraw_burns_and_pays() {
+  run_pool(
+    PoolDatum { ..base_pd(), reserved: 250_000_000 },
+    Withdraw(100_000_000),
+    None,
+    withdraw_tx(100_000_000, 650_000_000),
+  )
+}
+
+test withdraw_reserved_funds_fails() fail {
+  run_pool(
+    PoolDatum { ..base_pd(), reserved: 250_000_000 },
+    Withdraw(800_000_000),
+    None,
+    withdraw_tx(800_000_000, -50_000_000),
+  )
+}
+
+test withdraw_overpay_fails() fail {
+  run_pool(
+    PoolDatum { ..base_pd(), reserved: 250_000_000 },
+    Withdraw(100_000_000),
+    None,
+    withdraw_tx(100_000_000, 640_000_000),
+  )
+}
+
+// ------------------------------- OPEN -----------------------------------------
+
+fn open_tx(lower: Int) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [pool_input(1_000_000_000, base_pd())],
+    reference_inputs: [settings_input()],
+    outputs: [
+      pool_output(750_400_000, open_pd()),
+      position_output(position_name(pool_ref()), long_position(400000)),
+      treasury_out(100_000, pool_ref()),
+    ],
+    mint: from_asset(own, position_name(pool_ref()), 1),
+    extra_signatories: [owner],
+    validity_range: interval.after(lower),
+  }
+}
+
+fn open_action(margin: Int, leverage: Int) -> PoolAction {
+  Open { feed_id: gold, side: Long, margin, leverage, owner }
+}
+
+test open_long_ok() {
+  run_pool(base_pd(), open_action(100_000_000, 5), p4000(), open_tx(t0 + 10_000))
+}
+
+test open_leverage_above_cap_fails() fail {
+  run_pool(base_pd(), open_action(50_000_000, 11), p4000(), open_tx(t0 + 10_000))
+}
+
+test open_margin_below_min_fails() fail {
+  run_pool(base_pd(), open_action(5_000_000, 100), p4000(), open_tx(t0 + 10_000))
+}
+
+test open_stale_price_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    open_tx(t0 + 120_000),
+  )
+}
+
+test open_without_owner_signature_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction { ..open_tx(t0 + 10_000), extra_signatories: [] },
+  )
+}
+
+test open_reserve_above_free_fails() fail {
+  let pd = PoolDatum { ..base_pd(), reserved: 800_000_000 }
+  run_pool(
+    pd,
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      inputs: [pool_input(200_000_000, pd)],
+      outputs: [
+        pool_output(
+          -49_600_000,
+          PoolDatum { ..open_pd(), reserved: 1_050_000_000 },
+        ),
+        position_output(position_name(pool_ref()), long_position(400000)),
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+test open_oi_cap_fails() fail {
+  let pd = PoolDatum { ..base_pd(), oi: [OpenInterest(gold, 1_800_000_000, 0)] }
+  run_pool(
+    pd,
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      inputs: [pool_input(1_000_000_000, pd)],
+      outputs: [
+        pool_output(
+          750_400_000,
+          PoolDatum { ..open_pd(), oi: [OpenInterest(gold, 2_300_000_000, 0)] },
+        ),
+        position_output(position_name(pool_ref()), long_position(400000)),
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+test open_disabled_market_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      reference_inputs: [
+        settings_input_with(
+          settings_policy,
+          config_with([Market { ..gold_market(), enabled: False }]),
+        ),
+      ],
+    },
+  )
+}
+
+test open_fake_settings_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      reference_inputs: [
+        settings_input_with(own, config_with([gold_market()])),
+      ],
+    },
+  )
+}
+
+test open_missing_treasury_fee_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      outputs: [
+        pool_output(750_400_000, open_pd()),
+        position_output(position_name(pool_ref()), long_position(400000)),
+      ],
+    },
+  )
+}
+
+test open_wrong_entry_price_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0 + 10_000),
+      outputs: [
+        pool_output(750_400_000, open_pd()),
+        position_output(position_name(pool_ref()), long_position(300000)),
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+// ------------------------------- CLOSE / LIQUIDATE ----------------------------
+
+fn settle_tx(
+  pool_out: Int,
+  outs: List<Output>,
+  signers: List<VerificationKeyHash>,
+) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [pool_input(750_400_000, open_pd()), position_input()],
+    reference_inputs: [settings_input()],
+    outputs: [pool_output(pool_out, closed_pd()), ..outs],
+    mint: from_asset(own, position_name(opened_at_ref()), -1),
+    extra_signatories: signers,
+    validity_range: interval.after(t1 + 10_000),
+  }
+}
+
+test close_profit_ok() {
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_loss_ok() {
+  run_pool(
+    open_pd(),
+    Close,
+    p3600(),
+    settle_tx(
+      1_050_800_000,
+      [owner_out(49_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_profit_capped_at_reserve() {
+  run_pool(
+    open_pd(),
+    Close,
+    p6400(),
+    settle_tx(
+      750_800_000,
+      [owner_out(349_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_by_non_owner_fails() fail {
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [],
+    ),
+  )
+}
+
+test close_pool_shortchanged_fails() fail {
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    settle_tx(
+      949_800_000,
+      [owner_out(150_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_untagged_payout_fails() fail {
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    settle_tx(
+      950_800_000,
+      [
+        Output { ..owner_out(149_500_000), datum: NoDatum },
+        treasury_out(100_000, pos_ref()),
+      ],
+      [owner],
+    ),
+  )
+}
+
+test close_two_positions_fails() fail {
+  let tx =
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    )
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    Transaction {
+      ..tx,
+      inputs: [
+        pool_input(750_400_000, open_pd()),
+        position_input(),
+        Input { ..position_input(), output_reference: ref(#"66", 0) },
+      ],
+    },
+  )
+}
+
+test liquidate_ok() {
+  run_pool(
+    open_pd(),
+    Liquidate,
+    p3400(),
+    settle_tx(1_075_400_000, [owner_out(20_000_000)], []),
+  )
+}
+
+test liquidate_healthy_fails() fail {
+  run_pool(
+    open_pd(),
+    Liquidate,
+    p3600(),
+    settle_tx(1_050_000_000, [owner_out(45_000_000)], []),
+  )
+}
+
+// ------------------------------- POSITION SPEND / MINT ------------------------
+
+test position_spend_with_pool_ok() {
+  pool.spend(
+    seed_ref(),
+    settings_policy,
+    Signed(oracle_vk),
+    Some(Position(long_position(400000))),
+    PositionSpend,
+    pos_ref(),
+    settle_tx(950_800_000, [], [owner]),
+  )
+}
+
+test position_spend_without_pool_fails() fail {
+  pool.spend(
+    seed_ref(),
+    settings_policy,
+    Signed(oracle_vk),
+    Some(Position(long_position(400000))),
+    PositionSpend,
+    pos_ref(),
+    Transaction { ..placeholder, inputs: [position_input()] },
+  )
+}
+
+test pool_spent_as_position_fails() fail {
+  pool.spend(
+    seed_ref(),
+    settings_policy,
+    Signed(oracle_vk),
+    Some(Pool(base_pd())),
+    PositionSpend,
+    pool_ref(),
+    Transaction { ..placeholder, inputs: [pool_input(1_000_000_000, base_pd())] },
+  )
+}
+
+fn launch_tx(inputs: List<Input>) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs,
+    reference_inputs: [settings_input()],
+    outputs: [pool_output(1_000_000_000, base_pd())],
+    mint: from_asset(own, pool_nft, 1)
+      |> merge(from_asset(own, lp_token, 1_000_000_000)),
+  }
+}
+
+fn seed_input() -> Input {
+  Input {
+    output_reference: seed_ref(),
+    output: Output {
+      address: from_verification_key(owner),
+      value: zero,
+      datum: NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
+test launch_ok() {
+  pool.mint(seed_ref(), settings_policy, LaunchPool, own, launch_tx([seed_input()]))
+}
+
+test launch_without_seed_fails() fail {
+  pool.mint(seed_ref(), settings_policy, LaunchPool, own, launch_tx([]))
+}
+
+test pool_op_mint_without_pool_fails() fail {
+  pool.mint(
+    seed_ref(),
+    settings_policy,
+    PoolOp,
+    own,
+    Transaction { ..placeholder, mint: from_asset(own, lp_token, 1) },
+  )
+}
