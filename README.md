@@ -1,3 +1,5 @@
+<p><img src="assets/praetor-mark.png" width="72" alt="Praetor"></p>
+
 # Praetor
 
 **Oracle-priced long/short markets for coffee, wheat, cocoa, cattle, gold, oil and stock indices, margined in a stablecoin and settled on Cardano.**
@@ -49,6 +51,10 @@ Payouts carry the spent UTxO's `OutputReference` as inline datum (double-satisfa
 - **Settings** (unchanged reference validator via `@contracts-library/meshjs` `settingsScript`/`launchParts`): holds the `PraetorConfig` (stablecoin, treasury, fee share, minimum margin, per-market limits). Praetor reads it as a reference input authenticated by the Settings NFT and decodes `current` (`contracts_library/settings/types.SettingsDatum` from `contracts-library-aiken` v0.2.0).
 - **Smart Wallet — evaluated, deliberately not used for fees.** Its spec (§5.2) makes any NFT-less output at the wallet's address unspendable forever, so sending per-trade fees there would lock them. Fees go to a key address; sweeping them into a Smart Wallet through `Deposit` is on the roadmap.
 
+### Tokens (CIP-68)
+
+tUSD and the LP share token (PLP, "Praetor LP") are CIP-68 fungible tokens (label 333). Each has a reference NFT (label 100) whose datum carries name, ticker, 6 decimals and logo, locked at the unspendable reference address, so wallets such as Lace show `tUSD` / `PLP` with proper decimals and icons. The PLP reference NFT is minted once by `LaunchPool`, and the validator refuses it as a position input.
+
 ### Oracle
 
 `on-chain/lib/praetor/oracle.ak` reads a price from one of two sources, chosen as a validator parameter:
@@ -93,15 +99,15 @@ just -f off-chain/Justfile open 1 long 100 3        # CLI trading, see off-chain
 
 ## Preprod deployment
 
-See [`deployments/preprod.json`](deployments/preprod.json) (v2, after the security review; the superseded v1 is kept as `preprod-v1-superseded.json`). Trades on v2: open long gold `0a8d2fcdad2ff06ee42e4e8c1530a0b30c2febb026d4c5d87b38225f340cb82b`, close `da614605ef93f22ef5245f3f25799912fd006ac590612a0064d3fb3b3203818e`.
+See [`deployments/preprod.json`](deployments/preprod.json) (v3: CIP-68 token metadata; superseded deployments are kept as `preprod-v1-superseded.json` and `preprod-v2-superseded.json`).
 
 | Item | Value |
 |---|---|
-| Praetor script address (pool + positions) | `addr_test1wqqvkj5p87aa2eeqmsp6lnhvpkc6yx5hquq9w5hrf0fr4dqu8c3a7` |
-| Praetor script hash / policy id (POOL, PLP, position NFTs) | `00cb4a813fbbd56720dc03afceec0db1a21a9707005752e34bd23ab4` |
-| ContractsLibrary Settings policy id | `ecd757e2c07707fee13ae94b44aa3c168cd66c28d17a376203421bc8` (address `addr_test1wrkdw4lzcpms0lhp8t55k3928stge4nv9rgh5dmzqdpphjq5j95zv`) |
+| Praetor script address (pool + positions) | `addr_test1wz7zxkjmmvytcvfdxtgdw4tkc2d5l9pja3zma580ke3ut9sf3r234` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `bc235a5bdb08bc312d32d0d75576c29b4f9432ec45bed0efb663c596` |
+| ContractsLibrary Settings policy id | `e546dc67cb8fd3cea69c3ec2d86f65824117897f69fe6ca1278607fe` (address `addr_test1wrj5dhr8ew8a8n4xnslv9kr0vkpyz9uf0a5lum9py7rq0lsgrs7nw`) |
 | Test stablecoin tUSD policy id (validator parameter) | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
-| Reference script UTxO (at an unspendable native-script address) | `24665338688357a476084a112eacd52dc0f0d10d84d80b94ceb727e0c0ecdcfc#0` |
+| Reference script UTxO (at an unspendable native-script address) | `a4058be9e7faa6d1f758af2e69f48ff2a99ee0b94cc03435912631472cdcdcc6#0` |
 | Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Business model

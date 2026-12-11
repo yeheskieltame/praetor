@@ -2,22 +2,22 @@
   "networkId": 0,
   "stable": {
     "policyId": "058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045",
-    "assetName": "74555344",
+    "assetName": "0014df1074555344",
     "keyHash": "bcd65b8bbbd934ea64ad4eb9891964211197a254923af4543f72d915"
   },
   "settings": {
-    "policyId": "ecd757e2c07707fee13ae94b44aa3c168cd66c28d17a376203421bc8",
-    "address": "addr_test1wrkdw4lzcpms0lhp8t55k3928stge4nv9rgh5dmzqdpphjq5j95zv"
+    "policyId": "e546dc67cb8fd3cea69c3ec2d86f65824117897f69fe6ca1278607fe",
+    "address": "addr_test1wrj5dhr8ew8a8n4xnslv9kr0vkpyz9uf0a5lum9py7rq0lsgrs7nw"
   },
   "pool": {
     "seed": {
-      "txHash": "77332123b087970bcd27956d9818f9b19c29cef869589f5e55985a00cc171869",
-      "outputIndex": 2
+      "txHash": "72436f8bb12fa21e925c1932ec43fb354f94ea9293728c1fcfc51788c886c8db",
+      "outputIndex": 3
     },
-    "policyId": "00cb4a813fbbd56720dc03afceec0db1a21a9707005752e34bd23ab4",
-    "address": "addr_test1wqqvkj5p87aa2eeqmsp6lnhvpkc6yx5hquq9w5hrf0fr4dqu8c3a7",
+    "policyId": "bc235a5bdb08bc312d32d0d75576c29b4f9432ec45bed0efb663c596",
+    "address": "addr_test1wz7zxkjmmvytcvfdxtgdw4tkc2d5l9pja3zma580ke3ut9sf3r234",
     "refScript": {
-      "txHash": "24665338688357a476084a112eacd52dc0f0d10d84d80b94ceb727e0c0ecdcfc",
+      "txHash": "a4058be9e7faa6d1f758af2e69f48ff2a99ee0b94cc03435912631472cdcdcc6",
       "outputIndex": 0
     }
   },
