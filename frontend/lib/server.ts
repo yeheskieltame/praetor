@@ -43,10 +43,39 @@ export function getDeployment(): Deployment {
   return (deployment = deploymentFromJson(readFileSync(file, "utf8")));
 }
 
+// ------------------------------------------------------------ pending transactions
+// Blockfrost indexes a submitted transaction ~20 s after it lands. Until then
+// its inputs still look unspent, so the next action would reuse them and fail
+// with "All inputs are spent". We remember what every submitted tx spends.
+
+const PENDING_MS = 5 * 60_000;
+const pending = new Map<string, number>(); // "txHash#index" -> expiry
+const builtInputs = new Map<string, string[]>(); // built tx hash -> its inputs
+
+export function isPending(ref: string): boolean {
+  const until = pending.get(ref);
+  if (until === undefined) return false;
+  if (Date.now() > until) {
+    pending.delete(ref);
+    return false;
+  }
+  return true;
+}
+
+export function rememberBuilt(txHash: string, inputs: { txHash: string; outputIndex: number }[]) {
+  builtInputs.set(txHash, inputs.map((i) => `${i.txHash}#${i.outputIndex}`));
+  if (builtInputs.size > 500) builtInputs.delete(builtInputs.keys().next().value as string);
+}
+
+export function markSubmitted(txHash: string) {
+  for (const ref of builtInputs.get(txHash) ?? []) pending.set(ref, Date.now() + PENDING_MS);
+  builtInputs.delete(txHash);
+}
+
 /** A Praetor client whose payer is the browser wallet's address (read-only). */
 export async function praetorFor(address: string): Promise<Praetor> {
   const wallet = await readOnlyWallet(address, chain());
-  return new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment() });
+  return new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment(), isPending });
 }
 
 // ------------------------------------------------------------ prices
@@ -92,10 +121,12 @@ export async function drip(address: string): Promise<string> {
     { network: NETWORK, networkId: 0, provider: { kind: "blockfrost", projectId: env("BLOCKFROST_PROJECT_ID") }, mnemonic: env("FAUCET_MNEMONIC").split(/\s+/) },
     chain(),
   );
-  const praetor = new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment() });
+  const praetor = new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment(), isPending });
   const built = await praetor.faucet(FAUCET_AMOUNT, address);
+  rememberBuilt(built.txHash, built.inputs);
   await built.sign();
   await built.submit();
+  markSubmitted(built.txHash);
   lastDrip.set(address, Date.now());
   return built.txHash;
 }
@@ -108,6 +139,20 @@ export function json(data: unknown, init?: ResponseInit) {
   });
 }
 
+/** Turn ledger / provider errors into one sentence a person can act on. */
+export function friendlyError(e: unknown): string {
+  const raw = e instanceof Error ? `${e.message} ${JSON.stringify((e as Error & { cause?: unknown }).cause ?? "")}` : String(e);
+  if (/All inputs are spent|BadInputsUTxO|already been included/.test(raw)) {
+    return "Your previous transaction is still being confirmed. Wait about 20 seconds and try again.";
+  }
+  if (/market closed/.test(raw)) return (raw.match(/market closed[^"\\]*/)?.[0] ?? "This market is closed right now.").replace(/^m/, "M");
+  if (/OutsideValidityIntervalUTxO/.test(raw)) return "The price quote expired before the transaction landed. Try again.";
+  if (/InsufficientFunds|not enough|Insufficient/i.test(raw)) return "Your wallet does not hold enough tADA or tUSD for this.";
+  if (/declined|cancel|rejected/i.test(raw)) return "The transaction was not signed.";
+  const short = e instanceof Error ? e.message : String(e);
+  return short.length > 240 ? `${short.slice(0, 240)}…` : short;
+}
+
 export function errorJson(e: unknown, status = 400) {
-  return json({ error: e instanceof Error ? e.message : String(e) }, { status });
+  return json({ error: friendlyError(e) }, { status });
 }

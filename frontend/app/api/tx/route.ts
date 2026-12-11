@@ -1,6 +1,6 @@
 import { bech32FromHex } from "praetor-off-chain/node";
 
-import { errorJson, json, praetorFor, quoteFor } from "@/lib/server";
+import { errorJson, json, praetorFor, quoteFor, rememberBuilt } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       default:
         throw new Error(`Unknown action ${body.action}`);
     }
+    rememberBuilt(built.txHash, built.inputs);
     return json({ tx: built.tx, txHash: built.txHash, fee: built.fee });
   } catch (e) {
     return errorJson(e);

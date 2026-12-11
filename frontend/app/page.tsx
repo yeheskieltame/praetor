@@ -57,6 +57,8 @@ export default function Home() {
   const [leverage, setLeverage] = useState(3);
   const [lpAmount, setLpAmount] = useState("");
   const [busy, setBusy] = useState("");
+  // A submitted transaction we wait for before allowing the next action.
+  const [confirming, setConfirming] = useState<{ label: string; txHash: string } | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -79,6 +81,25 @@ export default function Home() {
     const t = setTimeout(() => setWallets(browserWallets()), 300);
     return () => clearTimeout(t);
   }, []);
+
+  // Poll until the submitted transaction is indexed, then refresh and unlock.
+  useEffect(() => {
+    if (!confirming) return;
+    const t = setInterval(async () => {
+      try {
+        const { confirmed } = await api<{ confirmed: boolean }>(`/api/status?tx=${confirming.txHash}`);
+        if (!confirmed) return;
+        setConfirming(null);
+        setNotice({ kind: "ok", text: `${confirming.label} confirmed on-chain.` });
+        refresh();
+      } catch {
+        // keep polling
+      }
+    }, 4_000);
+    return () => clearInterval(t);
+  }, [confirming, refresh]);
+
+  const locked = busy !== "" || confirming !== null;
 
   const markets = state?.markets ?? [];
   const selected = markets.find((m) => m.feedId === feedId) ?? markets.find((m) => isOpen(m.quote)) ?? markets[0];
@@ -115,8 +136,8 @@ export default function Home() {
       const { tx } = await api<{ tx: string }>("/api/tx", { ...body, address: wallet.address });
       const witness = await wallet.api.signTx(tx, true);
       const { txHash } = await api<{ txHash: string }>("/api/submit", { tx, witness });
-      setNotice({ kind: "ok", text: `${label} submitted. It shows here once the block lands (about 20 s). Transaction ${txHash.slice(0, 12)}…` });
-      setTimeout(refresh, 25_000);
+      setConfirming({ label, txHash });
+      setNotice({ kind: "ok", text: `${label} submitted. Waiting for the block (about 20 s)… Transaction ${txHash.slice(0, 12)}…` });
     } catch (e) {
       setNotice({ kind: "error", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -128,9 +149,9 @@ export default function Home() {
     if (!wallet) return setNotice({ kind: "error", text: "Connect a wallet to receive test tUSD." });
     setBusy("faucet");
     try {
-      await api("/api/faucet", { address: wallet.address });
-      setNotice({ kind: "ok", text: "1,000 test tUSD are on the way to your wallet." });
-      setTimeout(refresh, 25_000);
+      const { txHash } = await api<{ txHash: string }>("/api/faucet", { address: wallet.address });
+      setConfirming({ label: "Faucet: 1,000 test tUSD", txHash });
+      setNotice({ kind: "ok", text: "1,000 test tUSD are on the way to your wallet (about 20 s)." });
     } catch (e) {
       setNotice({ kind: "error", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -152,7 +173,7 @@ export default function Home() {
         <p className="tagline">Go long or short on coffee, wheat, gold, oil and stock indices with a stablecoin, settled on Cardano.</p>
         <div className="top-actions">
           <span className="net">Cardano preprod</span>
-          <button className="btn" onClick={faucet} disabled={busy !== ""}>Get 1,000 test tUSD</button>
+          <button className="btn" onClick={faucet} disabled={locked}>Get 1,000 test tUSD</button>
           {wallet ? (
             <span className="btn" title={wallet.address}>{wallet.name}: {state?.wallet ? `${money(tusd(state.wallet.stable))} tUSD` : "…"}</span>
           ) : wallets.length ? (
@@ -225,10 +246,10 @@ export default function Home() {
               )}
               <button
                 className="btn btn-primary"
-                disabled={busy !== "" || !isOpen(selected.quote) || !selected.enabled}
+                disabled={locked || !isOpen(selected.quote) || !selected.enabled}
                 onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: Math.min(leverage, selected.maxLeverage) })}
               >
-                {busy.startsWith("Open") ? "Waiting for your wallet…" : !isOpen(selected.quote) ? "Market closed" : `Open ${side} ${selected.info?.name ?? ""}`}
+                {busy.startsWith("Open") ? "Waiting for your wallet…" : confirming ? "Confirming previous transaction…" : !isOpen(selected.quote) ? "Market closed" : `Open ${side} ${selected.info?.name ?? ""}`}
               </button>
               {selected.info?.hedge && side === "long" && (
                 <p className="hedge">{selected.info.hedge} use a long position to lock in today&apos;s price: if it rises, the gain offsets what they pay suppliers.</p>
@@ -242,11 +263,11 @@ export default function Home() {
 
       <section className="section" aria-label="Positions">
         <h2>{state?.wallet ? "Your positions" : "Open positions"}</h2>
-        <PositionsTable positions={mine} markets={markets} busy={busy} onAction={(ref, action) => run(action === "close" ? "Close" : "Liquidation", { action, ref })} canClose={!!state?.wallet} />
+        <PositionsTable positions={mine} markets={markets} busy={locked ? "locked" : ""} onAction={(ref, action) => run(action === "close" ? "Close" : "Liquidation", { action, ref })} canClose={!!state?.wallet} />
         {others.length > 0 && (
           <>
             <h2 style={{ marginTop: 24 }}>Other traders</h2>
-            <PositionsTable positions={others} markets={markets} busy={busy} onAction={(ref) => run("Liquidation", { action: "liquidate", ref })} canClose={false} />
+            <PositionsTable positions={others} markets={markets} busy={locked ? "locked" : ""} onAction={(ref) => run("Liquidation", { action: "liquidate", ref })} canClose={false} />
           </>
         )}
       </section>
@@ -264,8 +285,8 @@ export default function Home() {
         </div>
         <div className="inline-form">
           <input className="input" inputMode="decimal" placeholder="Amount" value={lpAmount} onChange={(e) => setLpAmount(e.target.value)} aria-label="Amount" />
-          <button className="btn btn-primary" disabled={busy !== ""} onClick={() => run("Deposit", { action: "deposit", amount: lpAmount })}>Deposit tUSD</button>
-          <button className="btn" disabled={busy !== ""} onClick={() => run("Withdrawal", { action: "withdraw", shares: lpAmount })}>Withdraw shares</button>
+          <button className="btn btn-primary" disabled={locked} onClick={() => run("Deposit", { action: "deposit", amount: lpAmount })}>Deposit tUSD</button>
+          <button className="btn" disabled={locked} onClick={() => run("Withdrawal", { action: "withdraw", shares: lpAmount })}>Withdraw shares</button>
         </div>
       </section>
 
