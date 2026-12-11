@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { artOf, GROUPS } from "@/lib/markets";
+import { artOf } from "@/lib/markets";
 
+import { MarketPicker } from "./MarketPicker";
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
 import { api, isOpen, money, pct, priceOf, tusd } from "./shared";
@@ -15,31 +16,6 @@ const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false, loading: 
 
 type Range = "1D" | "1W" | "1M";
 
-/** Tiny area sparkline for the ticker. */
-function Spark(props: { values: number[]; up: boolean }) {
-  const v = props.values;
-  if (v.length < 2) return <svg className="spark" viewBox="0 0 64 24" aria-hidden />;
-  const lo = Math.min(...v);
-  const hi = Math.max(...v);
-  const pts = v.map((y, i) => [(i / (v.length - 1)) * 64, 22 - ((y - lo) / (hi - lo || 1)) * 20] as const);
-  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const color = props.up ? "#12a37c" : "#e5484d";
-  const id = `g${props.up ? "u" : "d"}`;
-  return (
-    <svg className="spark" viewBox="0 0 64 24" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.22" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={`0,24 ${line} 64,24`} fill={`url(#${id})`} />
-      <polyline points={line} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-
 export default function TradeApp() {
   const { state, loadError, busy, confirming, locked, run } = useApp();
   const [feedId, setFeedId] = useState<number | null>(null);
@@ -48,7 +24,6 @@ export default function TradeApp() {
   const [leverage, setLeverage] = useState(3);
   const [range, setRange] = useState<Range>("1D");
   const [kind, setKind] = useState<"area" | "candles">("candles");
-  const tickerRef = useRef<HTMLDivElement>(null);
   const [candles, setCandles] = useState<Candle[]>([]);
 
   const markets = state?.markets ?? [];
@@ -97,25 +72,6 @@ export default function TradeApp() {
 
   return (
     <>
-      <div className="ticker-wrap">
-      <div className="ticker" role="tablist" aria-label="Markets" ref={tickerRef}>
-        {GROUPS.flatMap((g) => markets.filter((m) => m.info?.group === g)).map((m) => {
-          const p = m.quote.price ? priceOf(m.quote.price) : null;
-          return (
-            <button key={m.feedId} role="tab" aria-selected={selected?.feedId === m.feedId} className="tick" onClick={() => setFeedId(m.feedId)}>
-              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m) && <span className={`lamp on ${m.delayed ? "delayed" : ""}`} title={m.delayed ? "Open · delayed data, 10–20 min (testnet)" : "Market open"} />}</span>
-              <span className="tick-price">{p === null ? "—" : money(p, m.info?.digits ?? 2)}</span>
-              <span className="tick-foot">
-                <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
-                <Spark values={m.spark ?? []} up={(m.change24h ?? 0) >= 0} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <button className="ticker-next" aria-label="Scroll markets" onClick={() => tickerRef.current?.scrollBy({ left: 360, behavior: "smooth" })}>›</button>
-      </div>
-
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
 
       <main className="layout" id="trade">
@@ -124,8 +80,7 @@ export default function TradeApp() {
             <div className="chart-head">
               <div>
                 <div className="chart-title">
-                  <img className="ico lg" src={selected.info?.icon} alt="" width={36} height={36} />
-                  {selected.info?.name}
+                  <MarketPicker markets={markets} selected={selected} onPick={setFeedId} />
                   <span className="tag">{selected.info?.group}</span>
                   <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "Testnet quotes delayed public futures data (10–20 min) until Pyth Lazer" : undefined}>
                     {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : "Closed"}
