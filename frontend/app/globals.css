@@ -222,6 +222,8 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
   .brand img { width: 30px; height: 30px; }
   .appbar-right { gap: 6px; }
   .appbar-right .btn { padding: 9px 14px; font-size: 13px; }
+  .wallet-chip { padding: 9px 12px; font-size: 13px; gap: 0; }
+  .wallet-chip svg { display: none; }
   .wallet-chip { padding: 9px 12px; font-size: 13px; }
   .menu { right: -4px; min-width: 200px; }
 
