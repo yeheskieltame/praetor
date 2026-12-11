@@ -11,8 +11,10 @@ type Activity = { txHash: string; time: number; praetor: boolean; stable: number
 const signed = (n: number, d = 2) => `${n >= 0 ? "+" : "−"}${money(Math.abs(n), d)}`;
 
 export default function Dashboard() {
-  const { state, wallet, locked, notice, loadError, run } = useApp();
+  const { state, wallet, locked, notice, loadError, run, confirming } = useApp();
   const [activity, setActivity] = useState<Activity[] | null>(null);
+  const [lpAmount, setLpAmount] = useState("");
+  const [lpMode, setLpMode] = useState<"deposit" | "withdraw">("deposit");
   const markets = state?.markets ?? [];
   const address = wallet?.address;
 
@@ -71,7 +73,12 @@ export default function Dashboard() {
   return (
     <>
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
-      {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
+      {notice && (
+        <p className={`notice ${notice.kind}`} role="status">
+          {confirming && <span className="spinner" aria-hidden />}
+          {notice.text}
+        </p>
+      )}
 
       {!wallet && (
         <section className="card connect-cta">
@@ -80,7 +87,13 @@ export default function Dashboard() {
         </section>
       )}
 
-      {wallet && view && (
+      {wallet && !state?.wallet && (
+        <section className="card connect-cta">
+          <p className="muted">Loading your portfolio…</p>
+        </section>
+      )}
+
+      {wallet && view && state?.wallet && (
         <div className="dash">
           <section className="card dash-total" aria-label="Portfolio value">
             <span className="label-lg">Portfolio value</span>
@@ -140,16 +153,29 @@ export default function Dashboard() {
           </section>
 
           <section className="card dash-lp" aria-label="Liquidity">
-            <div className="card-head">
-              <h2><img className="ico" src="/praetor-mark.png" alt="" width={22} height={22} />Liquidity</h2>
-              <Link className="link" href="/app#pool">Manage →</Link>
-            </div>
+            <h2><img className="ico" src="/praetor-mark.png" alt="" width={22} height={22} />Liquidity</h2>
             <div className="pool-stats">
               <div><span className="stat">{money(view.lpShares)}</span><span className="label">PLP held</span></div>
               <div><span className="stat">{money(view.lpValue)}</span><span className="label">Value · tUSD</span></div>
               <div><span className="stat">{view.shares > 0 ? ((view.lpShares / view.shares) * 100).toFixed(2) : "0.00"}%</span><span className="label">Share of pool</span></div>
               <div><span className={`stat ${view.sharePrice >= 1 ? "up" : "down"}`}>{signed((view.sharePrice - 1) * 100)}%</span><span className="label">PLP since launch</span></div>
             </div>
+            <div className="seg wide" role="group" aria-label="Pool action">
+              <button aria-pressed={lpMode === "deposit"} onClick={() => setLpMode("deposit")}>Deposit</button>
+              <button aria-pressed={lpMode === "withdraw"} onClick={() => setLpMode("withdraw")}>Withdraw</button>
+            </div>
+            <div className="field">
+              <input inputMode="decimal" placeholder="0.00" value={lpAmount} onChange={(e) => setLpAmount(e.target.value)} aria-label={lpMode === "deposit" ? "tUSD to deposit" : "PLP to withdraw"} />
+              <span className="unit">{lpMode === "deposit" ? "tUSD" : "PLP"}</span>
+            </div>
+            <button
+              className="btn primary block"
+              disabled={locked}
+              onClick={() => (lpMode === "deposit" ? run("Deposit", { action: "deposit", amount: lpAmount }) : run("Withdrawal", { action: "withdraw", shares: lpAmount }))}
+            >
+              {lpMode === "deposit" ? "Deposit tUSD" : "Withdraw PLP"}
+            </button>
+            <p className="muted small">LPs are the counterparty to every trade: they earn fees and traders&apos; losses, and pay traders&apos; gains.</p>
           </section>
 
           <section className="card dash-activity" aria-label="Activity">
@@ -203,6 +229,15 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
+          <h3 className="sub">Open market</h3>
+          <PositionsTable
+            positions={state!.positions.filter((p) => p.owner !== state!.wallet?.owner)}
+            markets={markets}
+            locked={locked}
+            mode="others"
+            onAction={(ref) => run("Liquidation", { action: "liquidate", ref })}
+          />
+          <p className="muted small">Anyone can liquidate a position whose equity falls below its maintenance margin and keep the liquidation fee.</p>
           <p className="muted small">Open interest (long / short notional, tUSD). Oracle: {state!.oracle === "pyth" ? "Pyth Lazer" : "signed fallback"} · protocol fee share {(state!.protocolFeeShareBps / 100).toFixed(0)}%.</p>
         </section>
       )}

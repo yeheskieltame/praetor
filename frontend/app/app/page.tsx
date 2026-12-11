@@ -1,13 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/markets";
 
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
-import { api, isOpen, money, pct, PositionsTable, priceOf, tusd } from "./shared";
+import { api, isOpen, money, pct, priceOf, tusd } from "./shared";
 
 // The chart touches the DOM and canvas: client only.
 const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false, loading: () => <div className="chart-canvas" /> });
@@ -45,9 +46,6 @@ export default function TradeApp() {
   const [side, setSide] = useState<"long" | "short">("long");
   const [margin, setMargin] = useState("100");
   const [leverage, setLeverage] = useState(3);
-  const [lpAmount, setLpAmount] = useState("");
-  const [lpMode, setLpMode] = useState<"deposit" | "withdraw">("deposit");
-  const [tab, setTab] = useState<"positions" | "market">("positions");
   const [range, setRange] = useState<Range>("1D");
   const [kind, setKind] = useState<"area" | "candles">("candles");
   const tickerRef = useRef<HTMLDivElement>(null);
@@ -84,13 +82,7 @@ export default function TradeApp() {
     };
   }, [selected, livePrice, margin, leverage, side]);
 
-  const poolStable = state ? tusd(state.pool.stable) : 0;
-  const reserved = state ? tusd(state.pool.reserved) : 0;
-  const nav = poolStable + reserved;
-  const utilisation = nav > 0 ? reserved / nav : 0;
-  const sharePrice = state && Number(state.pool.shares) > 0 ? nav / tusd(state.pool.shares) : 1;
   const mine = (state?.positions ?? []).filter((p) => state?.wallet && p.owner === state.wallet.owner);
-  const others = (state?.positions ?? []).filter((p) => !state?.wallet || p.owner !== state.wallet.owner);
   const entries = useMemo(
     () => mine.filter((p) => p.feedId === selectedFeed).map((p) => priceOf(p.entry)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,6 +199,11 @@ export default function TradeApp() {
                       ? "Market closed"
                       : `${side === "long" ? "Long" : "Short"} ${selected.info?.name ?? ""}`}
               </button>
+              {mine.length > 0 && (
+                <Link className="open-link" href="/app/dashboard">
+                  {mine.length} open position{mine.length > 1 ? "s" : ""} · manage in Dashboard →
+                </Link>
+              )}
               {selected.info?.hedge && side === "long" && (
                 <p className="hedge">{selected.info.hedge} go long to lock in today&apos;s price: if it rises, the gain offsets their higher supply bill.</p>
               )}
@@ -216,57 +213,6 @@ export default function TradeApp() {
           )}
         </aside>
 
-        <section className="card positions" id="positions" aria-label="Positions">
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "positions"} onClick={() => setTab("positions")}>
-              Positions {mine.length > 0 && <span className="count">{mine.length}</span>}
-            </button>
-            <button role="tab" aria-selected={tab === "market"} onClick={() => setTab("market")}>
-              Open market {others.length > 0 && <span className="count">{others.length}</span>}
-            </button>
-          </div>
-          {tab === "positions" ? (
-            state?.wallet ? (
-              <PositionsTable positions={mine} markets={markets} locked={locked} mode="own" onAction={(ref) => run("Close", { action: "close", ref })} />
-            ) : (
-              <p className="empty">Connect a wallet to see your positions.</p>
-            )
-          ) : (
-            <PositionsTable positions={others} markets={markets} locked={locked} mode="others" onAction={(ref) => run("Liquidation", { action: "liquidate", ref })} />
-          )}
-        </section>
-
-        <section className="card pool" id="pool" aria-label="Liquidity pool">
-          <div className="pool-head">
-            <h2><img className="ico" src="/praetor-mark.png" alt="" width={22} height={22} />Liquidity pool</h2>
-            <span className="pool-note">Counterparty to every trade</span>
-          </div>
-          <div className="pool-stats">
-            <div><span className="stat">{money(nav)}</span><span className="label">Pool value · tUSD</span></div>
-            <div><span className="stat">{money(sharePrice, 4)}</span><span className="label">tUSD per PLP</span></div>
-            {state?.wallet && <div><span className="stat">{money(tusd(state.wallet.shares))}</span><span className="label">Your PLP</span></div>}
-          </div>
-          <div className="util">
-            <div className="util-bar"><span style={{ width: `${Math.min(100, utilisation * 100)}%` }} /></div>
-            <span className="muted small">↑ {(utilisation * 100).toFixed(1)}% reserved for open positions</span>
-          </div>
-          <div className="seg wide" role="group" aria-label="Pool action">
-            <button aria-pressed={lpMode === "deposit"} onClick={() => setLpMode("deposit")}>Deposit</button>
-            <button aria-pressed={lpMode === "withdraw"} onClick={() => setLpMode("withdraw")}>Withdraw</button>
-          </div>
-          <div className="field">
-            <input inputMode="decimal" placeholder="0.00" value={lpAmount} onChange={(e) => setLpAmount(e.target.value)} aria-label={lpMode === "deposit" ? "tUSD to deposit" : "PLP to withdraw"} />
-            <span className="unit">{lpMode === "deposit" ? "tUSD" : "PLP"}</span>
-          </div>
-          <button
-            className="btn primary block"
-            disabled={locked}
-            onClick={() => (lpMode === "deposit" ? run("Deposit", { action: "deposit", amount: lpAmount }) : run("Withdrawal", { action: "withdraw", shares: lpAmount }))}
-          >
-            {lpMode === "deposit" ? "＋ Deposit tUSD" : "Withdraw PLP"}
-          </button>
-          <p className="muted small">LPs earn the trading fees and traders&apos; losses, and pay traders&apos; gains.</p>
-        </section>
       </main>
 
       <footer className="appfoot">

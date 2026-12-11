@@ -4,7 +4,7 @@
 // across pages and reloads), the protocol state, and the submit → confirm flow.
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { api, money, type State, tusd, WalletIcon } from "./shared";
 
@@ -69,13 +69,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Notice>(null);
   const pathname = usePathname();
 
+  const seq = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = ++seq.current; // a slower, older response must not overwrite a newer one
     try {
       const q = wallet ? `?address=${wallet.address}` : "";
-      setState(await api<State>(`/api/state${q}`));
+      const next = await api<State>(`/api/state${q}`);
+      if (mine !== seq.current) return;
+      setState(next);
       setLoadError("");
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
+      if (mine === seq.current) setLoadError(e instanceof Error ? e.message : String(e));
     }
   }, [wallet]);
 
