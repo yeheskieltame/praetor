@@ -38,7 +38,11 @@ Built for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.c
 | Liquidate | Anyone; only when `margin + pnl ≤ notional × maint`; owner gets residual equity |
 | Position spend | Only together with the pool UTxO, which runs all the rules above |
 
-Payouts carry the spent UTxO's `OutputReference` as inline datum (double-satisfaction guard); pool and position outputs must hold exactly the expected non-ADA value (no token dust); prices must be newer than the market's staleness limit at the transaction's validity lower bound.
+Payouts carry the spent UTxO's `OutputReference` as inline datum (double-satisfaction guard). Pool and position outputs must hold exactly the expected non-ADA value (no token dust), carry no reference script, and the pool keeps at least its lovelace.
+
+**Prices.** Both validity bounds must be finite, the window may not exceed the market's staleness limit, and the price must still be fresh at the window's *upper* bound — the latest moment the transaction can land — so a submitter cannot backdate the lower bound to settle at an old price. Signed prices commit to the pool input being spent, so each signature is single-use.
+
+**Admin limits.** The stablecoin is a validator parameter (not a Settings field), and Settings values are bounded on-chain (protocol fee share 0–100%, fees 0–10%, maintenance margin > 0, leverage 1–100, staleness ≤ 10 min). The admin can tune markets but has no path to pool or trader funds.
 
 ### ContractsLibrary usage
 
@@ -49,14 +53,15 @@ Payouts carry the spent UTxO's `OutputReference` as inline datum (double-satisfa
 
 `on-chain/lib/praetor/oracle.ak` reads a price from one of two sources, chosen as a validator parameter:
 - **Pyth Lazer** (preprod policy `c7d51d89…7e45`): the update is verified by Pyth's own withdraw script in the same transaction; Praetor checks feed id and freshness. Parser vendored from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
-- **Signed fallback** (used by this deployment until a Pyth Lazer access key is granted): one Ed25519 key signs `"PRAETOR1" ‖ feed ‖ price ‖ expo ‖ time`. The signer uses public market data, which is ~10 min delayed for futures, so it stamps the signing time and **refuses to sign when the source is older than 30 minutes** (market closed). This is a trusted key and is disclosed as such in the app.
+- **Signed fallback** (used by this deployment until a Pyth Lazer access key is granted): one Ed25519 key signs `"PRAETOR2" ‖ feed ‖ price ‖ expo ‖ source time ‖ pool input`. It signs the source's own timestamp and refuses prices older than 120 s, so delayed feeds (futures data is ~10 min delayed) show as **closed** rather than being re-stamped. Bitcoin, Cardano and gold (via PAXG, a token backed by one troy ounce) come from real-time public trades and are live around the clock. This is a trusted key and is disclosed as such in the app.
 
 ## Markets
 
 | Market | Pyth Lazer feed | Hours | Max leverage |
 |---|---|---|---|
 | Coffee, Wheat, Cocoa, Live cattle | 3967, 3979, 3977, 3981 | Exchange hours | 5× |
-| Gold, Crude oil | 3153, 3063 | Exchange hours | 10× |
+| Gold | 3153 | 24/7 (PAXG under the fallback oracle) | 10× |
+| Crude oil | 3063 | Exchange hours | 10× |
 | S&P 500, Nasdaq 100 | 3290, 3291 | Exchange hours | 10× |
 | Bitcoin, Cardano | 1, 16 | 24/7 | 5× |
 
@@ -70,7 +75,7 @@ just test               # Aiken unit + adversarial tests, off-chain tests, Yaci 
 just frontend           # dApp on http://localhost:3000 against preprod (needs frontend/.env.local)
 ```
 
-`just test` runs the full lifecycle on a throwaway Yaci devnet: deploy (test stablecoin, Settings, reference script, pool) → open long → close at +10% → open short → liquidate at +15%, asserting pool balances to the unit.
+`just test` runs 94 Aiken checks (41 of them adversarial: forged Settings, backdated validity, replayed prices, admin fee abuse, double satisfaction, …) and the full lifecycle on a throwaway Yaci devnet: deploy (test stablecoin, Settings, reference script, pool) → open long → close at +10% → open short → liquidate at +15%, asserting pool balances to the unit.
 
 ### Try it on preprod
 
@@ -88,15 +93,15 @@ just -f off-chain/Justfile open 1 long 100 3        # CLI trading, see off-chain
 
 ## Preprod deployment
 
-See [`deployments/preprod.json`](deployments/preprod.json). First trades on preprod: open long BTC `de0909155190eae4511e2a16a1c8e34daba418b201f4c6fa46dd06410205bd35`, close `456be054b27ee218c48715e8b83ef743b38de8a19b1b8f169d81ee2b6a730ae3`.
+See [`deployments/preprod.json`](deployments/preprod.json) (v2, after the security review; the superseded v1 is kept as `preprod-v1-superseded.json`). Trades on v2: open long gold `0a8d2fcdad2ff06ee42e4e8c1530a0b30c2febb026d4c5d87b38225f340cb82b`, close `da614605ef93f22ef5245f3f25799912fd006ac590612a0064d3fb3b3203818e`.
 
 | Item | Value |
 |---|---|
-| Praetor script address (pool + positions) | `addr_test1wpzy0lhty60cqeskv2hgcmz64ffn3tlvtfdjd7jhj9mzv3g0tr4rf` |
-| Praetor script hash / policy id (POOL, PLP, position NFTs) | `4447feeb269f80661662ae8c6c5aaa5338afec5a5b26fa5791762645` |
-| ContractsLibrary Settings policy id | `d122caa5655580d7d423353752031438d32b4b09c3929996e38a45e7` (address `addr_test1wrgj9j49v42cp475yv6nw5srzsudx26tp8pe9xvkuw9ytecvl4k2l`) |
-| Test stablecoin tUSD policy id | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
-| Reference script UTxO (locked forever) | `cd7c959a11ecab07580dd5de80679d1f7474a601a031f97e35a23f559abdb1ab#0` |
+| Praetor script address (pool + positions) | `addr_test1wqqvkj5p87aa2eeqmsp6lnhvpkc6yx5hquq9w5hrf0fr4dqu8c3a7` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `00cb4a813fbbd56720dc03afceec0db1a21a9707005752e34bd23ab4` |
+| ContractsLibrary Settings policy id | `ecd757e2c07707fee13ae94b44aa3c168cd66c28d17a376203421bc8` (address `addr_test1wrkdw4lzcpms0lhp8t55k3928stge4nv9rgh5dmzqdpphjq5j95zv`) |
+| Test stablecoin tUSD policy id (validator parameter) | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
+| Reference script UTxO (at an unspendable native-script address) | `24665338688357a476084a112eacd52dc0f0d10d84d80b94ceb727e0c0ecdcfc#0` |
 | Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Business model
@@ -110,8 +115,9 @@ See [`deployments/preprod.json`](deployments/preprod.json). First trades on prep
 
 - One pool UTxO → one pool transaction per block. Fine for a testnet demo; mainnet needs a batcher.
 - LP share value is book value (free + reserved) and ignores unrealised PnL; withdrawal timing can be gamed. v2 marks to market.
-- The fallback oracle is a single trusted key; Pyth Lazer removes that trust.
-- Commodity and index markets close outside exchange hours (opens, closes and liquidations wait for the next fresh price).
+- The fallback oracle is a single trusted key; Pyth Lazer removes that trust. Until then only real-time feeds (Bitcoin, Cardano, gold) are tradable; the others show as closed.
+- A trader holds a short free option between quoting and inclusion (at most the 300 s staleness window); Pyth Lazer's sub-second updates and a batcher shrink it.
+- The admin and faucet keys are one testnet key; mainnet separates them (Settings authority as a multisig).
 
 ## Repository
 

@@ -91,7 +91,7 @@
       <li>LPs deposit stablecoins and earn fees and traders' losses</li>
     </ul>
   </div>
-  <div class="foot"><span>The product</span><span>Prices shown are live preprod quotes from 11 Dec 2026</span></div>
+  <div class="foot"><span>The product</span><span>Prices shown are quotes from 11 Dec 2026</span></div>
 </section>
 
 <section class="slide">
@@ -112,14 +112,15 @@ Oracle:  Pyth Lazer (verified by Pyth's withdraw script)  or  Ed25519 fallback s
   <h2>Built to survive an audit.</h2>
   <div class="cols">
     <ul>
-      <li>Admins can't move pool or trader funds: no such path exists</li>
+      <li>Admins can't move pool or trader funds: stablecoin fixed per pool, Settings values bounded on-chain</li>
+      <li>Prices must be fresh at the latest moment a tx can land, and each signed price is single-use</li>
       <li>Risk changes go through Settings' propose → delay → apply</li>
       <li>Fees and margin rules are snapshotted into each position</li>
       <li>Payouts tagged with the spent UTxO (double-satisfaction guard)</li>
       <li>Exact output values: no token dust can bloat the pool</li>
     </ul>
     <div>
-      <div class="big">81</div><div class="label">Aiken checks, incl. 18 adversarial scenarios (fake Settings NFT, stale price, non-owner close, reserved-fund withdrawal…)</div>
+      <div class="big">94</div><div class="label">Aiken checks, incl. 41 adversarial scenarios (backdated validity, replayed prices, forged Settings, admin fee abuse, double satisfaction…)</div>
       <div class="big" style="margin-top:28px">1</div><div class="label">full devnet lifecycle run on every <code>just test</code>: deploy, open, close at +10%, liquidate at +15%, balances checked to the unit</div>
     </div>
   </div>
