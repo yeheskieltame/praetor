@@ -6,10 +6,9 @@
 //// position NFT. All settlement logic runs in the pool spend; a position UTxO
 //// can only be spent together with the pool.
 
-use aiken/builtin
 use aiken/collection/dict
 use aiken/collection/list
-use aiken/crypto.{VerificationKeyHash, blake2b_224}
+use aiken/crypto.{VerificationKeyHash}
 use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets.{
   AssetName, Assets, PolicyId, from_asset, merge, quantity_of, tokens,
@@ -37,9 +36,11 @@ pub const lp_token: AssetName = "PLP"
 /// Asset name of the ContractsLibrary Settings NFT ("settings").
 pub const settings_nft: AssetName = "settings"
 
-/// Position NFT name: unique because a pool input reference is spent once.
+/// Position NFT name: the id of the transaction that produced the pool input.
+/// Every pool transaction produces exactly one pool output, so the id is unique
+/// per pool input, and it is trivially reproducible off-chain.
 pub fn position_name(pool_input: OutputReference) -> AssetName {
-  blake2b_224(builtin.serialise_data(pool_input))
+  pool_input.transaction_id
 }
 
 // ------------------------------- SHARED HELPERS -------------------------------
