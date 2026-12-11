@@ -30,7 +30,7 @@ cd mcp && npm install && npm test
 
 ```bash
 claude mcp add praetor-liquidator \
-  -e PRAETOR_API_URL=http://localhost:3000 \
+  -e PRAETOR_API_URL=https://praetor-lemon.vercel.app \
   -e PRAETOR_MNEMONIC="word1 word2 … word24" \
   -- node /absolute/path/to/praetor/mcp/src/index.ts
 ```
@@ -45,7 +45,7 @@ Then keep it running around the clock, for example with `/loop 1m call praetor_l
     "praetor-liquidator": {
       "command": "node",
       "args": ["/absolute/path/to/praetor/mcp/src/index.ts"],
-      "env": { "PRAETOR_API_URL": "http://localhost:3000", "PRAETOR_MNEMONIC": "word1 word2 … word24" }
+      "env": { "PRAETOR_API_URL": "https://praetor-lemon.vercel.app", "PRAETOR_MNEMONIC": "word1 word2 … word24" }
     }
   }
 }

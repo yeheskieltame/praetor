@@ -3,7 +3,7 @@
 // watch every open Praetor trade and liquidate the ones that qualify, earning the
 // liquidation fee into the agent owner's wallet.
 //
-//   PRAETOR_API_URL   the Praetor app to use (default http://localhost:3000)
+//   PRAETOR_API_URL   the Praetor app to use (default https://praetor-lemon.vercel.app)
 //   PRAETOR_MNEMONIC  seed phrase of a preprod test wallet; needed only to liquidate
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
@@ -12,7 +12,7 @@ import * as z from "zod/v4";
 import { PraetorClient } from "./praetor.ts";
 import { type Assessment, rank } from "./risk.ts";
 
-const client = new PraetorClient(process.env.PRAETOR_API_URL ?? "http://localhost:3000", process.env.PRAETOR_MNEMONIC ?? "");
+const client = new PraetorClient(process.env.PRAETOR_API_URL ?? "https://praetor-lemon.vercel.app", process.env.PRAETOR_MNEMONIC ?? "");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const explorer = (txHash: string) => `https://preprod.cardanoscan.io/transaction/${txHash}`;
