@@ -287,3 +287,30 @@ body {
     url("/art/fields.webp") center 55% / cover,
     var(--canvas);
 }
+
+/* --- transaction toast ----------------------------------------------------------
+   One prominent card for every wallet action, bottom right (bottom on phones). */
+.toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(420px, calc(100vw - 32px));
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: start;
+  padding: 18px 18px 18px 18px; border-radius: 20px; background: #fff; border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(20, 40, 75, 0.22), 0 4px 12px rgba(20, 40, 75, 0.08);
+  animation: toast-in 0.25s ease-out;
+}
+.toast::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.toast.ok::before { background: var(--up); }
+.toast.error::before { background: var(--down); }
+.toast-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; font-weight: 800; background: var(--blue-soft); color: var(--blue); }
+.toast.ok .toast-icon { background: var(--up-soft); color: var(--up); }
+.toast.error .toast-icon { background: var(--down-soft); color: var(--down); }
+.toast-spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(47, 124, 240, 0.25); border-top-color: var(--blue); animation: spin 0.8s linear infinite; }
+.toast-body strong { display: block; font-size: 16px; line-height: 1.3; }
+.toast-body p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.toast-hash { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); text-decoration: none; }
+.toast-hash span:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); }
+.toast-hash span:last-child { font-size: 12px; font-weight: 700; color: var(--blue); }
+.toast-hash:hover { background: var(--blue-soft); }
+.toast-close { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--faint); cursor: pointer; padding: 2px 4px; }
+.toast-close:hover { color: var(--ink); }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 560px) { .toast { right: 16px; left: 16px; bottom: 16px; width: auto; } }
