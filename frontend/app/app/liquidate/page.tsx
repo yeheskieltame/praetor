@@ -38,11 +38,11 @@ export default function Liquidate() {
       <section className="card liq-hero">
         <div className="liq-hero-art" aria-hidden />
         <div className="liq-hero-body">
-          <h1>Keep the pool safe, earn the liquidation fee</h1>
+          <h1>Keep the pool safe and get paid for it</h1>
           <ol className="steps">
-            <li><strong>Watch</strong> open trades below. Each bar shows how much margin is left before liquidation.</li>
-            <li><strong>Liquidate</strong> a trade once its equity falls to its maintenance margin. Anyone can, no permission needed.</li>
-            <li><strong>Earn</strong> the market&apos;s liquidation fee (a share of the trade size). The trader keeps what is left; the pool is made whole.</li>
+            <li><strong>Watch</strong> the trades below. Each bar shows how much margin a trade has left.</li>
+            <li><strong>Liquidate</strong> a trade once its equity drops to its maintenance margin. Anyone can do it.</li>
+            <li><strong>Earn</strong> the liquidation fee, a small share of the trade size. The trader gets back whatever is left and the pool is made whole.</li>
           </ol>
           <dl className="liq-stats">
             <div><dt>Open trades</dt><dd>{rows.length}</dd></div>
@@ -103,7 +103,7 @@ export default function Liquidate() {
       <section className="card keeper" aria-label="Keeper bot">
         <div>
           <h2>Run it as a bot</h2>
-          <p className="muted">The keeper in this repo scans every trade on an interval and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Prefer an AI agent? Give it the Praetor liquidator MCP server (in the project&apos;s <code>mcp/</code> folder): it watches and liquidates around the clock, signing with your own wallet.</p>
+          <p className="muted">The keeper checks every trade on a timer and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Rather use an AI agent? Give it the Praetor liquidator MCP server (in the project&apos;s <code>mcp/</code> folder). It keeps watch around the clock and signs with your own wallet.</p>
         </div>
         <pre><code>{KEEPER}</code></pre>
       </section>

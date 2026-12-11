@@ -65,7 +65,7 @@ export function Market(props: { poolValue: number; reserved: number; sharePrice:
           <h3>Liquidations</h3>
           <Link className="link" href="/app/liquidate">{atRisk.length ? `${atRisk.length} ready, earn the fee →` : "Become a liquidator →"}</Link>
         </div>
-        <p className="muted small">{atRisk.length ? "Some trades fell below their maintenance margin." : "None right now: every open trade still has more margin than it needs."} Prices: {props.oracle === "pyth" ? "Pyth Lazer" : "signed fallback oracle"} · protocol fee share {(props.feeShareBps / 100).toFixed(0)}%.</p>
+        <p className="muted small">{atRisk.length ? "Some trades have dropped below their maintenance margin." : "Nothing to liquidate right now. Every open trade still has enough margin."} Prices: {props.oracle === "pyth" ? "Pyth Lazer" : "signed fallback oracle"} · protocol fee share {(props.feeShareBps / 100).toFixed(0)}%.</p>
       </div>
     </section>
   );

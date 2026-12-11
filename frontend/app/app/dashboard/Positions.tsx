@@ -58,11 +58,11 @@ export function Positions(props: { positions: Position[]; markets: Market[]; loc
                 </div>
                 <div className="pos-price">
                   <span className="k">Entry → now</span>
-                  <span>{money(s.entry, d)} → <strong>{s.now === null ? "—" : money(s.now, d)}</strong></span>
+                  <span>{money(s.entry, d)} → <strong>{s.now === null ? "n/a" : money(s.now, d)}</strong></span>
                 </div>
                 <div className="pos-pnl">
                   <span className="k">Profit / loss</span>
-                  <strong className={s.pnl !== null && s.pnl >= 0 ? "up" : "down"}>{s.pnl === null ? "—" : `${signed(s.pnl)} tUSD`}</strong>
+                  <strong className={s.pnl !== null && s.pnl >= 0 ? "up" : "down"}>{s.pnl === null ? "n/a" : `${signed(s.pnl)} tUSD`}</strong>
                   <span className="muted small">incl. {money(s.borrow, 4)} borrow fee</span>
                 </div>
                 <div className="pos-safety">

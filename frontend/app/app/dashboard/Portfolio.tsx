@@ -20,7 +20,7 @@ export function Portfolio(props: { wallet: number; inPositions: number; lp: numb
           <span className="u">tUSD</span>
         </div>
         <div className="alloc">
-          <Donut parts={parts} name="Where your tUSD is" format={(n) => `${money(n)} tUSD`} center={total > 0 ? `${Math.round((props.wallet / total) * 100)}%` : "—"} caption="in your wallet" />
+          <Donut parts={parts} name="Where your tUSD is" format={(n) => `${money(n)} tUSD`} center={total > 0 ? `${Math.round((props.wallet / total) * 100)}%` : "n/a"} caption="in your wallet" />
           <ul className="alloc-legend">
             {parts.map((p) => (
               <li key={p.label}>
@@ -46,7 +46,7 @@ export function Portfolio(props: { wallet: number; inPositions: number; lp: numb
         </div>
         <div>
           <dt>Closest to liquidation</dt>
-          <dd>{props.nearest ? `${Math.round(props.nearest.away * 100)}% away` : "—"}</dd>
+          <dd>{props.nearest ? `${Math.round(props.nearest.away * 100)}% away` : "n/a"}</dd>
           <dd className="sub">{props.nearest ? `${props.nearest.name} liquidates at ${props.nearest.liq}` : "No open trades"}</dd>
         </div>
       </dl>
