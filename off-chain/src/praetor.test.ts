@@ -20,7 +20,7 @@ import {
   type PositionDatum,
   cip68Datum,
 } from "./data.js";
-import { LP_REF, LP_TOKEN, STABLE_NAME, STABLE_REF } from "./praetor.js";
+import { LP_REF, LP_TOKEN, Praetor, STABLE_NAME, STABLE_REF } from "./praetor.js";
 
 // The same numbers as the Aiken tests in on-chain/lib/praetor/math.ak, so the
 // off-chain preview of a settlement can never drift from what the ledger checks.
@@ -135,5 +135,60 @@ describe("CIP-68 token metadata", () => {
     expect(STABLE_REF).toBe("000643b0" + Buffer.from("tUSD").toString("hex"));
     expect(LP_TOKEN).toBe("0014df10504c50");
     expect(LP_REF).toBe("000643b0504c50");
+  });
+});
+
+describe("pending-input awareness (chained transactions)", () => {
+  const policy = "aa".repeat(28);
+  const stable = { policyId: "cc".repeat(28), assetName: STABLE_NAME, keyHash: "dd".repeat(28) };
+  const deployment = {
+    networkId: 0 as const,
+    stable,
+    settings: { policyId: "bb".repeat(28), address: "addr_test1wsettings" },
+    pool: { seed: { txHash: "11".repeat(32), outputIndex: 0 }, policyId: policy, address: "addr_test1wpool", refScript: { txHash: "22".repeat(32), outputIndex: 0 } },
+    oracle: { kind: "signed" as const, vk: "33".repeat(32) },
+    config: { treasury: "addr_test1treasury", protocolFeeShareBps: 2000, minMargin: 10_000_000n, markets: [] },
+  };
+  const poolUtxo = (txHash: string) => ({
+    input: { txHash, outputIndex: 0 },
+    output: {
+      address: "addr_test1wpool",
+      amount: [
+        { unit: "lovelace", quantity: "5000000" },
+        { unit: stable.policyId + stable.assetName, quantity: "1000" },
+        { unit: policy + "504f4f4c", quantity: "1" },
+      ],
+      plutusData: serializeData(poolDatumToData({ shares: 1000n, reserved: 0n, oi: [] }), "Mesh"),
+    },
+  });
+
+  it("waits for the pool output that replaces one a pending transaction spends", async () => {
+    let calls = 0;
+    const provider = { fetchAddressUTxOs: async () => [poolUtxo(++calls < 3 ? "aa".repeat(32) : "ff".repeat(32))] };
+    const praetor = new Praetor({
+      provider: provider as never,
+      network: "preprod",
+      wallet: {} as never,
+      deployment,
+      isPending: (ref) => ref === `${"aa".repeat(32)}#0`,
+      pollMs: 1,
+    });
+    const pool = await praetor.livePool();
+    expect(pool.utxo.input.txHash).toBe("ff".repeat(32));
+    expect(calls).toBe(3);
+  });
+
+  it("gives a clear error when the pool stays pending", async () => {
+    const provider = { fetchAddressUTxOs: async () => [poolUtxo("aa".repeat(32))] };
+    const praetor = new Praetor({
+      provider: provider as never,
+      network: "preprod",
+      wallet: {} as never,
+      deployment,
+      isPending: () => true,
+      pollMs: 1,
+      pendingTimeoutMs: 20,
+    });
+    await expect(praetor.livePool()).rejects.toThrow(/still settling/);
   });
 });

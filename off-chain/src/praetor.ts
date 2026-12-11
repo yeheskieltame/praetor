@@ -154,9 +154,29 @@ export class Praetor {
   private readonly wallet: TxWallet;
   private readonly builder: TxBuilder;
   private readonly network: NetworkInput;
+  private readonly isPending: (ref: string) => boolean;
+  private readonly pollMs: number;
+  private readonly pendingTimeoutMs: number;
 
-  constructor(input: { provider: PraetorProvider; network: NetworkInput; wallet: TxWallet; deployment: Deployment }) {
+  /**
+   * `isPending(ref)` marks outputs ("txHash#index") spent by transactions that
+   * were submitted but may not be indexed yet: the builder never selects them,
+   * and waits for the pool output that replaces a pending one. Chained actions
+   * otherwise build on a stale provider view and fail with "inputs are spent".
+   */
+  constructor(input: {
+    provider: PraetorProvider;
+    network: NetworkInput;
+    wallet: TxWallet;
+    deployment: Deployment;
+    isPending?: (ref: string) => boolean;
+    pollMs?: number;
+    pendingTimeoutMs?: number;
+  }) {
     this.network = input.network;
+    this.isPending = input.isPending ?? (() => false);
+    this.pollMs = input.pollMs ?? 3_000;
+    this.pendingTimeoutMs = input.pendingTimeoutMs ?? 90_000;
     this.provider = input.provider;
     this.wallet = input.wallet;
     this.deployment = input.deployment;
@@ -194,6 +214,22 @@ export class Praetor {
       datum: poolDatumFromJson(deserializeDatum(utxo.output.plutusData)),
       stable: quantity(utxo, this.stableUnit),
     };
+  }
+
+  /** The current pool, waiting while the indexed one is spent by a pending transaction. */
+  async livePool(): Promise<PoolState> {
+    const deadline = Date.now() + this.pendingTimeoutMs;
+    for (;;) {
+      const pool = await this.readPool();
+      if (!this.isPending(`${pool.utxo.input.txHash}#${pool.utxo.input.outputIndex}`)) return pool;
+      if (Date.now() > deadline) throw new Error("The pool is still settling the previous transaction. Try again in a few seconds.");
+      await new Promise((r) => setTimeout(r, this.pollMs));
+    }
+  }
+
+  /** Build options shared by every Praetor transaction. */
+  private opts() {
+    return { payer: this.wallet, canSelect: (u: { txHash: string; outputIndex: number }) => !this.isPending(`${u.txHash}#${u.outputIndex}`) };
   }
 
   async positions(owner?: string): Promise<PositionState[]> {
@@ -276,7 +312,7 @@ export class Praetor {
   // ---------------------------------------------------------------- LP
 
   async deposit(amount: bigint) {
-    const pool = await this.readPool();
+    const pool = await this.livePool();
     const nav = pool.stable + pool.datum.reserved;
     const shares = pool.datum.shares === 0n ? amount : (amount * pool.datum.shares) / nav;
     const script = await this.refScript();
@@ -285,12 +321,12 @@ export class Praetor {
         ...(await this.poolParts(pool, { kind: "deposit", amount }, null, { ...pool.datum, shares: pool.datum.shares + shares }, pool.stable + amount)),
         mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [LP_TOKEN]: shares } }),
       ],
-      { payer: this.wallet },
+      this.opts(),
     );
   }
 
   async withdraw(shares: bigint) {
-    const pool = await this.readPool();
+    const pool = await this.livePool();
     const nav = pool.stable + pool.datum.reserved;
     const pay = (shares * nav) / pool.datum.shares;
     const script = await this.refScript();
@@ -299,7 +335,7 @@ export class Praetor {
         ...(await this.poolParts(pool, { kind: "withdraw", shares }, null, { ...pool.datum, shares: pool.datum.shares - shares }, pool.stable - pay)),
         mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [LP_TOKEN]: -shares } }),
       ],
-      { payer: this.wallet },
+      this.opts(),
     );
   }
 
@@ -308,7 +344,7 @@ export class Praetor {
   async open(p: { feedId: number; side: Side; margin: bigint; leverage: number; quote: Quote }) {
     const market = this.market(p.feedId);
     const cfg = this.deployment.config;
-    const pool = await this.readPool();
+    const pool = await this.livePool();
     const price = await p.quote(ref(pool.utxo));
     if (price.feedId !== p.feedId) throw new Error("quote is for another market");
     const owner = await this.ownerKeyHash();
@@ -346,13 +382,13 @@ export class Praetor {
         guard.pubKey({ keyHash: owner }),
         this.window(),
       ],
-      { payer: this.wallet },
+      this.opts(),
     );
   }
 
   private async settle(position: UTxO, quote: Quote, kind: "close" | "liquidate") {
     const cfg = this.deployment.config;
-    const pool = await this.readPool();
+    const pool = await this.livePool();
     const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
     const price = await quote(ref(pool.utxo));
     if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
@@ -386,7 +422,7 @@ export class Praetor {
         ...(kind === "close" ? [guard.pubKey({ keyHash: ps.owner })] : []),
         this.window(),
       ],
-      { payer: this.wallet },
+      this.opts(),
     );
   }
 
@@ -405,7 +441,7 @@ export class Praetor {
         mint.native({ script: stableScript(this.deployment.stable.keyHash), assets: { [this.deployment.stable.assetName]: amount } }),
         output({ address: to, value: { [this.stableUnit]: amount } }),
       ],
-      { payer: this.wallet },
+      this.opts(),
     );
   }
 
