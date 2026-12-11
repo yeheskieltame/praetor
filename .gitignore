@@ -30,3 +30,4 @@ devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
 blueprint/plutus.json
+.vercel
