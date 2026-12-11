@@ -1,14 +1,29 @@
 import { PraetorClient } from "praetor-mcp/praetor";
 import { httpHandler } from "praetor-mcp/tools";
 
-// The hosted liquidator MCP: add https://praetor-fi.vercel.app/mcp to any agent. Praetor's
-// keeper wallet (the faucet/deployer key) signs and pays the network fees; the agent asks its
-// user for a payout address and passes it on each liquidation. No seed phrase ever comes here.
+import { open, origin } from "@/lib/oauth";
+
+// The hosted liquidator MCP: add https://praetor-fi.vercel.app/mcp to any agent. The agent
+// first sends you to sign in with your Cardano wallet (OAuth, see /oauth and /app/authorize);
+// Praetor's keeper wallet then signs and pays the network fees, and every liquidation fee
+// goes to the wallet you signed in with. No seed phrase ever comes here.
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // a sweep waits for each liquidation to confirm
 
-const handler = httpHandler((request) => new PraetorClient(new URL(request.url).origin, process.env.FAUCET_MNEMONIC ?? "", { keeper: true }));
+const handler = httpHandler((request, address) => new PraetorClient(new URL(request.url).origin, process.env.FAUCET_MNEMONIC ?? "", { keeper: true, payout: address }));
 
-// Next passes its route context as the second argument; the handler must not see it.
-const serve = (request: Request) => handler.fetch(request);
+async function serve(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const access = open<{ a: string; c: string }>("access", token);
+  if (!access) {
+    const challenge = `Bearer resource_metadata="${origin(request)}/.well-known/oauth-protected-resource/mcp"${token ? ', error="invalid_token"' : ""}`;
+    return new Response(JSON.stringify({ error: "Sign in with your Cardano wallet to use the Praetor MCP server." }), {
+      status: 401,
+      headers: { "content-type": "application/json", "www-authenticate": challenge },
+    });
+  }
+  return handler.fetch(request, { authInfo: { token, clientId: access.c, scopes: ["liquidate"], expiresAt: access.exp, extra: { address: access.a } } });
+}
+
 export { serve as DELETE, serve as GET, serve as POST };

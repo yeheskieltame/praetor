@@ -1,7 +1,7 @@
 // Everything the agent sees: the guide, the `liquidator` prompt and the tools.
 // Served over stdio (index.ts, your own wallet signs) and over HTTP (the hosted
-// app at /mcp, where Praetor's keeper signs and the fee goes to the payout address
-// the agent asks its user for and passes on every liquidation).
+// app at /mcp, where the user signs in with their wallet, Praetor's keeper signs the
+// transactions and every fee goes to the signed-in wallet).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 
@@ -12,12 +12,14 @@ import { type Assessment, rank } from "./risk.ts";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const explorer = (txHash: string) => `https://preprod.cardanoscan.io/transaction/${txHash}`;
-const ASK_PAYOUT = "Ask your user for their Cardano preprod address (addr_test1...) to receive the fees, then pass it as `payout`.";
 const payoutArg = z
   .string()
   .regex(/^addr_test1[0-9a-z]{50,}$/)
   .optional()
-  .describe("Preprod address (addr_test1...) that receives the liquidation fee. Required on the hosted server: ask your user for it once and reuse it.");
+  .describe("Self-hosted only: another preprod address (addr_test1...) to receive the fee. On the hosted server fees always go to the wallet you signed in with.");
+/** Where a liquidation's fee goes: the signed-in wallet on the hosted server, else `payout` or the signer. */
+const feeTo = (client: PraetorClient, payout?: string) => (client.keeper ? client.payout : payout);
+const NOT_SIGNED_IN = "Not signed in: reconnect the Praetor MCP server and sign in with your wallet.";
 
 export function createServer(client: PraetorClient): McpServer {
   const server = new McpServer(
@@ -30,7 +32,7 @@ export function createServer(client: PraetorClient): McpServer {
         "Every minute or so call praetor_liquidate_ready; praetor_watchlist shows what is close, praetor_markets which markets are open. " +
         "Food markets close outside exchange hours: their trades wait, do not retry them. " +
         (client.keeper
-          ? "Praetor's keeper signs and pays the network fees. Before liquidating, ask your user for their preprod address (addr_test1...) and pass it as `payout` on every liquidate call: that is where the fees go."
+          ? `Your user signed in with their wallet (${client.payout}): every fee goes there. Praetor's keeper signs and pays the network fees, so there is nothing to ask for.`
           : "Your own wallet signs, pays the network fees and keeps the fees, unless you pass `payout`."),
     },
   );
@@ -45,19 +47,17 @@ export function createServer(client: PraetorClient): McpServer {
       title: "Run as a Praetor liquidator",
       description: "Sets the agent up to watch Praetor around the clock and liquidate what qualifies.",
       argsSchema: z.object({
-        payout: z.string().optional().describe("Your preprod address for the fees (addr_test1...); the agent asks if you leave it out"),
+        payout: z.string().optional().describe("Self-hosted only: an address for the fees other than your signing wallet"),
         every: z.string().default("1").describe("Minutes between sweeps"),
         max: z.string().default("3").describe("Most liquidations per sweep"),
       }),
     },
     ({ payout, every, max }) => {
-      const where = !client.keeper
-        ? payout
-          ? `Pass payout ${payout} on every liquidate call. `
-          : ""
+      const where = client.keeper
+        ? `I signed in with my wallet (${client.payout}); every fee goes there and Praetor pays the network fees. `
         : payout
-          ? `My payout address is ${payout}: pass it as payout on every liquidate call. `
-          : "First ask me for my Cardano preprod address (addr_test1...) to receive the fees, and pass it as payout on every liquidate call. ";
+          ? `Pass payout ${payout} on every liquidate call. `
+          : "";
       return {
         messages: [
           {
@@ -130,7 +130,7 @@ export function createServer(client: PraetorClient): McpServer {
           : client.keeper
             ? { who: "Praetor keeper (pays the network fees for you)", tADA: Number(s.wallet.lovelace) / 1e6 }
             : { who: "your wallet", address: s.wallet.address, tUSD: Number(s.wallet.stable) / 1e6, tADA: Number(s.wallet.lovelace) / 1e6 },
-        feesGoTo: client.keeper ? "the `payout` address you pass to the liquidate tools" : (s.wallet?.address ?? "n/a"),
+        feesGoTo: client.keeper ? (client.payout ?? "not signed in") : (s.wallet?.address ?? "n/a"),
       });
     },
   );
@@ -164,14 +164,15 @@ export function createServer(client: PraetorClient): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     async ({ ref, payout }) => {
-      if (client.keeper && !payout) return { ...text({ error: ASK_PAYOUT }), isError: true };
+      if (client.keeper && !client.payout) return { ...text({ error: NOT_SIGNED_IN }), isError: true };
       const s = await client.state();
       const target = rank(s.positions, s.markets).find((r) => r.ref === ref);
       if (!target) return { ...text({ error: "That trade is no longer open." }), isError: true };
       if (target.liquidatable && !target.marketOpen) return { ...text({ error: `${target.market} is closed right now (no fresh price). Try again when it opens.` }), isError: true };
       if (!target.liquidatable) return { ...text({ error: "Not liquidatable yet.", health: target.health, liquidationPrice: target.liquidationPrice, mark: target.mark }), isError: true };
-      const txHash = await client.liquidate(ref, payout);
-      return text({ liquidated: ref, market: target.market, expectedFeeTusd: target.feeTusd, paidTo: payout ?? "your wallet", txHash, explorer: explorer(txHash) });
+      const to = feeTo(client, payout);
+      const txHash = await client.liquidate(ref, to);
+      return text({ liquidated: ref, market: target.market, expectedFeeTusd: target.feeTusd, paidTo: to ?? "your wallet", txHash, explorer: explorer(txHash) });
     },
   );
 
@@ -185,14 +186,14 @@ export function createServer(client: PraetorClient): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     async ({ max, payout }) => {
-      if (client.keeper && !payout) return { ...text({ error: ASK_PAYOUT }), isError: true };
+      if (client.keeper && !client.payout) return { ...text({ error: NOT_SIGNED_IN }), isError: true };
       const done: { ref: string; market: string; expectedFeeTusd: number; txHash?: string; error?: string }[] = [];
       for (let i = 0; i < max; i++) {
         const s = await client.state();
         const next: Assessment | undefined = rank(s.positions, s.markets).find((r) => r.liquidatable && r.marketOpen && !done.some((d) => d.ref === r.ref));
         if (!next) break;
         try {
-          const txHash = await client.liquidate(next.ref, payout);
+          const txHash = await client.liquidate(next.ref, feeTo(client, payout));
           done.push({ ref: next.ref, market: next.market, expectedFeeTusd: next.feeTusd, txHash });
           // the next liquidation spends the pool output this one creates: wait for it
           for (let t = 0; t < 30 && !(await client.confirmed(txHash).catch(() => false)); t++) await sleep(4_000);
@@ -207,6 +208,6 @@ export function createServer(client: PraetorClient): McpServer {
 }
 
 /** Stateless HTTP endpoint (web-standard Request in, Response out), one server per request. */
-export function httpHandler(clientFor: (request: Request) => PraetorClient) {
-  return createMcpHandler(({ requestInfo }) => createServer(clientFor(requestInfo!)));
+export function httpHandler(clientFor: (request: Request, signedIn?: string) => PraetorClient) {
+  return createMcpHandler(({ requestInfo, authInfo }) => createServer(clientFor(requestInfo!, authInfo?.extra?.address as string | undefined)));
 }

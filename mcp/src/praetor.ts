@@ -19,12 +19,15 @@ export class PraetorClient {
   private readonly mnemonic: string[];
   private wallet?: Promise<MeshWallet>;
 
-  /** Set when the signer is a shared keeper (the hosted server): every liquidation then needs a payout address. */
+  /** Set when the signer is a shared keeper (the hosted server): fees then always go to `payout`. */
   readonly keeper: boolean;
+  /** On the hosted server: the wallet the user signed in with. */
+  readonly payout?: string;
 
-  constructor(api: string, mnemonic: string, opts: { keeper?: boolean } = {}) {
+  constructor(api: string, mnemonic: string, opts: { keeper?: boolean; payout?: string } = {}) {
     this.api = api.replace(/\/+$/, "");
     this.keeper = !!opts.keeper;
+    this.payout = opts.payout;
     this.mnemonic = mnemonic.trim() ? mnemonic.trim().split(/\s+/) : [];
   }
 
