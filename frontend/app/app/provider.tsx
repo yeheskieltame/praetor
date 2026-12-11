@@ -174,6 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const ctx: Ctx = { state, loadError, wallet, busy, confirming, locked, notice, setNotice, refresh, run, openWallets: () => setMenu(true) };
   const nav = [
     { href: "/app", label: "Trade" },
+    { href: "/app/pool", label: "Pool" },
     { href: "/app/dashboard", label: "Dashboard" },
     { href: "/app/liquidate", label: "Liquidate" },
   ];
@@ -243,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             <div>
               <span>App</span>
               <Link href="/app">Trade</Link>
+              <Link href="/app/pool">Pool</Link>
               <Link href="/app/dashboard">Dashboard</Link>
               <Link href="/app/liquidate">Liquidate</Link>
             </div>
