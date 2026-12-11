@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: repoRoot },
   outputFileTracingRoot: repoRoot,
   // Cardano libraries use Node features; load them natively on the server.
+  // The MCP package ships TypeScript source; compile it with the app.
+  transpilePackages: ["praetor-mcp"],
   serverExternalPackages: ["praetor-off-chain", "@meshsdk/core", "@meshsdk/core-cst", "@contracts-library/meshjs"],
   // The landing page is a single static scroll-story file; the trading app lives at /app.
   async rewrites() {
