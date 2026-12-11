@@ -105,7 +105,7 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 ## Liquidating with a bot or an AI agent
 
 - **Keeper bot:** `just -f off-chain/Justfile keeper 30` checks every 30 seconds and liquidates whatever qualifies.
-- **AI agent:** the [liquidator MCP server](mcp/README.md) gives an always-on agent a guide to how Praetor works, a ready-made `liquidator` prompt and five tools: overview, markets, watchlist, liquidate one, and liquidate everything that's ready. It signs with its owner's own wallet, and the seed phrase never leaves the machine.
+- **AI agent:** the [liquidator MCP server](mcp/README.md) turns any agent into a liquidator with one URL, `https://praetor-fi.vercel.app/mcp?payout=<your address>`. The agent gets a guide to how Praetor works, a ready-made `liquidator` prompt and five tools (overview, markets, watchlist, liquidate one, liquidate everything that's ready). Praetor's keeper signs and pays the network fee; the liquidation fee goes to your address. You can also run it yourself and sign with your own wallet.
 
 ## Under the hood
 

@@ -1,18 +1,29 @@
 # Praetor liquidator MCP
 
-An [MCP](https://modelcontextprotocol.io) server that lets an always-on AI agent act as a **Praetor liquidator**: it watches every open trade and liquidates the ones whose equity fell to their maintenance margin, earning the liquidation fee into your own wallet.
+An [MCP](https://modelcontextprotocol.io) server that turns any AI agent into a **Praetor liquidator**. It watches every open trade, closes the ones that ran out of margin and earns the liquidation fee in tUSD.
 
-## How it stays safe
+## Start in one line
 
-- **Your seed phrase never leaves this process.** The server asks the Praetor app to build the transaction (with a fresh, verified oracle price), signs it locally and sends back only the witness set. It is the same flow a browser wallet uses.
-- **It only liquidates what the validator allows.** Every call re-checks `margin + pnl ≤ notional × maintenance` on fresh state; the on-chain script enforces the same rule.
-- **Write tools are marked** (`destructiveHint`), so hosts ask before running them unless you auto-approve.
-- Use a **dedicated preprod test wallet** with a few tADA for fees.
+Add the hosted server to your agent, with your preprod address as the payout:
+
+```
+https://praetor-fi.vercel.app/mcp?payout=addr_test1...
+```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http praetor "https://praetor-fi.vercel.app/mcp?payout=addr_test1..."
+```
+
+Then run the prompt `/mcp__praetor__liquidator`, or just ask the agent to "run as a Praetor liquidator". To keep it going around the clock: `/loop 1m call praetor_liquidate_ready`.
+
+Nothing to install, no seed phrase. Praetor's keeper wallet signs each liquidation and pays the network fee, and the liquidation fee goes to your payout address. Without `?payout=` the agent can still read markets and trades but won't liquidate.
 
 ## What the agent knows
 
-- **`praetor://guide`** (resource): what Praetor is, the three roles, when a trade can be liquidated, which markets close and when, and the rules to follow. The agent reads this instead of guessing. The text lives in [`src/guide.md`](src/guide.md).
-- **`liquidator`** (prompt): hands the agent the guide plus its job: check the wallet once, then sweep every `every` minutes (default 1), at most `max` liquidations per sweep (default 3), and only speak up when something happened.
+- **`praetor://guide`** (resource): what Praetor is, the three roles, when a trade can be liquidated, which markets close and when, and the rules to follow. The agent reads this instead of guessing. The text lives in [`src/guide.ts`](src/guide.ts).
+- **`liquidator`** (prompt): hands the agent the guide plus its job: check things once, then sweep every `every` minutes (default 1), at most `max` liquidations per sweep (default 3), and only speak up when something happened.
 - **Server instructions**: a short version of the above, sent to every host on connect.
 
 ## Tools
@@ -20,32 +31,29 @@ An [MCP](https://modelcontextprotocol.io) server that lets an always-on AI agent
 | Tool | Kind | What it does |
 |---|---|---|
 | `praetor_markets` | read | Every market: price, 24 h change, open or closed right now, delayed or live, leverage and fees |
-| `praetor_overview` | read | Pool value, open trades, how many are ready to liquidate, fees on offer, your wallet's balances |
+| `praetor_overview` | read | Pool value, open trades, how many are ready to liquidate, fees on offer, who pays the network fees and where your fees go |
 | `praetor_watchlist` | read | Every open trade, closest to liquidation first: mark vs liquidation price, health, whether its market is open, fee you would earn |
 | `praetor_liquidate` | write | Liquidate one trade by `txHash#index` |
 | `praetor_liquidate_ready` | write | One sweep: liquidate everything that qualifies on an open market (waits for each to confirm). Call it on a schedule |
 
-## Run your own liquidator bot
+## How it stays safe
 
-1. **Make a preprod wallet** just for the bot (Lace or Eternl, switched to preprod) and put a few test ADA in it from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). Fees are paid in tADA; your earnings arrive in tUSD.
-2. **Get the server.** It needs Node 22.18 or newer (it runs the TypeScript directly):
+- **It only liquidates what the validator allows.** Every call re-checks `margin + pnl ≤ notional × maintenance` on fresh state, and the on-chain script enforces the same rule with a fresh signed price. A trade that doesn't qualify can't even be built.
+- **The liquidation fee is free to go anywhere on chain**, which is what lets a keeper sign while you earn. The trader's leftover margin and the pool's share are still checked by the validator.
+- **Write tools are marked** (`destructiveHint`), so hosts ask before running them unless you auto-approve.
 
-   ```bash
-   git clone <this repo> && cd praetor/mcp && npm install && npm test
-   ```
+## Run it yourself instead
 
-3. **Connect it to your agent** (below). `PRAETOR_API_URL` defaults to the live app, https://praetor-fi.vercel.app, so you only need to pass the seed phrase.
-4. **Start it.** In Claude Code, run the prompt `/mcp__praetor-liquidator__liquidator`, or simply ask the agent to "run as a Praetor liquidator". To keep it going around the clock, use `/loop 1m call praetor_liquidate_ready`.
-
-**Claude Code**
+If you'd rather sign with your own wallet (you pay the tADA fees and keep the fee in that wallet), run the same server over stdio. It needs Node 22.18 or newer, since it runs the TypeScript directly.
 
 ```bash
+cd mcp && npm install && npm test
 claude mcp add praetor-liquidator \
   -e PRAETOR_MNEMONIC="word1 word2 … word24" \
   -- node /absolute/path/to/praetor/mcp/src/index.ts
 ```
 
-**Claude Desktop or any MCP host** (`mcpServers` config)
+Or in any MCP host's `mcpServers` config:
 
 ```json
 {
@@ -59,4 +67,6 @@ claude mcp add praetor-liquidator \
 }
 ```
 
-No agent? The same job runs as a plain bot: `just -f off-chain/Justfile keeper 30`.
+Use a dedicated preprod test wallet. The seed phrase stays in that process: the app builds the transaction, the server signs locally and sends back only the witness set. `PRAETOR_API_URL` defaults to https://praetor-fi.vercel.app.
+
+No agent at all? The same job runs as a plain bot: `just -f off-chain/Justfile keeper 30`.
