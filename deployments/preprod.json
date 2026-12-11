@@ -6,18 +6,18 @@
     "keyHash": "bcd65b8bbbd934ea64ad4eb9891964211197a254923af4543f72d915"
   },
   "settings": {
-    "policyId": "e546dc67cb8fd3cea69c3ec2d86f65824117897f69fe6ca1278607fe",
-    "address": "addr_test1wrj5dhr8ew8a8n4xnslv9kr0vkpyz9uf0a5lum9py7rq0lsgrs7nw"
+    "policyId": "843f82d4ddbd7ffc4cb42a1c694fde1818db1e38a85b8e77e847e3c2",
+    "address": "addr_test1wzzrlqk5mk7hllzvks4pc620mcvp3kc78z59hrnhapr78ssxxzu0p"
   },
   "pool": {
     "seed": {
-      "txHash": "72436f8bb12fa21e925c1932ec43fb354f94ea9293728c1fcfc51788c886c8db",
+      "txHash": "8840ae93b97e6d77fffb8bf7ec9c1c71d20ec9f1862027aeac496bee11e22bf4",
       "outputIndex": 3
     },
-    "policyId": "bc235a5bdb08bc312d32d0d75576c29b4f9432ec45bed0efb663c596",
-    "address": "addr_test1wz7zxkjmmvytcvfdxtgdw4tkc2d5l9pja3zma580ke3ut9sf3r234",
+    "policyId": "f595ff982d80b350f3971c5f733d9024cd90accc8a6764c94ccc142e",
+    "address": "addr_test1wr6etluc9kqtx58njuw97ueajqjvmy9vej9xwexffnxpgtst0dvau",
     "refScript": {
-      "txHash": "a4058be9e7faa6d1f758af2e69f48ff2a99ee0b94cc03435912631472cdcdcc6",
+      "txHash": "98465b75fd96be5963573b53fb174e6701e4d05b2d8b1fac8b63a6c21fc889ff",
       "outputIndex": 0
     }
   },
@@ -40,6 +40,7 @@
         "maxGainBps": 5000,
         "maxOi": "1000000000000",
         "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
         "enabled": true
       },
       {
@@ -52,6 +53,7 @@
         "maxGainBps": 5000,
         "maxOi": "500000000000",
         "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
         "enabled": true
       },
       {
@@ -64,6 +66,7 @@
         "maxGainBps": 5000,
         "maxOi": "1000000000000",
         "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
         "enabled": true
       },
       {
@@ -75,7 +78,8 @@
         "liqFeeBps": 100,
         "maxGainBps": 5000,
         "maxOi": "1000000000000",
-        "maxStalenessMs": 300000,
+        "maxStalenessMs": 1800000,
+        "borrowBpsPerDay": 8,
         "enabled": true
       },
       {
@@ -88,6 +92,7 @@
         "maxGainBps": 5000,
         "maxOi": "1000000000000",
         "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
         "enabled": true
       },
       {
@@ -100,6 +105,7 @@
         "maxGainBps": 5000,
         "maxOi": "1000000000000",
         "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
         "enabled": true
       },
       {
@@ -111,7 +117,8 @@
         "liqFeeBps": 100,
         "maxGainBps": 5000,
         "maxOi": "500000000000",
-        "maxStalenessMs": 300000,
+        "maxStalenessMs": 1800000,
+        "borrowBpsPerDay": 8,
         "enabled": true
       },
       {
@@ -123,7 +130,8 @@
         "liqFeeBps": 100,
         "maxGainBps": 5000,
         "maxOi": "500000000000",
-        "maxStalenessMs": 300000,
+        "maxStalenessMs": 1800000,
+        "borrowBpsPerDay": 8,
         "enabled": true
       },
       {
@@ -135,7 +143,8 @@
         "liqFeeBps": 100,
         "maxGainBps": 5000,
         "maxOi": "500000000000",
-        "maxStalenessMs": 300000,
+        "maxStalenessMs": 1800000,
+        "borrowBpsPerDay": 8,
         "enabled": true
       },
       {
@@ -147,7 +156,8 @@
         "liqFeeBps": 100,
         "maxGainBps": 5000,
         "maxOi": "500000000000",
-        "maxStalenessMs": 300000,
+        "maxStalenessMs": 1800000,
+        "borrowBpsPerDay": 8,
         "enabled": true
       }
     ]
