@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { hasBundledBlueprint } from "./blueprint.js";
 import { isLiquidatable, pnl } from "./math.js";
-import { createProvider, createWallet, fetchPrice, loadEnv, resolveNetwork, signPrice, verificationKeyFromSeed } from "./node.js";
+import { attestPrice, createProvider, createWallet, fetchPrice, loadEnv, resolveNetwork, signPrice, verificationKeyFromSeed } from "./node.js";
 import { DEFAULT_MARKETS, deploymentFromJson, deploymentToJson, Praetor } from "./praetor.js";
 
 const TUSD = 1_000_000n;
@@ -44,7 +44,7 @@ function oracleSeed(): string {
 
 async function signedPrice(feedId: number) {
   const p = await fetchPrice(feedId);
-  return signPrice(oracleSeed(), p);
+  return signPrice(oracleSeed(), p.source === "pyth" ? p : attestPrice(p));
 }
 
 async function load() {

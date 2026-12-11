@@ -10,7 +10,7 @@ import {
   settleLiquidation,
   sharesForDeposit,
 } from "./math.js";
-import { priceMessage, signPrice, verificationKeyFromSeed } from "./oracle.js";
+import { attestPrice, priceMessage, signPrice, verificationKeyFromSeed } from "./oracle.js";
 import {
   poolDatumFromJson,
   poolDatumToData,
@@ -65,6 +65,22 @@ describe("oracle signing matches the on-chain verifier", () => {
     expect(signed.signature).toBe(
       "b8aad86ef48325a89b5cef2a773a61dee9e1f7f26f1d3ce653909c0f7a14da399f67dbe24bad3625285465ef45b6392d5c855066e7f87a66c8605bc9d66b3d00",
     );
+  });
+});
+
+describe("fallback signer attestation", () => {
+  const base = { feedId: 3153, mantissa: 37489000n, expo: -4, source: "public" as const };
+
+  it("re-timestamps a delayed but recent source price at signing time", () => {
+    const now = 1_765_400_000_000;
+    const p = attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now);
+    expect(p.timestampMs).toBe(BigInt(now));
+    expect(p.mantissa).toBe(37489000n);
+  });
+
+  it("refuses a source price older than 30 minutes (market closed)", () => {
+    const now = 1_765_400_000_000;
+    expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 31 * 60_000) }, now)).toThrow(/market closed/);
   });
 });
 

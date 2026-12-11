@@ -64,8 +64,10 @@ export const POOL_NFT = stringToHex("POOL");
 export const LP_TOKEN = stringToHex("PLP");
 export const STABLE_NAME = stringToHex("tUSD");
 
-/** 24/7 markets first so the app is tryable on weekends; agricultural feeds trade in exchange hours. */
+/** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
 export const DEFAULT_MARKETS: Market[] = [
+  { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
   { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
   { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
   { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },

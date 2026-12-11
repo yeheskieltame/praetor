@@ -50,6 +50,8 @@ export function signPrice(seedHex: string, p: UnsignedPrice): SignedPrice {
 
 /** Public symbol per Pyth Lazer feed id, for when no Pyth token is configured. */
 export const PUBLIC_SYMBOLS: Record<number, string> = {
+  1: "BTC-USD", // bitcoin (24/7)
+  16: "ADA-USD", // cardano (24/7)
   3153: "GC=F", // gold
   346: "GC=F",
   3063: "CL=F", // oil
@@ -106,6 +108,23 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
     timestampMs: BigInt(Math.floor(Number(body.parsed.timestampUs) / 1000)),
     source: "pyth",
   };
+}
+
+/** Oldest source price the fallback signer will attest to; older means the market is closed. */
+export const MAX_SOURCE_AGE_MS = 30 * 60_000;
+
+/**
+ * The fallback signer attests "this was the latest available price when I
+ * signed": free futures data is ~10 min delayed, so the signed timestamp is the
+ * signing time, and a source older than MAX_SOURCE_AGE_MS is refused. (Pyth
+ * Lazer prices are real-time and keep their own timestamp.)
+ */
+export function attestPrice(p: MarketPrice, now = Date.now()): UnsignedPrice {
+  const age = now - Number(p.timestampMs);
+  if (age > MAX_SOURCE_AGE_MS) {
+    throw new Error(`market closed: latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
+  }
+  return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: BigInt(now) };
 }
 
 export async function fetchPrice(feedId: number, pythToken = process.env.PYTH_LAZER_TOKEN ?? ""): Promise<MarketPrice> {
