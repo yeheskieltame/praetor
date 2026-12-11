@@ -45,6 +45,10 @@ body.dark-nav .links a{color:#8C8F9A}
 body.dark-nav .links a.cur,body.dark-nav .links a:hover{color:#fff}
 body.dark-nav .nav .btn{background:#fff;color:var(--ink)}
 @media (max-width:819px){.links{display:none}}
+/* over the detail sections the nav gets a frosted bar so links never sit on top of text */
+.nav{transition:background-color .35s,box-shadow .35s,backdrop-filter .35s}
+body.solid-nav .nav{background:rgba(241,236,234,.84);box-shadow:0 1px 0 rgba(31,36,48,.08);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+body.solid-nav.dark-nav .nav{background:rgba(18,20,27,.84);box-shadow:0 1px 0 rgba(255,255,255,.06)}
 
 /* ---------- story ---------- */
 #story{position:relative;height:1600vh}
@@ -124,6 +128,117 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .pill svg{width:.9em;height:.9em}
 .spacer{flex:none;width:30vw;height:1px}
 
+
+/* ---------- detail sections (below the manifesto) ---------- */
+#more{position:relative;background:var(--bg)}
+.sec{max-width:1240px;margin:0 auto;padding:calc(var(--n)*150px) calc(var(--n)*40px) 0}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--sub)}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--harbour);box-shadow:0 0 0 4px rgba(125,163,187,.2)}
+.h2{font-size:clamp(34px,4.6vw,66px);font-weight:500;letter-spacing:-.035em;line-height:1.05;margin-top:18px;max-width:18ch;text-wrap:balance}
+.h2 .g{color:var(--muted)}
+.lead{font-size:clamp(16px,1.3vw,19px);font-weight:400;color:var(--sub);line-height:1.55;max-width:58ch;margin-top:22px}
+.r{opacity:0;transform:translateY(26px);filter:blur(8px);transition:opacity .8s var(--eo3),transform .8s var(--eo3),filter .8s var(--eo3);transition-delay:calc(var(--i,0)*.09s)}
+.r.in{opacity:1;transform:none;filter:blur(0)}
+
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:56px}
+.paint{position:relative;margin:0}
+.paint-img{display:block;aspect-ratio:5/4;border-radius:22px;background-size:cover;background-position:center;box-shadow:0 18px 50px rgba(31,36,48,.16)}
+.paint-tag{position:absolute;left:18px;top:18px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.88);font-size:14px;font-weight:600;color:var(--ink);backdrop-filter:blur(6px)}
+.paint figcaption{margin-top:16px;font-size:17px;font-weight:400;line-height:1.5;color:var(--sub);max-width:44ch}
+.stats{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:70px;border-top:1px solid rgba(31,36,48,.1);padding-top:40px}
+.stats strong{display:block;font-size:clamp(44px,5vw,76px);font-weight:500;letter-spacing:-.04em;line-height:1}
+.stats span{display:block;margin-top:14px;font-size:15px;font-weight:400;line-height:1.5;color:var(--sub);max-width:32ch}
+
+.steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px}
+.step{display:flex;flex-direction:column;gap:10px;padding:26px 24px 28px;border-radius:24px;background:rgba(255,255,255,.55);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 34px rgba(31,36,48,.06)}
+.step-n{font-size:14px;font-weight:600;color:var(--muted)}
+.step img{width:auto;height:118px;object-fit:contain;align-self:center;margin:6px 0 10px;filter:drop-shadow(0 14px 16px rgba(31,36,48,.18))}
+.step strong{font-size:21px;font-weight:600;letter-spacing:-.02em}
+.step span{font-size:15px;font-weight:400;line-height:1.5;color:var(--sub)}
+.flows{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.flows li{display:grid;gap:4px;padding:20px 24px;border-radius:20px;border:1px solid rgba(31,36,48,.1)}
+.flows strong{font-size:16px;font-weight:600}
+.flows span{font-size:15px;color:var(--ink);font-weight:400}
+.flows em{font-style:normal;font-size:14px;color:var(--sub);font-weight:400}
+
+.mks{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:22px 18px;margin-top:52px}
+.mk{display:flex;flex-direction:column;gap:6px}
+.mk-art{position:relative;display:block;aspect-ratio:3/4;border-radius:18px;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(31,36,48,.14);margin-bottom:8px;transition:transform .5s var(--eo3)}
+.mk:hover .mk-art{transform:translateY(-4px)}
+.mk-art img{position:absolute;left:12px;bottom:12px;width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.mk-name{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:18px;font-weight:600;letter-spacing:-.015em}
+.mk-group{font-size:13px;font-weight:500;color:var(--muted)}
+.mk-desc{font-size:14px;font-weight:400;line-height:1.45;color:var(--sub);min-height:3em}
+.mk-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
+.badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.live{background:#e2f3ec;color:#16795a}
+.badge.hours{background:#e6eef8;color:#3c6390}
+.badge.delayed{background:#f8ecd2;color:#8a6410}
+
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;margin-top:56px}
+.bx{grid-column:span 4;display:flex;flex-direction:column;gap:18px;padding:26px;border-radius:24px;background:rgba(255,255,255,.6);box-shadow:0 12px 34px rgba(31,36,48,.06);overflow:hidden}
+.bx-text{display:grid;gap:6px}
+.bx-text strong{font-size:21px;font-weight:600;letter-spacing:-.02em}
+.bx-text span{font-size:15px;font-weight:400;line-height:1.5;color:var(--sub)}
+.bx img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 10px 30px rgba(31,36,48,.12)}
+.bx-ticket{grid-row:span 2}
+.bx-ticket img{width:min(100%,300px);align-self:center}
+.bx-wide{grid-column:span 8}
+.bx-dark{grid-column:span 4;background:var(--dark);color:#fff}
+.bx-dark .bx-text span{color:#9a9eab}
+.bx pre{margin-top:auto;padding:16px 18px;border-radius:14px;background:#1d2030;color:#cfd6e6;font-size:13px;line-height:1.6;overflow-x:auto}
+
+.roles{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
+.role{display:flex;flex-direction:column;gap:8px}
+.role-art{display:block;aspect-ratio:4/3;border-radius:20px;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(31,36,48,.14);margin-bottom:8px}
+.role strong{font-size:19px;font-weight:600;letter-spacing:-.015em}
+.role span{font-size:15px;font-weight:400;line-height:1.5;color:var(--sub)}
+.role em{font-style:normal;font-size:13px;font-weight:600;color:var(--harbour)}
+
+#cta{margin-top:calc(var(--n)*160px);background:var(--dark);color:#fff;padding:calc(var(--n)*140px) calc(var(--n)*40px) 40px}
+.cta-in{max-width:1240px;margin:0 auto}
+#cta .h2{max-width:14ch}
+#cta .h2 .g{color:var(--mgrey)}
+#cta .lead{color:#9a9eab}
+.cta-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.cbtn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 22px;border-radius:14px;background:#fff;color:var(--ink);font-size:16px;font-weight:500;transition:background-color .3s}
+.cbtn:hover{background:var(--sky2)}
+.cbtn svg{width:16px;height:16px}
+.cbtn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.cbtn.ghost:hover{background:rgba(255,255,255,.08)}
+.foot{max-width:1240px;margin:calc(var(--n)*130px) auto 0;padding-top:40px;border-top:1px solid rgba(255,255,255,.1);display:grid;grid-template-columns:1.2fr 2fr;gap:32px 48px}
+.foot-brand{display:flex;gap:14px;align-items:flex-start}
+.foot-brand img{filter:brightness(0) invert(1)}
+.foot-brand strong{display:block;font-size:18px}
+.foot-brand span{display:block;margin-top:4px;font-size:14px;font-weight:400;color:#9a9eab;max-width:30ch}
+.foot-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.foot-cols div{display:flex;flex-direction:column;gap:10px;font-size:15px;font-weight:400}
+.foot-cols span{font-size:13px;font-weight:600;color:#6E7180}
+.foot-cols a{color:#d9dce4;transition:color .2s}
+.foot-cols a:hover{color:#fff}
+.foot-note{grid-column:1/-1;padding-top:24px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;font-weight:400;color:#6E7180;line-height:1.6}
+
+@media (max-width:1100px){
+  .mks{grid-template-columns:repeat(3,1fr)}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .bx,.bx-dark{grid-column:span 6}.bx-wide{grid-column:span 12}.bx-ticket{grid-row:auto;grid-column:span 6}
+}
+@media (max-width:819px){
+  .sec{padding:96px 20px 0}
+  .split2,.stats,.flows,.roles,.foot,.foot-cols{grid-template-columns:1fr}
+  .roles{grid-template-columns:1fr 1fr}
+  .mks{grid-template-columns:1fr 1fr;gap:20px 14px}
+  .steps{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr}
+  .bx,.bx-dark,.bx-wide,.bx-ticket{grid-column:auto;grid-row:auto}
+  .stats{gap:28px;margin-top:48px}
+  #cta{margin-top:110px;padding:96px 20px 32px}
+  .foot{margin-top:80px}
+  .foot-cols{grid-template-columns:1fr 1fr}
+}
+@media (max-width:480px){.roles{grid-template-columns:1fr}.mk-desc{min-height:0}}
+.rm .r{opacity:1;transform:none;filter:none}
+
 /* ---------- reduced motion: static stacked page ---------- */
 .rm #story,.rm #manifesto{height:auto}
 .rm .stage{position:relative;height:auto;overflow:visible;display:flex;flex-direction:column}
@@ -144,11 +259,10 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   <a class="logo" href="#top" data-go="top" aria-label="Praetor home"><img src="/praetor-mark.png" alt="" width="46" height="46"></a>
   <div class="links">
     <a href="#top" data-go="top" class="cur">Home</a>
-    <a href="#process" data-go="process">Markets</a>
-    <a href="#process" data-go="process">How it works</a>
-    <a href="#product" data-go="product">Liquidity</a>
-    <a href="#product" data-go="product">Security</a>
-    <a href="#manifesto" data-go="manifesto">Contact</a>
+    <a href="#problem" data-go="problem">Problem</a>
+    <a href="#how" data-go="how">How it works</a>
+    <a href="#markets" data-go="markets">Markets</a>
+    <a href="#features" data-go="features">Product</a>
   </div>
   <a class="btn" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
 </nav>
@@ -195,6 +309,169 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
     <div class="track" aria-hidden="true"></div>
   </div>
 </section>
+
+<div id="more">
+  <!-- ================= problem ================= -->
+  <section class="sec" id="problem">
+    <p class="eyebrow r">The problem</p>
+    <h2 class="h2 r" style="--i:1">Cardano trades crypto. <span class="g">The world trades coffee, oil and stocks.</span></h2>
+    <div class="split2">
+      <figure class="paint r" style="--i:2">
+        <span class="paint-img" style="background-image:url(/art/sp500.webp)"></span>
+        <span class="paint-tag">Priced here</span>
+        <figcaption>Coffee, cocoa and wheat are priced on futures exchanges in New York, Chicago and London.</figcaption>
+      </figure>
+      <figure class="paint r" style="--i:3">
+        <span class="paint-img" style="background-image:url(/landing/harvest.webp)"></span>
+        <span class="paint-tag">Grown here</span>
+        <figcaption>The people who grow them sell at those prices, with no simple way to lock a price in.</figcaption>
+      </figure>
+    </div>
+    <ul class="stats">
+      <li class="r"><strong>0</strong><span>commodity or stock markets on Cardano today. Indigo lists only iUSD, iBTC, iETH and iSOL.</span></li>
+      <li class="r" style="--i:1"><strong>~69%</strong><span>of Hyperliquid's non-BTC/ETH volume is stocks and commodities (Delphi, Nov 2026).</span></li>
+      <li class="r" style="--i:2"><strong>$843M</strong><span>of oil traded on Ostium in just two weeks.</span></li>
+    </ul>
+    <p class="lead r">The demand is real and it is on other chains. Praetor brings these markets to Cardano, priced by real data and settled by a smart contract.</p>
+  </section>
+
+  <!-- ================= how ================= -->
+  <section class="sec" id="how">
+    <p class="eyebrow r">How it works</p>
+    <h2 class="h2 r" style="--i:1">One pool. <span class="g">Every market.</span> Settled by Cardano.</h2>
+    <ol class="steps">
+      <li class="step r"><span class="step-n">01</span><img src="/landing/obj-coin.webp" alt="" width="120" height="120"><strong>Fund the pool</strong><span>Liquidity providers deposit tUSD and get PLP. The pool is the other side of every trade.</span></li>
+      <li class="step r" style="--i:1"><span class="step-n">02</span><img src="/landing/obj-ticker.webp" alt="" width="120" height="120"><strong>Read a real price</strong><span>Every trade carries a fresh, signed oracle price that the contract checks on-chain.</span></li>
+      <li class="step r" style="--i:2"><span class="step-n">03</span><img src="/landing/obj-cocoa.webp" alt="" width="120" height="120"><strong>Take a side</strong><span>Go long or short with up to 10× leverage. The pool locks a reserve, so a winner is always paid in full.</span></li>
+      <li class="step r" style="--i:3"><span class="step-n">04</span><img src="/landing/obj-bar.webp" alt="" width="120" height="120"><strong>Settle or liquidate</strong><span>Close any time at the oracle price. A trade that runs out of margin can be liquidated by anyone, for a fee.</span></li>
+    </ol>
+    <ul class="flows">
+      <li class="r"><strong>Open &amp; close fee</strong><span>0.10–0.15% of size</span><em>80% to LPs · 20% to Praetor</em></li>
+      <li class="r" style="--i:1"><strong>Borrow fee</strong><span>0.05–0.08% of size a day</span><em>100% to LPs</em></li>
+      <li class="r" style="--i:2"><strong>Liquidation fee</strong><span>1% of size</span><em>100% to the liquidator</em></li>
+    </ul>
+  </section>
+
+  <!-- ================= markets ================= -->
+  <section class="sec" id="markets">
+    <p class="eyebrow r">Markets</p>
+    <h2 class="h2 r" style="--i:1">Ten markets, <span class="g">from the field to the index.</span></h2>
+    <p class="lead r" style="--i:2">Every price comes from a real market. Food and oil use delayed public futures data on testnet until Pyth Lazer is connected, and are labelled as such in the app.</p>
+    <ul class="mks">
+        <li class="mk r" style="--i:0">
+          <span class="mk-art" style="background-image:url(/art/coffee.webp)"><img src="/markets/coffee.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Coffee<span class="mk-group">Food</span></span>
+          <span class="mk-desc">Arabica, the most traded coffee. US¢ per lb.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
+        </li>
+        <li class="mk r" style="--i:1">
+          <span class="mk-art" style="background-image:url(/art/cocoa.webp)"><img src="/markets/cocoa.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Cocoa<span class="mk-group">Food</span></span>
+          <span class="mk-desc">The bean behind chocolate, grown in West Africa and Indonesia. US$ per tonne.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
+        </li>
+        <li class="mk r" style="--i:2">
+          <span class="mk-art" style="background-image:url(/art/wheat.webp)"><img src="/markets/wheat.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Wheat<span class="mk-group">Food</span></span>
+          <span class="mk-desc">The staple grain behind bread and noodles. US¢ per bushel.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
+        </li>
+        <li class="mk r" style="--i:3">
+          <span class="mk-art" style="background-image:url(/art/cattle.webp)"><img src="/markets/cattle.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Live cattle<span class="mk-group">Food</span></span>
+          <span class="mk-desc">Beef cattle ready for market. US¢ per lb.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
+        </li>
+        <li class="mk r" style="--i:4">
+          <span class="mk-art" style="background-image:url(/art/oil.webp)"><img src="/markets/oil.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Crude oil<span class="mk-group">Energy</span></span>
+          <span class="mk-desc">WTI crude, the benchmark for energy prices. US$ per barrel.</span>
+          <span class="mk-meta"><span>Up to 10×</span><span class="badge delayed">Delayed · testnet</span></span>
+        </li>
+        <li class="mk r" style="--i:0">
+          <span class="mk-art" style="background-image:url(/art/gold.webp)"><img src="/markets/gold.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Gold<span class="mk-group">Metals</span></span>
+          <span class="mk-desc">The oldest store of value. US$ per troy ounce.</span>
+          <span class="mk-meta"><span>Up to 10×</span><span class="badge live">Live 24/7</span></span>
+        </li>
+        <li class="mk r" style="--i:1">
+          <span class="mk-art" style="background-image:url(/art/sp500.webp)"><img src="/markets/sp500.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">S&amp;P 500<span class="mk-group">Index</span></span>
+          <span class="mk-desc">Five hundred of the largest US companies.</span>
+          <span class="mk-meta"><span>Up to 10×</span><span class="badge hours">US market hours</span></span>
+        </li>
+        <li class="mk r" style="--i:2">
+          <span class="mk-art" style="background-image:url(/art/nasdaq100.webp)"><img src="/markets/nasdaq100.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Nasdaq 100<span class="mk-group">Index</span></span>
+          <span class="mk-desc">The hundred largest non-financial Nasdaq companies.</span>
+          <span class="mk-meta"><span>Up to 10×</span><span class="badge hours">US market hours</span></span>
+        </li>
+        <li class="mk r" style="--i:3">
+          <span class="mk-art" style="background-image:url(/art/btc.webp)"><img src="/markets/btc.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Bitcoin<span class="mk-group">Crypto</span></span>
+          <span class="mk-desc">The first and largest cryptocurrency.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge live">Live 24/7</span></span>
+        </li>
+        <li class="mk r" style="--i:4">
+          <span class="mk-art" style="background-image:url(/art/ada.webp)"><img src="/markets/ada.svg" alt="" width="34" height="34"></span>
+          <span class="mk-name">Cardano<span class="mk-group">Crypto</span></span>
+          <span class="mk-desc">The native token of the chain Praetor settles on.</span>
+          <span class="mk-meta"><span>Up to 5×</span><span class="badge live">Live 24/7</span></span>
+        </li>
+    </ul>
+  </section>
+
+  <!-- ================= product ================= -->
+  <section class="sec" id="features">
+    <p class="eyebrow r">Product</p>
+    <h2 class="h2 r" style="--i:1">Trade, provide, protect. <span class="g">All on one screen each.</span></h2>
+    <div class="bento">
+      <article class="bx bx-ticket r"><div class="bx-text"><strong>Trade</strong><span>Pick a market, set margin and leverage, and see the liquidation price, max payout and every fee before you sign.</span></div><img src="/landing/shot-ticket.webp" alt="The trade ticket for a cocoa short" loading="lazy"></article>
+      <article class="bx bx-wide r" style="--i:1"><div class="bx-text"><strong>Dashboard</strong><span>Your money at a glance: where it is, your open trades and how far each one is from liquidation.</span></div><img src="/landing/shot-portfolio.webp" alt="Portfolio value and allocation" loading="lazy"><img src="/landing/shot-trades.webp" alt="An open cocoa trade with its liquidation meter" loading="lazy"></article>
+      <article class="bx bx-wide r" style="--i:2"><div class="bx-text"><strong>Liquidate</strong><span>Every open trade sorted by risk, with the fee you would earn. Anyone can do it, no permission needed.</span></div><img src="/landing/shot-liquidate.webp" alt="The liquidation watch list" loading="lazy"></article>
+      <article class="bx bx-dark r"><div class="bx-text"><strong>AI agents as liquidators</strong><span>Give an always-on agent the Praetor MCP server: it watches every trade and liquidates what qualifies, signing with its own wallet.</span></div><pre><code>praetor-liquidator · MCP tools
+  praetor_overview
+  praetor_watchlist
+  praetor_liquidate
+  praetor_liquidate_ready</code></pre></article>
+      <article class="bx r" style="--i:1"><div class="bx-text"><strong>Rules live on-chain</strong><span>Leverage caps, fresh prices, reserves and fees are enforced by the validator: 109 checks, 55 of them attacks that must fail.</span></div></article>
+      <article class="bx r" style="--i:2"><div class="bx-text"><strong>Settings with notice</strong><span>Market limits live in IOG's ContractsLibrary Settings. Changes wait a delay, and every trade keeps the terms it opened with.</span></div></article>
+    </div>
+  </section>
+
+  <!-- ================= roles ================= -->
+  <section class="sec" id="roles">
+    <p class="eyebrow r">Who it is for</p>
+    <h2 class="h2 r" style="--i:1">Four ways to take part.</h2>
+    <ul class="roles">
+      <li class="role r"><span class="role-art" style="background-image:url(/landing/cargo.webp)"></span><strong>Traders</strong><span>Long or short commodities, indices and crypto with stablecoin margin.</span><em>Today</em></li>
+      <li class="role r" style="--i:1"><span class="role-art" style="background-image:url(/landing/drying.webp)"></span><strong>Cooperatives &amp; exporters</strong><span>Go short a crop to lock in its selling price, and offer farmers a fixed price.</span><em>Next</em></li>
+      <li class="role r" style="--i:2"><span class="role-art" style="background-image:url(/landing/silos.webp)"></span><strong>Liquidity providers</strong><span>Back every trade and earn trading fees, borrow fees and traders' losses.</span><em>Today</em></li>
+      <li class="role r" style="--i:3"><span class="role-art" style="background-image:url(/art/fields.webp)"></span><strong>Liquidators</strong><span>Keep the pool safe and earn the liquidation fee, by hand, by bot or by AI agent.</span><em>Today</em></li>
+    </ul>
+  </section>
+
+  <!-- ================= call to action + footer ================= -->
+  <section id="cta">
+    <div class="cta-in">
+      <h2 class="h2 r">Trade the world <span class="g">from Cardano.</span></h2>
+      <p class="lead r" style="--i:1">Live on Cardano preprod with test tokens. Connect Lace or Eternl, get test tUSD, and open your first trade.</p>
+      <div class="cta-btns r" style="--i:2">
+        <a class="cbtn" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="cbtn ghost" href="https://github.com/yeheskieltame/praetor" target="_blank" rel="noreferrer">View on GitHub</a>
+      </div>
+    </div>
+    <footer class="foot">
+      <div class="foot-brand"><img src="/praetor-mark.png" alt="" width="36" height="36"><div><strong>Praetor</strong><span>Long or short real-world prices with a stablecoin, on Cardano.</span></div></div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div><span>App</span><a href="/app">Trade</a><a href="/app/dashboard">Dashboard</a><a href="/app/liquidate">Liquidate</a></div>
+        <div><span>Developers</span><a href="https://github.com/yeheskieltame/praetor" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/yeheskieltame/praetor/tree/main/mcp" target="_blank" rel="noreferrer">Liquidator MCP</a><a href="https://github.com/input-output-hk/contracts-library" target="_blank" rel="noreferrer">ContractsLibrary</a></div>
+        <div><span>On-chain</span><a href="https://preprod.cardanoscan.io/address/addr_test1wr6etluc9kqtx58njuw97ueajqjvmy9vej9xwexffnxpgtst0dvau" target="_blank" rel="noreferrer">Pool on Cardanoscan</a><a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">Test ADA faucet</a></div>
+      </nav>
+      <p class="foot-note">Built for the Cardano DevX Hackathon 2026 with cardano-init and IOG's ContractsLibrary. Preprod testnet: test tokens only, prices signed by a fallback oracle key until Pyth Lazer.</p>
+    </footer>
+  </section>
+</div>
 </main>
 
 <script>
@@ -273,6 +550,7 @@ const story = $('#story'), hero = $('.hero'), hl = $('.hl'), row = $('.row'), ic
 const stage = $('.stage'), proc = $('.process'), cardsEl = $('.cards');
 const sky = $('.sky'), skyart = $('.skyart'), plate = $('.plate'), video = $('.sky video'), cam = $('.cami'), blackout = $('.blackout');
 const mani = $('#manifesto'), mstage = $('.mstage'), track = $('.track');
+const more = $('#more'), SECS = ['problem', 'how', 'markets', 'features'].map(id => $('#' + id)), cta = $('#cta');
 
 crop(plane, F.sheet, CROP.plane);
 crop(cam, F.cam, CROP.camera);
@@ -359,6 +637,8 @@ $('#manifesto .sr').insertAdjacentHTML('beforeend', ' <a href="/app">Launch App<
 let W, H, mobile, u, n, hfs, ic, pfs, sfs, mfs, camw, cw, navH;
 let charLeft = [], heroW = 0, heroH = 0;
 let storyTop = 0, storyH = 0, storyRange = 1, stageH = 0, mTop = 0, mH = 0, mRange = 1, mStageH = 0, trackW = 0, itemL = [];
+let secTops = [], ctaTop = 0;
+const absTop = el => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
 const setVar = (k, v) => root.style.setProperty(k, v);
 
 function sizes() {
@@ -392,6 +672,7 @@ function measure() {
   mTop = mani.offsetTop; mH = mani.offsetHeight; mStageH = mstage.offsetHeight;
   mRange = Math.max(1, mH - H);
   trackW = track.offsetWidth; itemL = ITEMS.map(i => i.offsetLeft);
+  secTops = SECS.map(absTop); ctaTop = absTop(cta);
   introDone = false;
 }
 
@@ -427,6 +708,7 @@ function compensate() {
   put(mani, 'transform', d ? `translate3d(0,${d}px,0)` : '');
   const dm = stickyPos(sy, mTop, mH, mStageH) - stickyPos(scrollY, mTop, mH, mStageH) - d;
   put(mstage, 'transform', dm ? `translate3d(0,${dm}px,0)` : '');
+  put(more, 'transform', d ? `translate3d(0,${d}px,0)` : '');
 }
 
 /* ================= hero intro (time-based) ================= */
@@ -633,14 +915,16 @@ function manifestoStep() {
 
 /* ================= nav state ================= */
 function navStep(p) {
-  const inM = sy > mTop - H * .5;
-  body.classList.toggle('dark-nav', p > .985 || inM);
-  const cur = inM ? 5 : p < .05 ? 0 : p < .62 ? 1 : 3;
+  // dark while the nav sits over the dark manifesto or the closing call to action
+  const inM = sy > mTop - H * .5 && sy < mTop + mH - navH * .5;
+  body.classList.toggle('dark-nav', (p > .985 && sy < mTop + mH - navH * .5) || inM || sy > ctaTop - navH * .5);
+  body.classList.toggle('solid-nav', sy > mTop + mH - navH);
+  let cur = 0;
+  secTops.forEach((t, i) => { if (sy >= t - H * .4) cur = i + 1; });
   links.forEach((a, i) => a.classList.toggle('cur', i === cur));
 }
-const goY = g => RM
-  ? ({ top: 0, process: proc.getBoundingClientRect().top + scrollY - navH, product: sky.getBoundingClientRect().top + scrollY, manifesto: mTop })[g]
-  : ({ top: 0, process: storyTop + .2 * storyRange, product: storyTop + .74 * storyRange, manifesto: mTop })[g];
+const SECY = { problem: 0, how: 1, markets: 2, features: 3 };
+const goY = g => g in SECY ? secTops[SECY[g]] + 40 : 0;
 $$('[data-go]').forEach(a => a.addEventListener('click', e => {
   e.preventDefault();
   const y = Math.round(goY(a.dataset.go));
@@ -691,6 +975,14 @@ if (document.fonts) {
 }
 addEventListener('load', () => { sizes(); if (!DEV) { ty = sy = scrollY; } });
 requestAnimationFrame(frame);
+
+/* ================= detail sections: reveal on view ================= */
+const REVEAL = $$('#more .r');
+if (RM || !('IntersectionObserver' in window)) REVEAL.forEach(e => e.classList.add('in'));
+else {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  REVEAL.forEach(e => io.observe(e));
+}
 })();
 </script>
 </body>

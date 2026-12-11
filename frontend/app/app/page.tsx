@@ -218,12 +218,6 @@ export default function TradeApp() {
 
       </main>
 
-      <footer className="appfoot">
-        {state?.oracle === "pyth"
-          ? "Prices from Pyth Lazer, verified on-chain."
-          : "Prices: public market data signed by the Praetor fallback oracle key until Pyth Lazer. Bitcoin, Cardano and gold are real-time around the clock, S&P 500 and Nasdaq 100 during US market hours; oil and food quote delayed futures data (10–20 min) on testnet."}
-        {state && <> · Pool script <code>{state.poolAddress.slice(0, 18)}…</code></>}
-      </footer>
     </>
   );
 }

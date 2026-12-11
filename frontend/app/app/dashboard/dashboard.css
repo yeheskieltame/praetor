@@ -152,3 +152,4 @@
   .liquidity-card { grid-template-columns: 1fr; }
   .lp-art { min-height: 120px; }
 }
+.pos-pnl .muted { display: block; margin-top: 2px; }

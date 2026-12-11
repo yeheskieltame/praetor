@@ -229,6 +229,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </div>
         </header>
         {children}
+        <footer className="appfooter">
+          <div className="appfooter-brand">
+            <img src="/praetor-mark.png" alt="" width={28} height={28} />
+            <div>
+              <strong>Praetor</strong>
+              <span>Long or short real-world prices with a stablecoin, on Cardano.</span>
+            </div>
+          </div>
+          <nav className="appfooter-links" aria-label="Footer">
+            <div>
+              <span>App</span>
+              <Link href="/app">Trade</Link>
+              <Link href="/app/dashboard">Dashboard</Link>
+              <Link href="/app/liquidate">Liquidate</Link>
+            </div>
+            <div>
+              <span>Project</span>
+              <a href="/">Home</a>
+              <a href="https://github.com/yeheskieltame/praetor" target="_blank" rel="noreferrer">GitHub</a>
+              <a href="https://github.com/yeheskieltame/praetor/tree/main/mcp" target="_blank" rel="noreferrer">Liquidator MCP</a>
+            </div>
+            <div>
+              <span>On-chain</span>
+              {state && (
+                <a href={`https://preprod.cardanoscan.io/address/${state.poolAddress}`} target="_blank" rel="noreferrer">Pool on Cardanoscan</a>
+              )}
+              <a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">Test ADA faucet</a>
+            </div>
+          </nav>
+          <p className="appfooter-note">
+            Cardano preprod testnet, test tokens only.{" "}
+            {state?.oracle === "pyth"
+              ? "Prices from Pyth Lazer, verified on-chain."
+              : "Prices are real market data signed by Praetor's fallback oracle key until Pyth Lazer is connected; oil and food use delayed futures data on testnet."}
+          </p>
+        </footer>
         <TxToast toast={notice} onClose={dismiss} />
       </div>
     </AppCtx.Provider>
