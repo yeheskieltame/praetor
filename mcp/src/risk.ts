@@ -6,7 +6,7 @@
 
 type Price = { mantissa: string; expo: number };
 export type ApiPosition = { ref: string; owner: string; feedId: number; side: "long" | "short"; entry: Price; notional: string; margin: string; reserve: string; maintMarginBps: number; borrowBpsPerDay: number; openedAt: string };
-export type ApiMarket = { feedId: number; liqFeeBps: number; info: { name: string } | null; quote: { price: (Price & { timestampMs: string }) | null } };
+export type ApiMarket = { feedId: number; liqFeeBps: number; maxAgeMs?: number; info: { name: string; group?: string; hours?: string } | null; quote: { price: (Price & { timestampMs: string }) | null } };
 
 const TUSD = 1_000_000;
 const priceOf = (p: Price) => Number(p.mantissa) * 10 ** p.expo;
@@ -30,6 +30,8 @@ export type Assessment = {
   /** How far the price still has to move to reach liquidation, as a fraction of the mark. */
   distance: number | null;
   liquidatable: boolean;
+  /** The market has a fresh price, so a liquidation can be built now (food markets close outside exchange hours). */
+  marketOpen: boolean;
   /** tUSD the liquidator would receive at the current mark. */
   feeTusd: number;
 };
@@ -49,6 +51,7 @@ export function assess(p: ApiPosition, markets: ApiMarket[], now = Date.now()): 
   const liquidationPrice = p.side === "long" ? entry * (1 - room) : entry * (1 + room);
   const liquidatable = raw !== null && margin + raw <= maint;
   const health = equity === null ? 1 : Math.max(0, Math.min(1, (equity - maint) / (margin - maint)));
+  const marketOpen = !!m?.quote.price && now - Number(m.quote.price.timestampMs) <= (m.maxAgeMs ?? Infinity);
   const fee = (notional * (m?.liqFeeBps ?? 0)) / 10_000;
   return {
     ref: p.ref,
@@ -65,6 +68,7 @@ export function assess(p: ApiPosition, markets: ApiMarket[], now = Date.now()): 
     liquidationPrice: round(liquidationPrice, 6),
     distance: mark === null ? null : round(Math.abs(liquidationPrice - mark) / mark, 4),
     liquidatable,
+    marketOpen,
     feeTusd: round(equity === null ? 0 : Math.min(fee, equity)),
   };
 }
