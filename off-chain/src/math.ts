@@ -30,6 +30,14 @@ export function pnl(side: Side, notional: bigint, entry: Price, exit: Price): bi
   return fdiv(notional * move, p0);
 }
 
+/** Borrow fee for holding `notional` from `from` to `to` (POSIX ms); rounded up like the validator. */
+export function borrowFee(notional: bigint, rateBpsPerDay: number, from: bigint, to: bigint): bigint {
+  const elapsed = to > from ? to - from : 0n;
+  const num = notional * BigInt(rateBpsPerDay) * elapsed;
+  const den = 10_000n * 86_400_000n;
+  return (num + den - 1n) / den;
+}
+
 /** `[toTrader, feeTaken, toPool]` */
 export function settleClose(margin: bigint, reserve: bigint, pnl: bigint, fee: bigint): [bigint, bigint, bigint] {
   const locked = margin + reserve;
