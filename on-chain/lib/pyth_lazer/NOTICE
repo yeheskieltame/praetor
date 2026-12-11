@@ -1,0 +1,4 @@
+Vendored from https://github.com/pyth-network/pyth-lazer-cardano (lib/) at commit
+217b5917228b17f015719b27dd616a75ad6bd800, licensed Apache-2.0 (see its aiken.toml).
+Only change: module paths prefixed with `pyth_lazer/` so they do not collide with
+project modules. Upstream targets stdlib v3; it compiles unchanged against v4.
