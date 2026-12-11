@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GROUPS, type MarketInfo } from "@/lib/markets";
 
@@ -25,6 +25,7 @@ type Market = {
   info: MarketInfo | null;
   quote: Quote;
   change24h: number | null;
+  spark: number[];
 };
 type Position = { ref: string; owner: string; feedId: number; side: "long" | "short"; entry: { mantissa: string; expo: number }; notional: string; margin: string; reserve: string; maintMarginBps: number };
 type State = {
@@ -45,7 +46,37 @@ const TUSD = 1_000_000;
 const tusd = (s: string | number) => Number(s) / TUSD;
 const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
-const pct = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`);
+const pct = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
+
+/** Tiny area sparkline for the ticker. */
+function Spark(props: { values: number[]; up: boolean }) {
+  const v = props.values;
+  if (v.length < 2) return <svg className="spark" viewBox="0 0 64 24" aria-hidden />;
+  const lo = Math.min(...v);
+  const hi = Math.max(...v);
+  const pts = v.map((y, i) => [(i / (v.length - 1)) * 64, 22 - ((y - lo) / (hi - lo || 1)) * 20] as const);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const color = props.up ? "#12a37c" : "#e5484d";
+  const id = `g${props.up ? "u" : "d"}`;
+  return (
+    <svg className="spark" viewBox="0 0 64 24" aria-hidden>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.22" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,24 ${line} 64,24`} fill={`url(#${id})`} />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const WalletIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v4" /><path d="M3 5v14a2 2 0 0 0 2 2h15v-5" /><path d="M18 12a2 2 0 0 0 0 4h4v-4z" />
+  </svg>
+);
 const OPEN_MS = 120_000; // the fallback signer refuses older source prices
 
 function isOpen(q: Quote) {
@@ -80,7 +111,8 @@ export default function TradeApp() {
   const [lpMode, setLpMode] = useState<"deposit" | "withdraw">("deposit");
   const [tab, setTab] = useState<"positions" | "market">("positions");
   const [range, setRange] = useState<Range>("1D");
-  const [kind, setKind] = useState<"area" | "candles">("area");
+  const [kind, setKind] = useState<"area" | "candles">("candles");
+  const tickerRef = useRef<HTMLDivElement>(null);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [busy, setBusy] = useState("");
   // A submitted transaction we wait for before allowing the next action.
@@ -229,12 +261,12 @@ export default function TradeApp() {
           <button className="btn ghost" onClick={faucet} disabled={locked}>Get test tUSD</button>
           {wallet ? (
             <span className="wallet-chip" title={wallet.address}>
-              <span className="dot" />
+              <WalletIcon />
               {state?.wallet ? `${money(tusd(state.wallet.stable))} tUSD` : wallet.name}
             </span>
           ) : (
             <div className="wallet-menu">
-              <button className="btn primary" onClick={() => setWalletMenu((v) => !v)}>Connect wallet</button>
+              <button className="btn primary icon" onClick={() => setWalletMenu((v) => !v)}><WalletIcon />Connect wallet</button>
               {walletMenu && (
                 <div className="menu" role="menu">
                   {wallets.length ? (
@@ -254,18 +286,23 @@ export default function TradeApp() {
         </div>
       </header>
 
-      <div className="ticker" role="tablist" aria-label="Markets">
+      <div className="ticker-wrap">
+      <div className="ticker" role="tablist" aria-label="Markets" ref={tickerRef}>
         {GROUPS.flatMap((g) => markets.filter((m) => m.info?.group === g)).map((m) => {
           const p = m.quote.price ? priceOf(m.quote.price) : null;
           return (
             <button key={m.feedId} role="tab" aria-selected={selected?.feedId === m.feedId} className="tick" onClick={() => setFeedId(m.feedId)}>
-              <span className={`lamp ${isOpen(m.quote) ? "on" : ""}`} />
-              <span className="tick-name">{m.info?.name}</span>
+              <span className="tick-name"><span className="ico">{m.info?.icon}</span>{m.info?.name}{isOpen(m.quote) && <span className="lamp on" title="Market open" />}</span>
               <span className="tick-price">{p === null ? "—" : money(p, m.info?.digits ?? 2)}</span>
-              <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
+              <span className="tick-foot">
+                <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
+                <Spark values={m.spark ?? []} up={(m.change24h ?? 0) >= 0} />
+              </span>
             </button>
           );
         })}
+      </div>
+      <button className="ticker-next" aria-label="Scroll markets" onClick={() => tickerRef.current?.scrollBy({ left: 360, behavior: "smooth" })}>›</button>
       </div>
 
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
@@ -282,6 +319,7 @@ export default function TradeApp() {
             <div className="chart-head">
               <div>
                 <div className="chart-title">
+                  <span className="ico lg">{selected.info?.icon}</span>
                   {selected.info?.name}
                   <span className="tag">{selected.info?.group}</span>
                   <span className={`tag ${isOpen(selected.quote) ? "live" : ""}`}>{isOpen(selected.quote) ? "Live" : "Closed"}</span>
@@ -292,16 +330,13 @@ export default function TradeApp() {
                 </div>
                 <div className="muted small">{selected.info?.unit} · 24 h</div>
               </div>
-              <div className="chart-controls">
-                <div className="seg" role="group" aria-label="Range">
-                  {(["1D", "1W", "1M"] as Range[]).map((r) => (
-                    <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>
-                  ))}
-                </div>
-                <div className="seg" role="group" aria-label="Chart type">
-                  <button aria-pressed={kind === "area"} onClick={() => setKind("area")}>Line</button>
-                  <button aria-pressed={kind === "candles"} onClick={() => setKind("candles")}>Candles</button>
-                </div>
+              <div className="chart-controls seg" role="group" aria-label="Chart range and type">
+                {(["1D", "1W", "1M"] as Range[]).map((r) => (
+                  <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>
+                ))}
+                <span className="seg-gap" />
+                <button aria-pressed={kind === "area"} onClick={() => setKind("area")}>Line</button>
+                <button aria-pressed={kind === "candles"} onClick={() => setKind("candles")}>Candles</button>
               </div>
             </div>
           )}
@@ -347,7 +382,7 @@ export default function TradeApp() {
                 </dl>
               )}
               <button
-                className={`btn cta ${side}`}
+                className={`btn cta ${side} ${isOpen(selected.quote) ? "" : "closed"}`}
                 disabled={locked || !isOpen(selected.quote) || !selected.enabled}
                 onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: Math.min(leverage, selected.maxLeverage) })}
               >
@@ -390,8 +425,8 @@ export default function TradeApp() {
 
         <section className="card pool" id="pool" aria-label="Liquidity pool">
           <div className="pool-head">
-            <h2>Liquidity pool</h2>
-            <span className="muted small">Counterparty to every trade</span>
+            <h2><span className="ico">💧</span>Liquidity pool</h2>
+            <span className="pool-note">Counterparty to every trade</span>
           </div>
           <div className="pool-stats">
             <div><span className="stat">{money(nav)}</span><span className="label">Pool value · tUSD</span></div>
@@ -400,7 +435,7 @@ export default function TradeApp() {
           </div>
           <div className="util">
             <div className="util-bar"><span style={{ width: `${Math.min(100, utilisation * 100)}%` }} /></div>
-            <span className="muted small">{(utilisation * 100).toFixed(1)}% reserved for open positions</span>
+            <span className="muted small">↑ {(utilisation * 100).toFixed(1)}% reserved for open positions</span>
           </div>
           <div className="seg wide" role="group" aria-label="Pool action">
             <button aria-pressed={lpMode === "deposit"} onClick={() => setLpMode("deposit")}>Deposit</button>
@@ -415,7 +450,7 @@ export default function TradeApp() {
             disabled={locked}
             onClick={() => (lpMode === "deposit" ? run("Deposit", { action: "deposit", amount: lpAmount }) : run("Withdrawal", { action: "withdraw", shares: lpAmount }))}
           >
-            {lpMode === "deposit" ? "Deposit tUSD" : "Withdraw"}
+            {lpMode === "deposit" ? "＋ Deposit tUSD" : "Withdraw PLP"}
           </button>
           <p className="muted small">LPs earn the trading fees and traders&apos; losses, and pay traders&apos; gains.</p>
         </section>

@@ -1,6 +1,6 @@
 import { bech32FromHex } from "praetor-off-chain/node";
 
-import { change24h } from "@/lib/history";
+import { change24h, sparkline } from "@/lib/history";
 import { MARKETS } from "@/lib/markets";
 import { chain, errorJson, getDeployment, json, marketPrice, praetorFor } from "@/lib/server";
 
@@ -13,11 +13,12 @@ export async function GET(request: Request) {
     const raw = new URL(request.url).searchParams.get("address") ?? "";
     const address = raw ? (raw.startsWith("addr") ? raw : bech32FromHex(raw)) : "";
     const praetor = await praetorFor(address || d.config.treasury);
-    const [pool, positions, prices, changes] = await Promise.all([
+    const [pool, positions, prices, changes, sparks] = await Promise.all([
       praetor.readPool(),
       praetor.positions(),
       Promise.all(d.config.markets.map((m) => marketPrice(m.feedId))),
       Promise.all(d.config.markets.map((m) => change24h(m.feedId))),
+      Promise.all(d.config.markets.map((m) => sparkline(m.feedId))),
     ]);
     let wallet = null;
     if (address) {
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
       minMargin: d.config.minMargin,
       pool: { stable: pool.stable, ...pool.datum, utxo: `${pool.utxo.input.txHash}#${pool.utxo.input.outputIndex}` },
       positions: positions.map((p) => ({ ref: `${p.utxo.input.txHash}#${p.utxo.input.outputIndex}`, ...p.datum })),
-      markets: d.config.markets.map((m, i) => ({ ...m, info: MARKETS[m.feedId] ?? null, quote: prices[i], change24h: changes[i] })),
+      markets: d.config.markets.map((m, i) => ({ ...m, info: MARKETS[m.feedId] ?? null, quote: prices[i], change24h: changes[i], spark: sparks[i] })),
       wallet,
     });
   } catch (e) {

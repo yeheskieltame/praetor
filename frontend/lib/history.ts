@@ -72,3 +72,14 @@ export async function change24h(feedId: number): Promise<number | null> {
     return null;
   }
 }
+
+/** ~32 closes over the 1D window for the ticker sparkline. */
+export async function sparkline(feedId: number): Promise<number[]> {
+  try {
+    const c = await history(feedId, "1D");
+    const step = Math.max(1, Math.floor(c.length / 32));
+    return c.filter((_, i) => i % step === 0 || i === c.length - 1).map((k) => k.close);
+  } catch {
+    return [];
+  }
+}
