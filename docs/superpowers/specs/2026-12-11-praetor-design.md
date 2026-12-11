@@ -1,0 +1,142 @@
+# Praetor Markets — oracle-priced commodity & equity markets on Cardano
+
+Status: draft for approval · 2026-12-11 · Cardano DevX Hackathon (submission 13 Dec 18:00 UTC)
+
+## 1. Intent and why
+
+Crypto is in a bear market (BTC −51% from ATH, gold −31% from peak) while food inflation bites in
+Southeast Asia (Indonesia food CPI +5.61% y/y, Oct 2026). Crypto users have moved to commodity and
+equity exposure elsewhere — stocks + commodities are 69% of Hyperliquid's non-BTC/ETH volume
+(>$4B/day, Delphi, Nov 2026); Ostium did $843M of WTI in two weeks. **Cardano has zero synthetic
+commodity or equity exposure** (Indigo lists only iUSD/iBTC/iETH/iSOL) and one perps venue.
+
+Praetor is a market where traders go long or short on commodities (coffee, cocoa, wheat, corn,
+live cattle, gold, oil) and US equity indices, margined in a stablecoin, priced by Pyth on-chain,
+with a stablecoin liquidity pool as counterparty (Ostium/GMX model — no order book, no DEX needed).
+
+Positioning: (1) food-input hedging for SEA small businesses that have no access to futures (a
+bakery hedges wheat + sugar, a coffee shop hedges arabica); (2) bear-market exposure to assets that
+are not crypto, for Cardano stablecoin holders who today earn nothing (audit gap 2.12).
+
+Evidence of gap (Cardano DeFi ecosystem audit, Sept 2026): 2.14 derivatives — "one production
+perpetuals venue… no options market"; not possible today: "Hedging inventory on Cardano".
+
+## 2. Goals / non-goals / anti-goals
+
+Goals — all working on preprod and tryable by a judge with a CIP-30 wallet:
+- LP: deposit stablecoin → receive pool shares; withdraw shares → stablecoin.
+- Trader: open long/short with margin and leverage on a listed market; close at oracle price;
+  anyone can liquidate an under-margined position for a fee.
+- Risk parameters per market live in a ContractsLibrary **Settings** UTxO (changes delayed).
+- Protocol fees accrue to a ContractsLibrary **Smart Wallet** treasury.
+- `just build`, `just test` (incl. Yaci devnet e2e) green; validators on preprod, addresses in
+  README; `just frontend` runs against preprod with an externally supplied Blockfrost key.
+- Profitability pitch PDF in repo.
+
+Non-goals (v1): funding rates, order types beyond market, partial close, cross-margin,
+mark-to-market LP pricing, batching for high concurrency, mainnet.
+
+Anti-goals: any admin path that moves pool or trader funds; stale or unauthenticated prices;
+instant parameter changes; mock prices presented as live.
+
+## 3. Actors
+- **Trader** — opens/closes positions.
+- **LP** — supplies stablecoin liquidity, takes the other side of trades, earns fees and trader losses.
+- **Liquidator** — anyone; closes positions past the maintenance margin, earns a fee.
+- **Admin** — proposer/applier of the Settings instance (key in v1). Changes wait `apply_delay`.
+- **Treasury** — ContractsLibrary Smart Wallet receiving the protocol's share of fees.
+- **Oracle** — Pyth Lazer on preprod (verified on-chain via Pyth's withdraw script); fallback signed
+  oracle (one Ed25519 key) behind the same interface for devnet and in case the Pyth key is late.
+
+## 4. On-chain design (Aiken)
+
+### 4.1 Composed from ContractsLibrary / Pyth
+- **Settings** (reference `settings` validator, unchanged). `current` datum = `PraetorConfig`:
+  `stable: (PolicyId, AssetName)`, `treasury: Address`, `protocol_fee_share_bps`,
+  `markets: List<Market>` where `Market { feed_id, max_leverage, maint_margin_bps, open_fee_bps,
+  close_fee_bps, liq_fee_bps, max_gain_bps, max_oi, max_staleness_ms, enabled }`.
+  Read by every Praetor tx as a **reference input**, authenticated by the Settings NFT.
+- **Smart Wallet** holds the treasury.
+- **Pyth Lazer** (`pyth-network/pyth-lazer-cardano`): price = `get_updates(pyth_id, tx)` →
+  feed by `feed_id`, `price × 10^exponent`; Praetor enforces freshness against the tx validity range.
+
+Oracle module `praetor/oracle`: `price(tx, feed_id) -> Price`, with two implementations selected by a
+validator parameter `OracleSource = Pyth { pyth_id } | Signed { vk }`. Signed: redeemer carries
+`(feed_id, price, expo, ts, sig)`; checks `verify_ed25519_signature`.
+
+### 4.2 Pool validator (multivalidator: spend + mint), params `settings_policy`, `oracle`
+One pool UTxO, identified by a pool thread NFT. Datum `Pool { shares: Int, reserved: Int,
+open_interest: List<(feed_id, long, short)> }`. Mint policy = LP share token and position NFTs.
+
+| Action | Rules |
+|---|---|
+| `Deposit(n)` | Pool stable +n; mint `n × shares / nav` shares (first deposit 1:1). `nav = free_balance + reserved`. |
+| `Withdraw(s)` | Burn s shares; pay `s × nav / shares`, limited to free balance (reserved funds stay locked). |
+| `Open` | Trader pays margin `m`; `notional = m × L`, `L ≤ max_leverage`; open fee to pool/treasury split; pool moves `reserve r = notional × max_gain_bps / 10000` into a new **position UTxO** (holding `m + r` + a freshly minted position NFT, datum `Position { owner, feed_id, side, entry_price, notional, margin, reserve, opened_at }`); `reserved += r`; OI updated and `≤ max_oi`; entry price from oracle. |
+| `Close` | Owner signs. Spends pool + position; `pnl = side × notional × (p − p0) / p0`; trader gets `clamp(m + pnl − close_fee, 0, m + r)`; remainder returns to pool; position NFT burned; `reserved −= r`; OI updated. |
+| `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000`; liquidator gets `liq_fee`, trader gets any remainder, pool the rest; NFT burned. |
+
+Position spend validator: only spendable together with the pool (checks pool thread NFT in
+inputs) — so all settlement logic lives in one place. Payouts to trader/liquidator carry the
+position's `OutputReference` as inline datum (double-satisfaction guard). One position per tx in v1.
+
+### 4.3 Test stablecoin
+Use Moneta's preprod **tUSDM** (public faucet) if its policy is usable; otherwise a labelled
+`tUSD` faucet policy (devnet/preprod only).
+
+### 4.4 Required adversarial tests
+Fake pool/position/Settings NFT; leverage above cap; stale price; wrong feed id; price from an
+unauthenticated source; close by non-owner; liquidation of a healthy position; payout above
+`m + r`; reserve not returned; share inflation on first deposit; withdraw of reserved funds;
+OI cap exceeded; double satisfaction with two outputs to the same trader.
+
+## 5. Off-chain
+- **MeshJS builders** (`off-chain/`): `launchSettings`, `launchPool`, `deposit`, `withdraw`,
+  `open`, `close`, `liquidate`, plus queries (pool NAV, positions by owner, liquidatable positions).
+  ContractsLibrary `@contracts-library/meshjs` for Settings and Smart Wallet. Pyth price fetch via
+  `@pythnetwork/pyth-lazer-sdk` in a server route (token kept server-side).
+- **Frontend** (Next.js, `frontend/`, `just frontend`, Vercel Hobby): markets list with live prices
+  and market-hours status, trade panel (long/short, margin, leverage, liquidation price preview),
+  positions with PnL, pool page (deposit/withdraw, NAV, utilisation), faucet link.
+  `.env.example`: `BLOCKFROST_PROJECT_ID`, `PYTH_LAZER_TOKEN`, `ORACLE_SIGNER_SKEY` (fallback only).
+- **Liquidation keeper**: a script (`just keeper`) any judge can run; optional GitHub Actions cron.
+
+## 6. Business
+Revenue: open/close fees (e.g. 0.1% notional) and liquidation fees, split between LPs and the
+treasury (`protocol_fee_share_bps`). LPs earn fees plus net trader losses. References: Ostium
+(commodity/FX perps, oracle-priced pool), GMX. Market: Cardano stablecoins ($55M) with no yield;
+SEA food businesses with commodity input risk. Pitch PDF covers unit economics and mainnet path
+(real USDCx/USDM, audited Pyth integration, batcher for concurrency).
+
+## 7. Known limits (stated in README)
+- Single pool UTxO → one open/close per block; v2 batcher.
+- LP NAV is book value (ignores unrealised PnL) → withdrawal timing can be gamed; v2 marks to market.
+- Pyth agricultural feeds only update in exchange hours → opening/closing disabled when stale.
+- Fallback signed oracle is trusted (one key); disclosed, used only if Pyth access is unavailable.
+
+## 8. Plan (WIB)
+- 11 Dec: oracle module (signed + Pyth), pool/position validators, adversarial tests, devnet e2e.
+- 12 Dec: off-chain builders, frontend, preprod deploy (Settings, Smart Wallet treasury, pool).
+- 13 Dec → 14 Dec 01:00 WIB: liquidation keeper, polish, README, pitch PDF.
+
+## 9. Decisions settled after builder review
+- **Pyth status:** Lazer is deployed on preprod (policy `c7d51d897fdfceb7682f4a1a9ef428a027ec0582cadee158429f7e45`,
+  State NFT verified at `addr_test1wpz2mpc7etnqx9n37g0qrds7ays4ta5dpgaltfn97a8exps0v759t`); feeds exist
+  for coffee 3967, cocoa 3977, wheat 3979, corn 3978, live cattle 3981, oil 3063, gold 346/3153,
+  US500 3290, US100 3291. Access token requested (Intersect offer). Until it arrives, the signed
+  oracle's keeper fetches **real** market prices from a public source and signs them; the UI labels
+  the source ("Pyth" vs "Praetor signer").
+- **Weekend:** 12–13 Dec is a weekend; agricultural and single-stock feeds are closed. Listed markets
+  therefore include 24/7 feeds (gold index 3153, oil index 3063, US500 3290, US100 3291) alongside
+  agricultural ones; markets with stale prices show "market closed" and block open/close/liquidate.
+  Judging (14–15 Dec) falls on market days.
+- **Parameter snapshot:** `maint_margin_bps`, fees and `max_gain_bps` are copied into the `Position`
+  datum at open; close/liquidate use the snapshot, so a later Settings change can't liquidate an
+  existing position. Settings only gates new opens (`enabled`, leverage, OI caps).
+- **ContractsLibrary is mandatory** (hackathon rules), so Settings + Smart Wallet stay in scope.
+- **Cut order if behind:** keeper cron → liquidation UI (keep CLI) → Vercel hosting (keep `just frontend`)
+  → Smart Wallet treasury (fall back to a plain treasury address, Settings stays).
+
+## 10. Left to the builder
+UI styling; exact default market parameters; which equity feeds to list; Settings `apply_delay`
+on preprod (short, e.g. 10 min, for demo); Smart Wallet member set.
