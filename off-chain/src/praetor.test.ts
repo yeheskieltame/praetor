@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deserializeDatum, serializeData } from "@meshsdk/core";
 
 import {
+  borrowFee,
   bps,
   isLiquidatable,
   payoutForShares,
@@ -84,6 +85,30 @@ describe("fallback signer attestation", () => {
   it("refuses a delayed source price (market closed for the fallback signer)", () => {
     expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now)).toThrow(/market closed/);
   });
+
+  it("signs ~10 min delayed futures data for the delayed testnet markets, up to 15 min", () => {
+    const coffee = { ...base, feedId: 3967 };
+    expect(attestPrice({ ...coffee, timestampMs: BigInt(now - 10 * 60_000) }, now).timestampMs).toBe(BigInt(now - 10 * 60_000));
+    expect(() => attestPrice({ ...coffee, timestampMs: BigInt(now - 16 * 60_000) }, now)).toThrow(/market closed/);
+  });
+});
+
+describe("borrow fee mirrors the validator", () => {
+  // same vectors as on-chain/lib/praetor/math.ak and pool_test.ak
+  it("charges exactly one day at the daily rate", () => {
+    expect(borrowFee(500_000_000n, 100, 0n, 86_400_000n)).toBe(5_000_000n);
+  });
+  it("rounds up and charges nothing for no time", () => {
+    expect(borrowFee(1n, 1, 0n, 1n)).toBe(1n);
+    expect(borrowFee(500_000_000n, 100, 10n, 10n)).toBe(0n);
+    expect(borrowFee(500_000_000n, 100, 10n, 5n)).toBe(0n);
+  });
+  it("matches the close and liquidation vectors", () => {
+    const t0 = 1_765_400_000_000n;
+    const t1 = 1_765_403_600_000n;
+    expect(borrowFee(500_000_000n, 100, t0, t1 + 30_000n)).toBe(210_070n);
+    expect(borrowFee(500_000_000n, 100, t1 - 6n * 86_400_000n, t1 + 30_000n)).toBe(30_001_737n);
+  });
 });
 
 describe("datums round-trip through CBOR", () => {
@@ -106,6 +131,8 @@ describe("datums round-trip through CBOR", () => {
       closeFeeBps: 10,
       liqFeeBps: 100,
       maxStalenessMs: 60_000,
+      borrowBpsPerDay: 5,
+      openedAt: 1_765_400_000_000n,
     };
     const json = deserializeDatum(serializeData(positionDatumToData(ps), "Mesh"));
     expect(positionDatumFromJson(json)).toEqual(ps);
