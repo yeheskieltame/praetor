@@ -16,7 +16,7 @@ use cardano/transaction.{
 use contracts_library/settings/types.{SettingsDatum} as settings
 use praetor/oracle.{Signed, SignedPrice}
 use praetor/pool.{
-  PoolSpend, PositionSpend, lp_token, pool_nft, position_name,
+  PoolSpend, PositionSpend, lp_reference, lp_token, pool_nft, position_name,
   settings_nft,
 }
 use praetor/types.{
@@ -778,7 +778,8 @@ fn launch_tx(inputs: List<Input>) -> Transaction {
     reference_inputs: [settings_input()],
     outputs: [pool_output(1_000_000_000, base_pd())],
     mint: from_asset(own, pool_nft, 1)
-      |> merge(from_asset(own, lp_token, 1_000_000_000)),
+      |> merge(from_asset(own, lp_token, 1_000_000_000))
+      |> merge(from_asset(own, lp_reference, 1)),
   }
 }
 
@@ -796,6 +797,52 @@ fn seed_input() -> Input {
 
 test launch_ok() {
   pool.mint(seed_ref(), settings_policy, stable_asset(), LaunchPool, own, launch_tx([seed_input()]))
+}
+
+test lp_token_names_follow_cip68() {
+  lp_token == #"0014df10504c50" && lp_reference == #"000643b0504c50"
+}
+
+test launch_without_lp_reference_fails() fail {
+  let tx = launch_tx([seed_input()])
+  pool.mint(
+    seed_ref(),
+    settings_policy,
+    stable_asset(),
+    LaunchPool,
+    own,
+    Transaction {
+      ..tx,
+      mint: from_asset(own, pool_nft, 1)
+        |> merge(from_asset(own, lp_token, 1_000_000_000)),
+    },
+  )
+}
+
+test forged_position_holding_lp_reference_fails() fail {
+  // the LP reference NFT sent to the script with a fake Position datum must
+  // never pass as a position
+  let forged =
+    Input {
+      output_reference: pos_ref(),
+      output: position_output(lp_reference, long_position(400000)),
+    }
+  let tx =
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    )
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    Transaction {
+      ..tx,
+      inputs: [pool_input(750_400_000, open_pd()), forged],
+      mint: from_asset(own, lp_reference, -1),
+    },
+  )
 }
 
 test launch_without_seed_fails() fail {

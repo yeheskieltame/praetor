@@ -2,7 +2,7 @@
 // (on-chain/lib/praetor/types.ak, praetor/oracle.ak, praetor/pool.ak).
 // Aiken encodes every record/variant as a constructor with positional fields;
 // Bool is False=0 / True=1; Option is Some=0 / None=1.
-import { type Data, mConStr, mConStr0, mConStr1 } from "@meshsdk/core";
+import { type Data, mConStr, mConStr0, mConStr1, stringToHex } from "@meshsdk/core";
 import { addressToData } from "@contracts-library/meshjs";
 
 import type { Price, Side } from "./math.js";
@@ -179,4 +179,31 @@ export function positionDatumFromJson(j: Json): PositionDatum {
 export function datumKind(j: Json): "pool" | "position" | "unknown" {
   const c = Number(j?.constructor);
   return c === 0 ? "pool" : c === 1 ? "position" : "unknown";
+}
+
+// ------------------------------------------------------------ CIP-68 metadata
+
+export type Cip68FungibleMetadata = {
+  name: string;
+  description: string;
+  ticker?: string;
+  decimals?: number;
+  /** https / ipfs / data URI of a png, jpeg or svg */
+  logo?: string;
+  url?: string;
+};
+
+/**
+ * Datum of a CIP-68 reference NFT (label 100) describing a fungible token
+ * (label 333): `Constr0[metadata, version, extra]` with `extra = Unit`.
+ * Text fields are UTF-8 bytes; `decimals` is an integer.
+ */
+export function cip68Datum(meta: Cip68FungibleMetadata): Data {
+  const utf8 = stringToHex; // UTF-8 bytes as hex, browser-safe
+  const map = new Map<Data, Data>();
+  for (const [k, v] of Object.entries(meta)) {
+    if (v === undefined) continue;
+    map.set(utf8(k), typeof v === "number" ? v : utf8(v));
+  }
+  return mConStr0([map, 1, mConStr0([])]);
 }

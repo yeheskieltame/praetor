@@ -31,7 +31,12 @@ pub type SpendRedeemer {
 
 pub const pool_nft: AssetName = "POOL"
 
-pub const lp_token: AssetName = "PLP"
+/// LP share token, a CIP-68 fungible token (label 333) named "PLP".
+pub const lp_token: AssetName = #"0014df10504c50"
+
+/// Its CIP-68 reference NFT (label 100), minted once at launch; its datum
+/// carries the token's name, ticker, decimals and logo for wallets.
+pub const lp_reference: AssetName = #"000643b0504c50"
 
 /// Asset name of the ContractsLibrary Settings NFT ("settings").
 pub const settings_nft: AssetName = "settings"
@@ -386,10 +391,11 @@ pub fn spend(
 }
 
 /// Position datum and NFT name of a position input. The input must hold
-/// exactly one token of this policy, quantity 1, that is neither POOL nor PLP.
+/// exactly one token of this policy, quantity 1, that is not POOL, PLP or the
+/// PLP reference NFT (all of which could otherwise sit at the script address).
 fn read_position(input: Input, own: PolicyId) -> (PositionDatum, AssetName) {
   expect [Pair(name, 1)] = tokens(input.output.value, own) |> dict.to_pairs
-  expect name != pool_nft && name != lp_token
+  expect name != pool_nft && name != lp_token && name != lp_reference
   expect InlineDatum(raw) = input.output.datum
   expect Position(ps): PraetorDatum = raw
   (ps, name)
@@ -417,15 +423,14 @@ pub fn mint(
     LaunchPool -> {
       expect valid_config(read_config(settings_policy, tx))
       expect Some(_) = transaction.find_input(tx.inputs, seed)
-      expect [Pair(_, initial)] =
-        tokens(tx.mint, policy_id)
-          |> dict.delete(pool_nft)
-          |> dict.to_pairs
+      let initial = quantity_of(tx.mint, policy_id, lp_token)
       and {
         initial > 0,
+        // POOL, the initial LP shares, and the one-time CIP-68 reference NFT
         minted(tx, policy_id) == (
           from_asset(policy_id, pool_nft, 1)
             |> merge(from_asset(policy_id, lp_token, initial))
+            |> merge(from_asset(policy_id, lp_reference, 1))
         ),
         list.any(
           tx.outputs,

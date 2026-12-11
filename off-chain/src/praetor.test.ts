@@ -18,7 +18,9 @@ import {
   positionDatumToData,
   type PoolDatum,
   type PositionDatum,
+  cip68Datum,
 } from "./data.js";
+import { LP_REF, LP_TOKEN, STABLE_NAME, STABLE_REF } from "./praetor.js";
 
 // The same numbers as the Aiken tests in on-chain/lib/praetor/math.ak, so the
 // off-chain preview of a settlement can never drift from what the ledger checks.
@@ -107,5 +109,31 @@ describe("datums round-trip through CBOR", () => {
     };
     const json = deserializeDatum(serializeData(positionDatumToData(ps), "Mesh"));
     expect(positionDatumFromJson(json)).toEqual(ps);
+  });
+});
+
+describe("CIP-68 token metadata", () => {
+  it("encodes a 333 reference datum: Constr0[metadata map, version 1, unit]", () => {
+    const json = deserializeDatum(
+      serializeData(cip68Datum({ name: "tUSD", description: "Praetor test dollar", ticker: "tUSD", decimals: 6, logo: "https://x/y.png" }), "Mesh"),
+    );
+    expect(Number(json.constructor)).toBe(0);
+    const [meta, version, extra] = json.fields;
+    expect(Number(version.int)).toBe(1);
+    expect(Number(extra.constructor)).toBe(0);
+    const entries = Object.fromEntries(
+      meta.map.map((kv: { k: { bytes: string }; v: { bytes?: string; int?: number } }) => [
+        Buffer.from(kv.k.bytes, "hex").toString(),
+        kv.v.bytes !== undefined ? Buffer.from(kv.v.bytes, "hex").toString() : Number(kv.v.int),
+      ]),
+    );
+    expect(entries).toEqual({ name: "tUSD", description: "Praetor test dollar", ticker: "tUSD", decimals: 6, logo: "https://x/y.png" });
+  });
+
+  it("names tokens with CIP-67 labels", () => {
+    expect(STABLE_NAME).toBe("0014df10" + Buffer.from("tUSD").toString("hex"));
+    expect(STABLE_REF).toBe("000643b0" + Buffer.from("tUSD").toString("hex"));
+    expect(LP_TOKEN).toBe("0014df10504c50");
+    expect(LP_REF).toBe("000643b0504c50");
   });
 });

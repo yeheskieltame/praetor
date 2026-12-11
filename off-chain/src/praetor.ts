@@ -38,6 +38,7 @@ import {
 
 import { praetorCode } from "./blueprint.js";
 import {
+  cip68Datum,
   configToData,
   datumKind,
   launchPoolRedeemer,
@@ -65,8 +66,31 @@ export type Quote = (poolInput: OutRef) => SignedPrice | Promise<SignedPrice>;
 
 export const PLUTUS = "V3" as const;
 export const POOL_NFT = stringToHex("POOL");
-export const LP_TOKEN = stringToHex("PLP");
-export const STABLE_NAME = stringToHex("tUSD");
+// CIP-67 labels: 333 fungible token, 100 reference NFT (carries CIP-68 metadata).
+const FT_LABEL = "0014df10";
+const REF_LABEL = "000643b0";
+export const LP_TOKEN = FT_LABEL + stringToHex("PLP");
+export const LP_REF = REF_LABEL + stringToHex("PLP");
+export const STABLE_NAME = FT_LABEL + stringToHex("tUSD");
+export const STABLE_REF = REF_LABEL + stringToHex("tUSD");
+
+const LOGO_BASE = "https://raw.githubusercontent.com/yeheskieltame/praetor/main/assets";
+export const STABLE_METADATA = {
+  name: "tUSD",
+  description: "Praetor test dollar (preprod). Margin and liquidity asset of Praetor Markets.",
+  ticker: "tUSD",
+  decimals: 6,
+  logo: `${LOGO_BASE}/tusd.png`,
+  url: "https://github.com/yeheskieltame/praetor",
+};
+export const LP_METADATA = {
+  name: "Praetor LP",
+  description: "Share of the Praetor Markets liquidity pool.",
+  ticker: "PLP",
+  decimals: 6,
+  logo: `${LOGO_BASE}/plp.png`,
+  url: "https://github.com/yeheskieltame/praetor",
+};
 
 /** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
 export const DEFAULT_MARKETS: Market[] = [
@@ -418,8 +442,14 @@ export class Praetor {
     const mintTx = await send(
       await builder.build(
         [
-          mint.native({ script: stableScript(keyHash), assets: { [STABLE_NAME]: o.faucetSupply } }),
+          mint.native({ script: stableScript(keyHash), assets: { [STABLE_NAME]: o.faucetSupply, [STABLE_REF]: 1n } }),
           output({ address: me, value: { [stablePolicy + STABLE_NAME]: o.faucetSupply } }),
+          // CIP-68 reference NFT, locked forever: wallets read name/ticker/decimals/logo from it
+          output({
+            address: refLockAddress(networkId),
+            value: { [stablePolicy + STABLE_REF]: 1n },
+            datum: { type: "inline", data: cip68Datum(STABLE_METADATA) },
+          }),
           output({ address: me, value: { lovelace: seedLovelace }, label: "settings-seed" }),
           output({ address: me, value: { lovelace: seedLovelace }, label: "pool-seed" }),
         ],
@@ -485,7 +515,12 @@ export class Praetor {
             script: { reference: refUtxo, version: PLUTUS },
             policyId,
             redeemer: { data: launchPoolRedeemer() },
-            assets: { [POOL_NFT]: 1n, [LP_TOKEN]: o.initialLiquidity },
+            assets: { [POOL_NFT]: 1n, [LP_TOKEN]: o.initialLiquidity, [LP_REF]: 1n },
+          }),
+          output({
+            address: refLockAddress(networkId),
+            value: { [policyId + LP_REF]: 1n },
+            datum: { type: "inline", data: cip68Datum(LP_METADATA) },
           }),
           output({
             address: poolAddress,
