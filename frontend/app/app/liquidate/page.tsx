@@ -38,7 +38,6 @@ export default function Liquidate() {
       <section className="card liq-hero">
         <div className="liq-hero-art" aria-hidden />
         <div className="liq-hero-body">
-          <span className="eyebrow">Liquidator</span>
           <h1>Keep the pool safe, earn the liquidation fee</h1>
           <ol className="steps">
             <li><strong>Watch</strong> open trades below. Each bar shows how much margin is left before liquidation.</li>
@@ -104,7 +103,7 @@ export default function Liquidate() {
       <section className="card keeper" aria-label="Keeper bot">
         <div>
           <h2>Run it as a bot</h2>
-          <p className="muted">The keeper in this repo scans every trade on an interval and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Prefer an AI agent? Give it the <a className="link" href="https://github.com/yeheskieltame/praetor/tree/main/mcp" target="_blank" rel="noreferrer">liquidator MCP server</a>: it watches and liquidates around the clock, signing with your own wallet.</p>
+          <p className="muted">The keeper in this repo scans every trade on an interval and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Prefer an AI agent? Give it the Praetor liquidator MCP server (in the project&apos;s <code>mcp/</code> folder): it watches and liquidates around the clock, signing with your own wallet.</p>
         </div>
         <pre><code>{KEEPER}</code></pre>
       </section>
