@@ -12,8 +12,10 @@ import {
   type ChainProvider,
   createProvider,
   createWallet,
+  demeterUrl,
   fetchPrice,
   type MarketPrice,
+  type ProviderConfig,
   readOnlyWallet,
   signPrice,
 } from "praetor-off-chain/node";
@@ -26,9 +28,16 @@ function env(name: string): string {
   return v;
 }
 
+/** Demeter's Blockfrost port when its key is set, otherwise Blockfrost itself. */
+function providerConfig(): ProviderConfig {
+  const demeter = (process.env.DEMETER_API_KEY ?? "").trim();
+  if (demeter) return { kind: "demeter", url: demeterUrl(NETWORK, demeter) };
+  return { kind: "blockfrost", projectId: env("BLOCKFROST_PROJECT_ID") };
+}
+
 let provider: ChainProvider | undefined;
 export function chain(): ChainProvider {
-  provider ??= createProvider({ kind: "blockfrost", projectId: env("BLOCKFROST_PROJECT_ID") });
+  provider ??= createProvider(providerConfig());
   return provider;
 }
 
@@ -118,7 +127,7 @@ export async function drip(address: string): Promise<string> {
   const last = lastDrip.get(address) ?? 0;
   if (Date.now() - last < 10 * 60_000) throw new Error("This address got test tUSD less than 10 minutes ago");
   const wallet = await createWallet(
-    { network: NETWORK, networkId: 0, provider: { kind: "blockfrost", projectId: env("BLOCKFROST_PROJECT_ID") }, mnemonic: env("FAUCET_MNEMONIC").split(/\s+/) },
+    { network: NETWORK, networkId: 0, provider: providerConfig(), mnemonic: env("FAUCET_MNEMONIC").split(/\s+/) },
     chain(),
   );
   const praetor = new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment(), isPending });

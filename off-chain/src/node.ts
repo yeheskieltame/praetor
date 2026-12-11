@@ -27,12 +27,13 @@ export type ChainEnv = {
 
 export type EnvResult = { ok: true; env: ChainEnv } | { ok: false; missing: string[] };
 
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+/** Demeter's Blockfrost-compatible port; the key rides in the host name, so no header is needed. */
+export const demeterUrl = (network: Network, apiKey: string) =>
+  `https://${apiKey}.cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
 
 /**
  * Reads ../.env (network + devnet connection) and .env.local (secrets).
- * Provider precedence: local devnet (INDEXER_URL) → BLOCKFROST_PROJECT_ID → DEMETER_API_KEY.
+ * Provider precedence: local devnet (INDEXER_URL) → DEMETER_API_KEY → BLOCKFROST_PROJECT_ID.
  */
 export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult {
   for (const path of envFiles) if (existsSync(path)) loadDotenv({ path, override: false });
@@ -47,9 +48,9 @@ export function loadEnv(envFiles = ["../.env", ".env.local", ".env"]): EnvResult
   if (!(network in NETWORK_IDS)) missing.push("CARDANO_NETWORK (preview|preprod|mainnet)");
   let provider: ProviderConfig | undefined;
   if (indexerUrl) provider = { kind: "yaci", url: indexerUrl, adminUrl: (process.env.YACI_ADMIN_URL ?? "").trim() || undefined };
-  else if (blockfrost) provider = { kind: "blockfrost", projectId: blockfrost };
   else if (demeter) provider = { kind: "demeter", url: demeterUrl(network, demeter) };
-  else missing.push("BLOCKFROST_PROJECT_ID or DEMETER_API_KEY (or a local devnet: INDEXER_URL)");
+  else if (blockfrost) provider = { kind: "blockfrost", projectId: blockfrost };
+  else missing.push("DEMETER_API_KEY or BLOCKFROST_PROJECT_ID (or a local devnet: INDEXER_URL)");
   if (!mnemonic) missing.push("MNEMONIC");
   if (missing.length > 0 || !provider) return { ok: false, missing };
 

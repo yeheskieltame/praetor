@@ -92,10 +92,12 @@ just frontend           # dApp on http://localhost:3000 against preprod (needs f
 ### Deploy your own
 
 ```bash
-cp off-chain/.env.example off-chain/.env.local     # BLOCKFROST_PROJECT_ID, MNEMONIC, ORACLE_SIGNER_SEED
+cp off-chain/.env.example off-chain/.env.local     # DEMETER_API_KEY (or BLOCKFROST_PROJECT_ID), MNEMONIC, ORACLE_SIGNER_SEED
 just -f off-chain/Justfile deploy                  # writes deployments/preprod.json
 just -f off-chain/Justfile open 1 long 100 3        # CLI trading, see off-chain/Justfile
 ```
+
+Chain access runs on a [Demeter](https://demeter.run) Blockfrost port (`DEMETER_API_KEY`); a plain Blockfrost project id works too. Both the CLI and the dApp server prefer Demeter when its key is set.
 
 ## Preprod deployment
 
