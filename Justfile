@@ -49,3 +49,10 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Frontend (Next.js dApp) ---
+# Runs the dApp against preprod on http://localhost:3000. Needs frontend/.env.local
+# (see frontend/.env.example) and a deployment in deployments/preprod.json.
+frontend:
+    cd off-chain && npm install --no-fund --no-audit --loglevel=error && npm run --silent build
+    cd frontend && npm install --no-fund --no-audit --loglevel=error && npm run dev
