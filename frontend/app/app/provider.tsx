@@ -9,7 +9,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useR
 import { api, money, type State, tusd, WalletIcon } from "./shared";
 import { type Toast, TxToast } from "./TxToast";
 
-type Cip30 = { signTx(tx: string, partial?: boolean): Promise<string>; getChangeAddress(): Promise<string> };
+type Cip30 = { signTx(tx: string, partial?: boolean): Promise<string>; getChangeAddress(): Promise<string>; signData(address: string, payload: string): Promise<{ signature: string; key: string }> };
 type WalletEntry = { key: string; name: string; icon?: string; enable(): Promise<Cip30>; isEnabled?(): Promise<boolean> };
 type Notice = Toast | null;
 
@@ -24,6 +24,8 @@ type Ctx = {
   setNotice: (n: Notice) => void;
   refresh: () => Promise<void>;
   run: (label: string, body: Record<string, unknown>) => Promise<void>;
+  /** Opens the wallet picker in the app bar. */
+  openWallets: () => void;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -169,7 +171,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback(() => setNotice(null), []);
   const locked = busy !== "" || confirming !== null;
-  const ctx: Ctx = { state, loadError, wallet, busy, confirming, locked, notice, setNotice, refresh, run };
+  const ctx: Ctx = { state, loadError, wallet, busy, confirming, locked, notice, setNotice, refresh, run, openWallets: () => setMenu(true) };
   const nav = [
     { href: "/app", label: "Trade" },
     { href: "/app/dashboard", label: "Dashboard" },

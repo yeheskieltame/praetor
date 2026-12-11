@@ -95,7 +95,7 @@ export async function resolveNetwork(env: ChainEnv, provider: ChainProvider): Pr
 
 // ---------------------------------------------------------------- server-side dApp helpers
 
-export { addWitnesses } from "@meshsdk/core";
+export { addWitnesses, checkSignature } from "@meshsdk/core";
 
 /** bech32 address from the hex bytes a CIP-30 wallet returns. */
 export function bech32FromHex(hex: string): string {
