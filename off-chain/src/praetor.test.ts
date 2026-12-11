@@ -21,7 +21,7 @@ import {
   type PositionDatum,
   cip68Datum,
 } from "./data.js";
-import { LP_REF, LP_TOKEN, Praetor, STABLE_NAME, STABLE_REF } from "./praetor.js";
+import { LP_REF, LP_TOKEN, Praetor, STABLE_NAME, STABLE_REF, validityBounds } from "./praetor.js";
 
 // The same numbers as the Aiken tests in on-chain/lib/praetor/math.ak, so the
 // off-chain preview of a settlement can never drift from what the ledger checks.
@@ -90,6 +90,20 @@ describe("fallback signer attestation", () => {
     const coffee = { ...base, feedId: 3967 };
     expect(attestPrice({ ...coffee, timestampMs: BigInt(now - 20 * 60_000) }, now).timestampMs).toBe(BigInt(now - 20 * 60_000));
     expect(() => attestPrice({ ...coffee, timestampMs: BigInt(now - 26 * 60_000) }, now)).toThrow(/market closed/);
+  });
+});
+
+describe("validity bounds", () => {
+  it("sit on whole seconds and accept a price stamped in the current second", () => {
+    for (const now of [1_765_400_000_000, 1_765_400_000_999, 1_765_400_000_500]) {
+      for (const pub of [true, false]) {
+        const b = validityBounds(now, pub);
+        expect(b.from % 1000).toBe(0);
+        expect(b.until % 1000).toBe(0);
+        expect(b.from + 60_000).toBeGreaterThan(now); // validator: price ts ≤ lower + 60 s
+        expect(b.until - b.from).toBeLessThanOrEqual(300_000); // within the shortest staleness limit
+      }
+    }
   });
 });
 
