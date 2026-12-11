@@ -71,17 +71,16 @@ describe("oracle signing matches the on-chain verifier", () => {
 
 describe("fallback signer attestation", () => {
   const base = { feedId: 3153, mantissa: 37489000n, expo: -4, source: "public" as const };
+  const now = 1_765_400_000_000;
 
-  it("re-timestamps a delayed but recent source price at signing time", () => {
-    const now = 1_765_400_000_000;
-    const p = attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now);
-    expect(p.timestampMs).toBe(BigInt(now));
+  it("keeps the source timestamp of a fresh price (never re-stamps it)", () => {
+    const p = attestPrice({ ...base, timestampMs: BigInt(now - 20_000) }, now);
+    expect(p.timestampMs).toBe(BigInt(now - 20_000));
     expect(p.mantissa).toBe(37489000n);
   });
 
-  it("refuses a source price older than 30 minutes (market closed)", () => {
-    const now = 1_765_400_000_000;
-    expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 31 * 60_000) }, now)).toThrow(/market closed/);
+  it("refuses a delayed source price (market closed for the fallback signer)", () => {
+    expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now)).toThrow(/market closed/);
   });
 });
 

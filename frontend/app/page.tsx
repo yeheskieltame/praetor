@@ -26,7 +26,7 @@ const TUSD = 1_000_000;
 const tusd = (s: string | number) => Number(s) / TUSD;
 const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
-const OPEN_MS = 30 * 60_000;
+const OPEN_MS = 120_000; // the fallback signer refuses older source prices
 
 function isOpen(q: Quote) {
   return !!q.price && Date.now() - Number(q.price.timestampMs) < OPEN_MS;
@@ -271,8 +271,10 @@ export default function Home() {
 
       <footer className="foot">
         <p>
-          Testnet only. Prices come from {state?.oracle === "pyth" ? "Pyth Lazer, verified on-chain" : "public market data signed by the Praetor oracle key (Pyth Lazer integration pending an access key)"}.
-          Commodity and index markets follow exchange hours; Bitcoin and Cardano trade around the clock. Risk limits live in a ContractsLibrary Settings UTxO and change only after a public delay.
+          Testnet only. {state?.oracle === "pyth"
+            ? "Prices come from Pyth Lazer and are verified on-chain."
+            : "Until a Pyth Lazer key is granted, prices are public market data signed by the Praetor oracle key with their original timestamps: Bitcoin, Cardano and gold (via PAXG, a token backed by one troy ounce) are real-time; delayed feeds show as closed."}{" "}
+          Every signed price is bound to the pool output it settles against, so it can be used once. Risk limits live in a ContractsLibrary Settings UTxO and change only after a public delay.
         </p>
         {state && <p>Pool script: <code>{state.poolAddress}</code></p>}
       </footer>

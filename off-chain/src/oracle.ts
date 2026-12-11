@@ -74,6 +74,25 @@ export const PUBLIC_SYMBOLS: Record<number, string> = {
 
 export type MarketPrice = UnsignedPrice & { source: "pyth" | "public" };
 
+/**
+ * Real-time public trades (Binance market-data mirror, no key). Gold is quoted
+ * through PAXG, a token redeemable for one troy ounce of London Good Delivery gold.
+ */
+export const REALTIME_SYMBOLS: Record<number, string> = {
+  1: "BTCUSDT",
+  16: "ADAUSDT",
+  3153: "PAXGUSDT",
+};
+
+async function fetchRealtime(feedId: number, symbol: string): Promise<MarketPrice> {
+  const res = await fetch(`https://data-api.binance.vision/api/v3/aggTrades?symbol=${symbol}&limit=1`);
+  if (!res.ok) throw new Error(`real-time price source returned HTTP ${res.status} for ${symbol}`);
+  const [trade] = (await res.json()) as { p: string; T: number }[];
+  const value = Number(trade?.p);
+  if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(trade?.T)) throw new Error(`no price for ${symbol}`);
+  return toPrice(feedId, value, trade.T, "public");
+}
+
 /** Express a decimal price as mantissa × 10^-4. */
 function toPrice(feedId: number, value: number, tsMs: number, source: MarketPrice["source"]): MarketPrice {
   return { feedId, mantissa: BigInt(Math.round(value * 10_000)), expo: -4, timestampMs: BigInt(tsMs), source };
@@ -118,23 +137,28 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
   };
 }
 
-/** Oldest source price the fallback signer will attest to; older means the market is closed. */
-export const MAX_SOURCE_AGE_MS = 30 * 60_000;
+/**
+ * Oldest source price the fallback signer will sign. The validator then also
+ * requires it to be fresh at the transaction's upper bound (market staleness
+ * limit, 300 s), so delayed data simply shows the market as closed.
+ */
+export const MAX_SOURCE_AGE_MS = 120_000;
 
 /**
- * The fallback signer attests "this was the latest available price when I
- * signed": free futures data is ~10 min delayed, so the signed timestamp is the
- * signing time, and a source older than MAX_SOURCE_AGE_MS is refused. (Pyth
- * Lazer prices are real-time and keep their own timestamp.)
+ * The fallback signer signs the source's own timestamp — never the signing
+ * time — and refuses prices older than MAX_SOURCE_AGE_MS ("market closed").
+ * Re-stamping delayed data would hand traders with live data a free option.
  */
 export function attestPrice(p: MarketPrice, now = Date.now()): UnsignedPrice {
   const age = now - Number(p.timestampMs);
   if (age > MAX_SOURCE_AGE_MS) {
-    throw new Error(`market closed: latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
+    throw new Error(`market closed: the latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
   }
-  return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: BigInt(now) };
+  return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: p.timestampMs };
 }
 
 export async function fetchPrice(feedId: number, pythToken = process.env.PYTH_LAZER_TOKEN ?? ""): Promise<MarketPrice> {
-  return pythToken.trim() ? fetchPyth(feedId, pythToken.trim()) : fetchPublic(feedId);
+  if (pythToken.trim()) return fetchPyth(feedId, pythToken.trim());
+  const realtime = REALTIME_SYMBOLS[feedId];
+  return realtime ? fetchRealtime(feedId, realtime) : fetchPublic(feedId);
 }
