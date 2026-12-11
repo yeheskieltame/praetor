@@ -110,7 +110,17 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     const [short] = await praetor.positions();
     clock = Date.now();
     const liqUntil = BigInt(praetor.bounds().until);
-    await submit(await praetor.liquidate(short.utxo, price(460000n)));
+    // a keeper signs and pays the fees; the 1% liquidation fee (5 tUSD) goes to someone else
+    const brewed2 = MeshWallet.brew();
+    const other = new MeshWallet({ networkId: 0, key: { type: "mnemonic", words: Array.isArray(brewed2) ? brewed2 : String(brewed2).split(" ") } });
+    await other.init();
+    const earner = await other.getChangeAddress();
+    await submit(await praetor.liquidate(short.utxo, price(460000n), earner));
+    const earned = (await poll(() => provider.fetchAddressUTxOs(earner), (u) => u.length > 0))
+      .flatMap((u) => u.output.amount)
+      .filter((a) => a.unit !== "lovelace")
+      .reduce((n, a) => n + BigInt(a.quantity), 0n);
+    expect(earned).toBe(tusd(5));
     const liqBorrow = borrowFee(short.datum.notional, short.datum.borrowBpsPerDay, short.datum.openedAt, liqUntil);
     const afterLiq = await praetor.readPool();
     // −250 reserve + 0.4 fee at open, then + 350 − (25 − borrow) equity returned to the pool.

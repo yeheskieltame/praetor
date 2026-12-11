@@ -3,7 +3,7 @@
 import "../dashboard/dashboard.css";
 import "./liquidate.css";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { artOf } from "@/lib/markets";
 
@@ -17,6 +17,16 @@ const KEEPER = "just -f off-chain/Justfile keeper 30";
 /** The liquidator's view: every open trade, closest to liquidation first, with the fee it pays. */
 export default function Liquidate() {
   const { state, wallet, locked, loadError, run } = useApp();
+  const [origin, setOrigin] = useState("https://praetor-fi.vercel.app");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setOrigin(location.origin), []);
+  const mcpUrl = `${origin}/mcp?payout=${state?.wallet?.address ?? "addr_test1..."}`;
+  const copy = () => {
+    navigator.clipboard?.writeText(mcpUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
 
   const rows = useMemo(() => {
     if (!state) return [];
@@ -100,12 +110,18 @@ export default function Liquidate() {
         )}
       </section>
 
-      <section className="card keeper" aria-label="Keeper bot">
+      <section className="card keeper" aria-label="Liquidate with an AI agent">
         <div>
-          <h2>Run it as a bot</h2>
-          <p className="muted">The keeper checks every trade on a timer and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Rather use an AI agent? Give it the Praetor liquidator MCP server (in the project&apos;s <code>mcp/</code> folder). It keeps watch around the clock and signs with your own wallet.</p>
+          <h2>Let an AI agent do it</h2>
+          <p className="muted">
+            Add this server to Claude, Cursor or any MCP agent and ask it to run as a Praetor liquidator. It learns how Praetor works, watches every trade around the clock and liquidates what qualifies. Praetor pays the network fee; the fee you earn lands in {state?.wallet ? "your connected wallet" : "the address after payout= (connect a wallet to fill it in)"}.
+          </p>
+          <p className="muted small">Rather run a plain bot? <code>{KEEPER}</code></p>
         </div>
-        <pre><code>{KEEPER}</code></pre>
+        <div className="mcp-url">
+          <code>{mcpUrl}</code>
+          <button className="btn primary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+        </div>
       </section>
     </div>
   );

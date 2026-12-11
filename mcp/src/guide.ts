@@ -1,4 +1,5 @@
-# Praetor, for the agent running it
+// What the agent reads before it acts: served as the praetor://guide resource and inside the `liquidator` prompt.
+export const guide = `# Praetor, for the agent running it
 
 ## What Praetor is
 
@@ -26,14 +27,14 @@ Each trade has a margin, a size (margin times leverage) and a maintenance margin
 - **Indices and oil** (S&P 500, Nasdaq 100, crude oil) follow their exchange hours.
 - **Food** (coffee, cocoa, wheat, live cattle) uses exchange prices that arrive about 20 minutes late and are marked "Delayed". These markets close at night and over the weekend.
 
-A market is open only while its price is fresh. When a market is closed, nothing on it can be opened, closed or liquidated: the trade waits until the market opens again. `praetor_watchlist` marks this as `marketOpen`. Do not keep retrying a closed market.
+A market is open only while its price is fresh. When a market is closed, nothing on it can be opened, closed or liquidated: the trade waits until the market opens again. \`praetor_watchlist\` marks this as \`marketOpen\`. Do not keep retrying a closed market.
 
 ## How to work
 
-1. Start with `praetor_overview` to check the app answers and your wallet has tADA for fees (keep at least 5 tADA).
-2. Every minute or so, call `praetor_liquidate_ready`. It liquidates what qualifies, one at a time, and waits for each to confirm.
-3. Between sweeps, `praetor_watchlist` shows what is getting close. A trade with low `health` on an open market is the one to watch.
-4. `praetor_markets` tells you which markets are open, their prices and their fee settings.
+1. Start with \`praetor_overview\` to check the app answers and who pays and who earns. Through the hosted server (https://praetor-fi.vercel.app/mcp), Praetor's keeper wallet signs and pays the network fees, and every fee you earn goes to the payout address in your server URL. Running the server yourself, your own wallet signs, pays the fees (keep at least 5 tADA in it) and earns.
+2. Every minute or so, call \`praetor_liquidate_ready\`. It liquidates what qualifies, one at a time, and waits for each to confirm.
+3. Between sweeps, \`praetor_watchlist\` shows what is getting close. A trade with low \`health\` on an open market is the one to watch.
+4. \`praetor_markets\` tells you which markets are open, their prices and their fee settings.
 
 ## Rules
 
@@ -42,3 +43,4 @@ A market is open only while its price is fresh. When a market is closed, nothing
 - If the same error repeats on every sweep, stop and tell the owner instead of looping.
 - Report each liquidation with its market, the fee earned and the Cardanoscan link. Stay quiet when there is nothing to do.
 - The seed phrase stays on this machine. Never print it, store it or send it anywhere.
+`;

@@ -40,7 +40,9 @@ export async function POST(request: Request) {
       case "liquidate": {
         const p = await position(String(body.ref));
         const quote = quoteFor(p.datum.feedId);
-        built = body.action === "close" ? await praetor.close(p.utxo, quote) : await praetor.liquidate(p.utxo, quote);
+        const payTo = body.payTo ? String(body.payTo) : undefined;
+        if (payTo && !/^addr_test1[0-9a-z]{50,}$/.test(payTo)) throw new Error("payTo must be a preprod address (addr_test1...)");
+        built = body.action === "close" ? await praetor.close(p.utxo, quote) : await praetor.liquidate(p.utxo, quote, payTo);
         break;
       }
       default:

@@ -19,7 +19,9 @@
 .keeper { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .keeper h2 { margin-bottom: 6px; }
 .keeper p { margin: 0; }
-.keeper pre { margin: 0; padding: 14px 18px; border-radius: 14px; background: #14284b; color: #e6eef9; font-size: 13px; overflow-x: auto; }
+.keeper p + p { margin-top: 10px; }
+.mcp-url { display: flex; align-items: center; gap: 10px; max-width: 460px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #14284b; }
+.mcp-url code { flex: 1; min-width: 0; color: #e6eef9; font-size: 13px; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {
   .liq-hero { grid-template-columns: 1fr; }

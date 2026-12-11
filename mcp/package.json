@@ -4,7 +4,9 @@
   "description": "MCP server that lets an AI agent act as a Praetor liquidator, signing with your own wallet",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "start": "node src/index.ts",
     "test": "node --test \"src/**/*.test.ts\"",
@@ -18,5 +20,9 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3"
+  },
+  "exports": {
+    "./tools": "./src/tools.ts",
+    "./praetor": "./src/praetor.ts"
   }
 }
