@@ -10,7 +10,7 @@ An [MCP](https://modelcontextprotocol.io) server that turns any AI agent into a 
    https://praetor-fi.vercel.app/mcp
    ```
 
-   Claude Code: `claude mcp add --transport http praetor https://praetor-fi.vercel.app/mcp`
+   Claude Code: `claude mcp add --transport http praetor https://praetor-fi.vercel.app/mcp`, then inside `claude` run `/mcp`, pick **praetor** and choose **Authenticate** (adding the server alone doesn't open the sign-in).
 
 2. **Send it the prompt:**
 
