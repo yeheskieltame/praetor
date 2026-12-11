@@ -169,7 +169,7 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="top">
-        <h1 className="wordmark">Praetor</h1>
+        <a className="wordmark" href="/"><img src="/praetor-mark.png" alt="" width={34} height={34} />Praetor</a>
         <p className="tagline">Go long or short on coffee, wheat, gold, oil and stock indices with a stablecoin, settled on Cardano.</p>
         <div className="top-actions">
           <span className="net">Cardano preprod</span>

@@ -1,19 +1,18 @@
-/* Praetor — a commodity board cut from porphyry.
-   Porphyry (imperial stone) ground, marble type, bronze-patina for gains,
-   cinnabar for losses, wheat gold for the one action that matters. */
+/* Praetor app — light theme matching the brand mark: airy blue-white canvas,
+   navy ink, sky-blue primary, green / coral for gains and losses. */
 :root {
-  --porphyry: #24131f;
-  --porphyry-raised: #321b2b;
-  --porphyry-line: #4a2c41;
-  --marble: #f1ece6;
-  --marble-dim: #b9aab3;
-  --patina: #4e9a86;
-  --cinnabar: #d0533f;
-  --wheat: #d9a93f;
-  --wheat-ink: #2a1a0a;
-  --radius-ticket: 14px;
-  --radius-control: 8px;
-  color-scheme: dark;
+  --porphyry: #f5f9ff;          /* canvas */
+  --porphyry-raised: #ffffff;   /* surfaces */
+  --porphyry-line: #dce7f5;     /* hairlines */
+  --marble: #14284b;            /* ink */
+  --marble-dim: #6b7a93;        /* secondary text */
+  --patina: #12a37c;            /* up / long */
+  --cinnabar: #e5484d;          /* down / short */
+  --wheat: #2f7cf0;             /* primary */
+  --wheat-ink: #ffffff;         /* text on primary */
+  --radius-ticket: 16px;
+  --radius-control: 10px;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -35,7 +34,7 @@ a { color: var(--wheat); }
 
 /* --- header ------------------------------------------------------------- */
 .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-bottom: 18px; border-bottom: 1px solid var(--porphyry-line); }
-.wordmark { font-family: var(--font-inscription); font-weight: 700; font-size: 28px; letter-spacing: 0.14em; margin: 0; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 24px; letter-spacing: -0.02em; color: var(--marble); text-decoration: none; }
 .tagline { color: var(--marble-dim); margin: 0; flex: 1 1 260px; max-width: 60ch; }
 .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .net { color: var(--marble-dim); font-size: 13px; padding: 4px 10px; border: 1px solid var(--porphyry-line); border-radius: 999px; }
@@ -43,7 +42,7 @@ a { color: var(--wheat); }
 .btn { border: 1px solid var(--porphyry-line); background: var(--porphyry-raised); padding: 8px 14px; border-radius: var(--radius-control); cursor: pointer; }
 .btn:hover { border-color: var(--marble-dim); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--wheat); color: var(--wheat-ink); border-color: var(--wheat); font-weight: 650; }
+.btn-primary { background: linear-gradient(135deg, #4da3ff, #2f7cf0); color: var(--wheat-ink); border-color: #2f7cf0; font-weight: 600; box-shadow: 0 4px 14px rgba(47, 124, 240, 0.25); }
 .btn-primary:hover { filter: brightness(1.06); border-color: var(--wheat); }
 
 /* --- layout ------------------------------------------------------------- */
@@ -55,7 +54,7 @@ h2 { font-size: 17px; font-weight: 650; margin: 0 0 12px; }
 
 /* --- the board: the one bold element ------------------------------------ */
 .board-group + .board-group { margin-top: 22px; }
-.board-group h3 { font-family: var(--font-inscription); font-weight: 600; font-size: 15px; letter-spacing: 0.08em; color: var(--marble-dim); margin: 0 0 6px; }
+.board-group h3 { font-weight: 600; font-size: 14px; color: var(--marble-dim); margin: 0 0 6px; }
 .row {
   display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px;
   width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--porphyry-line);
@@ -65,22 +64,22 @@ h2 { font-size: 17px; font-weight: 650; margin: 0 0 12px; }
 .row:hover { background: var(--porphyry-raised); }
 .row[aria-pressed="true"] { background: var(--porphyry-raised); box-shadow: inset 3px 0 0 var(--wheat); }
 .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--porphyry-line); justify-self: center; }
-.lamp.on { background: var(--wheat); box-shadow: 0 0 10px var(--wheat); }
+.lamp.on { background: var(--patina); box-shadow: 0 0 0 4px rgba(18, 163, 124, 0.15); }
 .row-name { font-weight: 600; font-size: 16px; }
 .row-sub { color: var(--marble-dim); font-size: 13px; }
-.row-price { font-size: 26px; font-weight: 500; font-stretch: 85%; letter-spacing: -0.01em; text-align: right; }
+.row-price { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-align: right; }
 .row-meta { color: var(--marble-dim); font-size: 12px; text-align: right; }
 
 /* --- ticket ------------------------------------------------------------- */
-.ticket { background: var(--porphyry-raised); border: 1px solid var(--porphyry-line); border-radius: var(--radius-ticket); padding: 18px; position: sticky; top: 16px; }
+.ticket { background: var(--porphyry-raised); border: 1px solid var(--porphyry-line); border-radius: var(--radius-ticket); padding: 20px; position: sticky; top: 16px; align-self: start; box-shadow: 0 12px 32px rgba(20, 40, 75, 0.08); }
 @media (max-width: 900px) { .ticket { position: static; } }
 .ticket h2 { font-size: 20px; margin-bottom: 2px; }
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 0; }
 .side { padding: 10px; border-radius: var(--radius-control); border: 1px solid var(--porphyry-line); background: transparent; cursor: pointer; font-weight: 600; }
-.side[aria-pressed="true"].long { background: var(--patina); border-color: var(--patina); color: #08140f; }
-.side[aria-pressed="true"].short { background: var(--cinnabar); border-color: var(--cinnabar); color: #1a0703; }
+.side[aria-pressed="true"].long { background: var(--patina); border-color: var(--patina); color: #fff; }
+.side[aria-pressed="true"].short { background: var(--cinnabar); border-color: var(--cinnabar); color: #fff; }
 label { display: block; font-size: 13px; color: var(--marble-dim); margin: 12px 0 4px; }
-.input { width: 100%; padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--porphyry-line); background: var(--porphyry); font-size: 18px; }
+.input { width: 100%; padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--porphyry-line); background: #fff; font-size: 18px; }
 input[type="range"] { width: 100%; accent-color: var(--wheat); }
 .facts { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 14px 0; font-size: 14px; }
 .facts dt { color: var(--marble-dim); }

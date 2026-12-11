@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { Archivo, Cinzel } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-const archivo = Archivo({ variable: "--font-ui", subsets: ["latin"], axes: ["wdth"] });
-const cinzel = Cinzel({ variable: "--font-inscription", subsets: ["latin"], weight: ["600", "700"] });
+const inter = Inter({ variable: "--font-ui", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Praetor Markets",
+  icons: { icon: "/praetor-mark.png" },
+  title: "Praetor — Trade the World",
   description: "Long or short coffee, wheat, gold, oil and indices with a stablecoin on Cardano.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${cinzel.variable}`}>
+    <html lang="en" className={inter.variable}>
       <body>{children}</body>
     </html>
   );

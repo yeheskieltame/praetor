@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: repoRoot,
   // Cardano libraries use Node features; load them natively on the server.
   serverExternalPackages: ["praetor-off-chain", "@meshsdk/core", "@meshsdk/core-cst", "@contracts-library/meshjs"],
+  // The landing page is a single static scroll-story file; the trading app lives at /app.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/", destination: "/landing.html" }], afterFiles: [], fallback: [] };
+  },
 };
 
 export default nextConfig;
