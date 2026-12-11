@@ -11,7 +11,12 @@ export type Market = {
   closeFeeBps: number;
   liqFeeBps: number;
   maxGainBps: number;
+  borrowBpsPerDay: number;
   enabled: boolean;
+  /** Quoted from ~10 min delayed public data until Pyth Lazer (testnet only). */
+  delayed: boolean;
+  /** Oldest source price the signer accepts for this market. */
+  maxAgeMs: number;
   info: MarketInfo | null;
   quote: Quote;
   change24h: number | null;
@@ -27,6 +32,9 @@ export type Position = {
   margin: string;
   reserve: string;
   maintMarginBps: number;
+  borrowBpsPerDay: number;
+  /** POSIX ms */
+  openedAt: string;
 };
 export type OpenInterest = { feedId: number; long: string; short: string };
 export type State = {
@@ -45,10 +53,15 @@ export const tusd = (s: string | number) => Number(s) / TUSD;
 export const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
 export const pct = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
-const OPEN_MS = 120_000; // the fallback signer refuses older source prices
+/** A market is open while its latest source price is young enough for the signer. */
+export function isOpen(m: Pick<Market, "quote" | "maxAgeMs">) {
+  return !!m.quote.price && Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000);
+}
 
-export function isOpen(q: Quote) {
-  return !!q.price && Date.now() - Number(q.price.timestampMs) < OPEN_MS;
+/** Borrow fee accrued so far (tUSD), rounded up like the validator. */
+export function borrowSoFar(p: Position, now = Date.now()) {
+  const days = Math.max(0, now - Number(p.openedAt)) / 86_400_000;
+  return (tusd(p.notional) * p.borrowBpsPerDay * days) / 10_000;
 }
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -58,17 +71,18 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-/** Mark-to-market PnL of a position, capped like the validator ([-margin, reserve]). */
+/** Mark-to-market PnL net of the borrow fee so far, capped like the validator ([-margin, reserve]). */
 export function positionPnl(p: Position, markets: Market[]) {
   const m = markets.find((x) => x.feedId === p.feedId);
   const entry = priceOf(p.entry);
   const now = m?.quote.price ? priceOf(m.quote.price) : null;
   const notional = tusd(p.notional);
   const margin = tusd(p.margin);
-  if (now === null) return { market: m, entry, now, notional, margin, pnl: null as number | null, liquidatable: false };
-  const raw = ((p.side === "long" ? now - entry : entry - now) / entry) * notional;
+  const borrow = borrowSoFar(p);
+  if (now === null) return { market: m, entry, now, notional, margin, borrow, pnl: null as number | null, liquidatable: false };
+  const raw = ((p.side === "long" ? now - entry : entry - now) / entry) * notional - borrow;
   const pnl = Math.max(-margin, Math.min(raw, tusd(p.reserve)));
-  return { market: m, entry, now, notional, margin, pnl, liquidatable: margin + pnl <= (notional * p.maintMarginBps) / 10_000 };
+  return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: margin + raw <= (notional * p.maintMarginBps) / 10_000 };
 }
 
 export const WalletIcon = () => (
