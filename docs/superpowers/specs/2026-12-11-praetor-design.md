@@ -151,5 +151,6 @@ gold and indices; 8 bps/day for oil and food. Tests: `math.borrow_*`, `pool_test
 (rate/time snapshot, later `opened_at` rejected, rate cap, close pays it, skipping it fails,
 liquidation caused by it), off-chain mirror vectors, and the devnet lifecycle.
 
-Testnet only: oil and food quote ~10 min delayed public futures data until Pyth Lazer, so those
-markets allow 20 min staleness (validator ceiling raised to 30 min) and are labelled delayed.
+Testnet only: oil and food quote delayed public futures data (CME ~10 min, ICE ~20 min) until
+Pyth Lazer, so the signer accepts them up to 25 min old, those markets allow 30 min staleness (the
+validator ceiling) and the app labels them delayed.
