@@ -292,7 +292,7 @@ export default function TradeApp() {
           const p = m.quote.price ? priceOf(m.quote.price) : null;
           return (
             <button key={m.feedId} role="tab" aria-selected={selected?.feedId === m.feedId} className="tick" onClick={() => setFeedId(m.feedId)}>
-              <span className="tick-name"><span className="ico">{m.info?.icon}</span>{m.info?.name}{isOpen(m.quote) && <span className="lamp on" title="Market open" />}</span>
+              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m.quote) && <span className="lamp on" title="Market open" />}</span>
               <span className="tick-price">{p === null ? "—" : money(p, m.info?.digits ?? 2)}</span>
               <span className="tick-foot">
                 <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
@@ -319,7 +319,7 @@ export default function TradeApp() {
             <div className="chart-head">
               <div>
                 <div className="chart-title">
-                  <span className="ico lg">{selected.info?.icon}</span>
+                  <img className="ico lg" src={selected.info?.icon} alt="" width={36} height={36} />
                   {selected.info?.name}
                   <span className="tag">{selected.info?.group}</span>
                   <span className={`tag ${isOpen(selected.quote) ? "live" : ""}`}>{isOpen(selected.quote) ? "Live" : "Closed"}</span>
@@ -425,7 +425,7 @@ export default function TradeApp() {
 
         <section className="card pool" id="pool" aria-label="Liquidity pool">
           <div className="pool-head">
-            <h2><span className="ico">💧</span>Liquidity pool</h2>
+            <h2><img className="ico" src="/praetor-mark.png" alt="" width={22} height={22} />Liquidity pool</h2>
             <span className="pool-note">Counterparty to every trade</span>
           </div>
           <div className="pool-stats">
