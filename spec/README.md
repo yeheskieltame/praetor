@@ -21,4 +21,4 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`praetor.md`](praetor.md): Praetor Markets — oracle-priced long/short markets against a stablecoin LP pool.
+- [`praetor.md`](praetor.md): Praetor Markets: oracle-priced long/short markets against a stablecoin LP pool.

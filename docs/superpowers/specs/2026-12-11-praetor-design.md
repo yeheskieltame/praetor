@@ -1,4 +1,4 @@
-# Praetor Markets — oracle-priced commodity & equity markets on Cardano
+# Praetor Markets: oracle-priced commodity & equity markets on Cardano
 
 Status: draft for approval · 2026-12-11 · Cardano DevX Hackathon (submission 13 Dec 18:00 UTC)
 
@@ -6,13 +6,13 @@ Status: draft for approval · 2026-12-11 · Cardano DevX Hackathon (submission 1
 
 Crypto is in a bear market (BTC −51% from ATH, gold −31% from peak) while food inflation bites in
 Southeast Asia (Indonesia food CPI +5.61% y/y, Oct 2026). Crypto users have moved to commodity and
-equity exposure elsewhere — stocks + commodities are 69% of Hyperliquid's non-BTC/ETH volume
+equity exposure elsewhere: stocks + commodities are 69% of Hyperliquid's non-BTC/ETH volume
 (>$4B/day, Delphi, Nov 2026); Ostium did $843M of WTI in two weeks. **Cardano has zero synthetic
 commodity or equity exposure** (Indigo lists only iUSD/iBTC/iETH/iSOL) and one perps venue.
 
 Praetor is a market where traders go long or short on commodities (coffee, cocoa, wheat, corn,
 live cattle, gold, oil) and US equity indices, margined in a stablecoin, priced by Pyth on-chain,
-with a stablecoin liquidity pool as counterparty (Ostium/GMX model — no order book, no DEX needed).
+with a stablecoin liquidity pool as counterparty (the Ostium/GMX model: no order book, no DEX needed).
 
 Positioning (revised 2026-12-12): (1) today, exposure to assets that are not crypto for Cardano
 traders and stablecoin holders who earn nothing (audit gap 2.12); (2) next, price hedging for
@@ -20,12 +20,12 @@ producers' intermediaries: cooperatives and exporters go short a crop to lock in
 and offer farmers a fixed price. Individual small businesses and farmers lack the wallets, margin
 and scale to hedge directly, so they are not the direct users.
 
-Evidence of gap (Cardano DeFi ecosystem audit, Sept 2026): 2.14 derivatives — "one production
+Evidence of gap (Cardano DeFi ecosystem audit, Sept 2026): 2.14 derivatives: "one production
 perpetuals venue… no options market"; not possible today: "Hedging inventory on Cardano".
 
 ## 2. Goals / non-goals / anti-goals
 
-Goals — all working on preprod and tryable by a judge with a CIP-30 wallet:
+Goals (all working on preprod, and a judge can try them with a CIP-30 wallet):
 - LP: deposit stablecoin → receive pool shares; withdraw shares → stablecoin.
 - Trader: open long/short with margin and leverage on a listed market; close at oracle price;
   anyone can liquidate an under-margined position for a fee.
@@ -42,12 +42,12 @@ Anti-goals: any admin path that moves pool or trader funds; stale or unauthentic
 instant parameter changes; mock prices presented as live.
 
 ## 3. Actors
-- **Trader** — opens/closes positions.
-- **LP** — supplies stablecoin liquidity, takes the other side of trades, earns fees and trader losses.
-- **Liquidator** — anyone; closes positions past the maintenance margin, earns a fee.
-- **Admin** — proposer/applier of the Settings instance (key in v1). Changes wait `apply_delay`.
-- **Treasury** — ContractsLibrary Smart Wallet receiving the protocol's share of fees.
-- **Oracle** — Pyth Lazer on preprod (verified on-chain via Pyth's withdraw script); fallback signed
+- **Trader** opens and closes positions.
+- **LP** supplies stablecoin liquidity, takes the other side of trades, earns fees and trader losses.
+- **Liquidator** is anyone who closes a position past its maintenance margin, and earns a fee for it.
+- **Admin** is the proposer and applier of the Settings instance (key in v1). Changes wait `apply_delay`.
+- **Treasury** is the ContractsLibrary Smart Wallet that receives the protocol's share of fees.
+- **Oracle** is Pyth Lazer on preprod (verified on-chain via Pyth's withdraw script); fallback signed
   oracle (one Ed25519 key) behind the same interface for devnet and in case the Pyth key is late.
 
 ## 4. On-chain design (Aiken)
@@ -79,7 +79,7 @@ open_interest: List<(feed_id, long, short)> }`. Mint policy = LP share token and
 | `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000` (pnl net of the borrow fee, so a position held long enough is liquidated even at a flat price); liquidator gets `liq_fee`, trader gets any remainder, pool the rest; NFT burned. |
 
 Position spend validator: only spendable together with the pool (checks pool thread NFT in
-inputs) — so all settlement logic lives in one place. Payouts to trader/liquidator carry the
+inputs), so all settlement logic lives in one place. Payouts to trader/liquidator carry the
 position's `OutputReference` as inline datum (double-satisfaction guard). One position per tx in v1.
 
 ### 4.3 Test stablecoin
@@ -129,10 +129,10 @@ commodity cooperatives and exporters that sell at exchange prices. Pitch PDF cov
   US500 3290, US100 3291. Access token requested (Intersect offer). Until it arrives, the signed
   oracle's keeper fetches **real** market prices from a public source and signs them; the UI labels
   the source ("Pyth" vs "Praetor signer").
-- **Weekend:** 12–13 Dec is a weekend; agricultural and single-stock feeds are closed. Listed markets
+- **Weekend:** 12 and 13 Dec are a weekend; agricultural and single-stock feeds are closed. Listed markets
   therefore include 24/7 feeds (gold index 3153, oil index 3063, US500 3290, US100 3291) alongside
   agricultural ones; markets with stale prices show "market closed" and block open/close/liquidate.
-  Judging (14–15 Dec) falls on market days.
+  Judging (14 and 15 Dec) falls on market days.
 - **Parameter snapshot:** `maint_margin_bps`, fees and `max_gain_bps` are copied into the `Position`
   datum at open; close/liquidate use the snapshot, so a later Settings change can't liquidate an
   existing position. Settings only gates new opens (`enabled`, leverage, OI caps).
@@ -147,7 +147,7 @@ on preprod (short, e.g. 10 min, for demo); Smart Wallet member set.
 ## 11. Borrow fee (added 2026-12-11)
 
 Without it a position could keep LP liquidity reserved forever for only the open/close fee. Each
-market sets `borrow_bps_per_day` (validator bound 0–1000, i.e. at most 10%/day); the position
+market sets `borrow_bps_per_day` (validator bound 0 to 1000, so at most 10%/day); the position
 snapshots it with `opened_at`. The fee accrues linearly on notional, is subtracted from PnL at
 close and liquidation, and stays in the pool (LPs). Defaults on preprod: 5 bps/day for crypto,
 gold and indices; 8 bps/day for oil and food. Tests: `math.borrow_*`, `pool_test` borrow section
