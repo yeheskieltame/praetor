@@ -247,8 +247,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             <div>
               <span>Project</span>
               <a href="/">Home</a>
-              <a href="https://github.com/yeheskieltame/praetor" target="_blank" rel="noreferrer">GitHub</a>
-              <a href="https://github.com/yeheskieltame/praetor/tree/main/mcp" target="_blank" rel="noreferrer">Liquidator MCP</a>
+              <a href="/#how">How it works</a>
+              <a href="/#markets">Markets</a>
             </div>
             <div>
               <span>On-chain</span>

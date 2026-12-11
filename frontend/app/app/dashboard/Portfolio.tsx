@@ -1,10 +1,10 @@
 import { money } from "../shared";
-import { type Part, SplitBar } from "./viz";
+import { Donut, type Part } from "./viz";
 
 export const signed = (n: number, d = 2) => `${n >= 0 ? "+" : "−"}${money(Math.abs(n), d)}`;
 
 /** The headline: total value, how it splits, and the three numbers that move it. */
-export function Portfolio(props: { wallet: number; inPositions: number; lp: number; pnl: number; margin: number; count: number; ada: number }) {
+export function Portfolio(props: { wallet: number; inPositions: number; lp: number; pnl: number; margin: number; count: number; nearest: { name: string; away: number; liq: string } | null }) {
   const total = props.wallet + props.inPositions + props.lp;
   const parts: Part[] = [
     { label: "In wallet", value: props.wallet, color: "var(--c-wallet)" },
@@ -19,16 +19,19 @@ export function Portfolio(props: { wallet: number; inPositions: number; lp: numb
           {money(total)}
           <span className="u">tUSD</span>
         </div>
-        <SplitBar parts={parts} name="Where your tUSD is" format={(n) => `${money(n)} tUSD`} />
-        <ul className="legend">
-          {parts.map((p) => (
-            <li key={p.label}>
-              <span className="sw" style={{ background: p.color }} />
-              <span>{p.label}</span>
-              <strong>{money(p.value)}</strong>
-            </li>
-          ))}
-        </ul>
+        <div className="alloc">
+          <Donut parts={parts} name="Where your tUSD is" format={(n) => `${money(n)} tUSD`} center={total > 0 ? `${Math.round((props.wallet / total) * 100)}%` : "—"} caption="in your wallet" />
+          <ul className="alloc-legend">
+            {parts.map((p) => (
+              <li key={p.label}>
+                <span className="sw" style={{ background: p.color }} />
+                <span className="alloc-name">{p.label}</span>
+                <strong>{money(p.value)}</strong>
+                <span className="alloc-pct">{total > 0 ? `${Math.round((p.value / total) * 100)}%` : "0%"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <dl className="portfolio-stats">
         <div>
@@ -42,9 +45,9 @@ export function Portfolio(props: { wallet: number; inPositions: number; lp: numb
           <dd className="sub">{props.count ? `${money(props.margin)} tUSD at work` : "Nothing at risk"}</dd>
         </div>
         <div>
-          <dt>Network fees</dt>
-          <dd>{money(props.ada, 1)} <span className="u">tADA</span></dd>
-          <dd className="sub">Pays Cardano transaction fees</dd>
+          <dt>Closest to liquidation</dt>
+          <dd>{props.nearest ? `${Math.round(props.nearest.away * 100)}% away` : "—"}</dd>
+          <dd className="sub">{props.nearest ? `${props.nearest.name} liquidates at ${props.nearest.liq}` : "No open trades"}</dd>
         </div>
       </dl>
     </section>

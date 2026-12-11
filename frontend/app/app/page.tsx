@@ -52,6 +52,11 @@ export default function TradeApp() {
   const [candles, setCandles] = useState<Candle[]>([]);
 
   const markets = state?.markets ?? [];
+  // /app?m=<feed id> opens that market (links from the landing page)
+  useEffect(() => {
+    const m = Number(new URLSearchParams(window.location.search).get("m"));
+    if (m) setFeedId(m);
+  }, []);
   const selected = markets.find((m) => m.feedId === feedId) ?? markets.find((m) => isOpen(m)) ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
   const digits = selected?.info?.digits ?? 2;
