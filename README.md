@@ -8,6 +8,8 @@ You don't buy the coffee. You take a side on where its price goes next. If you'r
 
 We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken, MeshJS, Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). It runs on **preprod** today.
 
+**Live app: [praetor-lemon.vercel.app](https://praetor-lemon.vercel.app)**
+
 [Try it](#try-it-on-preprod) · [How it works](#how-it-works) · [Fees and revenue](#fees-and-revenue) · [Run it locally](#run-it-locally)
 
 ---
@@ -73,7 +75,7 @@ Every price comes from a real market. Until Pyth Lazer is connected, oil and foo
 ## Try it on preprod
 
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
-2. Open the app, connect your wallet and press **Get test tUSD** for 1,000 test dollars.
+2. Open [the app](https://praetor-lemon.vercel.app/app), connect your wallet and press **Get test tUSD** for 1,000 test dollars.
 3. On **Trade**, pick a market and go long or short. Before you sign, you'll see the size, where you'd get liquidated, the most you can win, and the open and borrow fees.
 4. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, the liquidity pool (deposit or withdraw), the market and your activity.
 5. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it.
