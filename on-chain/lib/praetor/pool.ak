@@ -14,14 +14,16 @@ use cardano/assets.{
   AssetName, Assets, PolicyId, from_asset, lovelace_of, merge, quantity_of,
   tokens, without_lovelace, zero,
 }
-use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction,
+}
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use praetor/math
-use praetor/oracle.{OracleSource, SignedPrice, read_price}
+use praetor/oracle.{OracleSource, SignedPrice, read_price, window}
 use praetor/types.{
   Asset, Close, Deposit, LaunchPool, Liquidate, Long, Market, MintAction, Open,
   OpenInterest, Pool, PoolAction, PoolDatum, PoolOp, Position, PositionDatum,
-  PraetorConfig, PraetorDatum, Short, Side, Withdraw,
+  PraetorConfig, PraetorDatum, Price, Short, Side, Withdraw,
 }
 
 pub type SpendRedeemer {
@@ -51,11 +53,10 @@ pub fn position_name(pool_input: OutputReference) -> AssetName {
 // ------------------------------- SHARED HELPERS -------------------------------
 
 fn read_config(settings_policy: PolicyId, tx: Transaction) -> PraetorConfig {
-  expect Some(input) =
-    list.find(
-      tx.reference_inputs,
-      fn(i) { quantity_of(i.output.value, settings_policy, settings_nft) == 1 },
-    )
+  expect Some(input) = list.find(
+    tx.reference_inputs,
+    fn(i) { quantity_of(i.output.value, settings_policy, settings_nft) == 1 },
+  )
   expect InlineDatum(raw) = input.output.datum
   expect sd: SettingsDatum = raw
   expect cfg: PraetorConfig = sd.current
@@ -71,7 +72,8 @@ fn stable(asset: Asset, n: Int) -> Assets {
 }
 
 /// Bounds on what a Settings change may set: no admin path can push fees or
-/// shares past 100%, remove the maintenance margin, or disable staleness.
+/// shares past 100%, remove the maintenance margin, disable staleness, or set a
+/// borrow rate above 10% a day.
 pub fn valid_config(cfg: PraetorConfig) -> Bool {
   and {
     cfg.protocol_fee_share_bps >= 0,
@@ -94,7 +96,11 @@ pub fn valid_market(m: Market) -> Bool {
     m.max_gain_bps <= 100_000,
     m.max_oi > 0,
     m.max_staleness_ms > 0,
-    m.max_staleness_ms <= 600_000,
+    // 30 min ceiling: room for delayed (~10 min) public feeds on testnet;
+    // Pyth Lazer markets use seconds.
+    m.max_staleness_ms <= 1_800_000,
+    m.borrow_bps_per_day >= 0,
+    m.borrow_bps_per_day <= 1_000,
   }
 }
 
@@ -107,7 +113,10 @@ fn own_hash(own_ref: OutputReference, tx: Transaction) -> (Input, PolicyId) {
 /// The tokens this transaction mints/burns under `policy`.
 fn minted(tx: Transaction, policy: PolicyId) -> Assets {
   tokens(tx.mint, policy)
-    |> dict.foldl(zero, fn(name, qty, acc) { merge(acc, from_asset(policy, name, qty)) })
+    |> dict.foldl(
+        zero,
+        fn(name, qty, acc) { merge(acc, from_asset(policy, name, qty)) },
+      )
 }
 
 /// Paid to `addr` at least `amount` stable, tagged with `tag` (anti double
@@ -158,13 +167,12 @@ fn bump_oi(
   side: Side,
   delta: Int,
 ) -> List<OpenInterest> {
-  let bump =
-    fn(e: OpenInterest) {
-      when side is {
-        Long -> OpenInterest { ..e, long: e.long + delta }
-        Short -> OpenInterest { ..e, short: e.short + delta }
-      }
+  let bump = fn(e: OpenInterest) {
+    when side is {
+      Long -> OpenInterest { ..e, long: e.long + delta }
+      Short -> OpenInterest { ..e, short: e.short + delta }
     }
+  }
   if list.any(oi, fn(e) { e.feed_id == feed_id }) {
     list.map(
       oi,
@@ -222,38 +230,35 @@ pub fn spend(
       expect valid_config(cfg)
       let own_address = own_input.output.address
       // Other inputs at this script address are positions.
-      let others =
-        list.filter(
-          tx.inputs,
-          fn(i) {
-            i.output.address.payment_credential == Script(own) && i.output_reference != own_ref
-          },
-        )
-      expect Some(pool_out) =
-        list.find(
-          tx.outputs,
-          fn(o) {
-            o.address == own_address && quantity_of(o.value, own, pool_nft) == 1
-          },
-        )
+      let others = list.filter(
+        tx.inputs,
+        fn(i) {
+          i.output.address.payment_credential == Script(own) && i.output_reference != own_ref
+        },
+      )
+      expect Some(pool_out) = list.find(
+        tx.outputs,
+        fn(o) {
+          o.address == own_address && quantity_of(o.value, own, pool_nft) == 1
+        },
+      )
       expect InlineDatum(raw_out) = pool_out.datum
       expect Pool(pd_out): PraetorDatum = raw_out
       let free_in = stable_of(stable_asset, own_input.output.value)
       let nav = free_in + pd.reserved
       // The pool output carries exactly stable + POOL, keeps at least the
       // pool's lovelace, and holds no reference script (fee griefing).
-      let pool_out_is =
-        fn(amount: Int) {
-          and {
-            amount >= 0,
-            without_lovelace(pool_out.value) == (
-              stable(stable_asset, amount)
-                |> merge(from_asset(own, pool_nft, 1))
-            ),
-            lovelace_of(pool_out.value) >= lovelace_of(own_input.output.value),
-            pool_out.reference_script == None,
-          }
+      let pool_out_is = fn(amount: Int) {
+        and {
+          amount >= 0,
+          without_lovelace(pool_out.value) == (
+            stable(stable_asset, amount)
+              |> merge(from_asset(own, pool_nft, 1))
+          ),
+          lovelace_of(pool_out.value) >= lovelace_of(own_input.output.value),
+          pool_out.reference_script == None,
         }
+      }
       when action is {
         Deposit { amount } -> {
           let s = math.shares_for_deposit(amount, pd.shares, nav)
@@ -286,23 +291,31 @@ pub fn spend(
           let reserve = math.bps(notional, market.max_gain_bps)
           let fee = math.bps(notional, market.open_fee_bps)
           let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
-          let entry =
-            read_price(oracle, tx, feed_id, market.max_staleness_ms, price, own_ref)
+          let entry = read_price(
+            oracle,
+            tx,
+            feed_id,
+            market.max_staleness_ms,
+            price,
+            own_ref,
+          )
           let name = position_name(own_ref)
-          let expected_position =
-            PositionDatum {
-              owner,
-              feed_id,
-              side,
-              entry,
-              notional,
-              margin,
-              reserve,
-              maint_margin_bps: market.maint_margin_bps,
-              close_fee_bps: market.close_fee_bps,
-              liq_fee_bps: market.liq_fee_bps,
-              max_staleness_ms: market.max_staleness_ms,
-            }
+          let (opened_at, _) = window(tx)
+          let expected_position = PositionDatum {
+            owner,
+            feed_id,
+            side,
+            entry,
+            notional,
+            margin,
+            reserve,
+            maint_margin_bps: market.maint_margin_bps,
+            close_fee_bps: market.close_fee_bps,
+            liq_fee_bps: market.liq_fee_bps,
+            max_staleness_ms: market.max_staleness_ms,
+            borrow_bps_per_day: market.borrow_bps_per_day,
+            opened_at,
+          }
           let oi = bump_oi(pd.oi, feed_id, side, notional)
           and {
             others == [],
@@ -332,16 +345,21 @@ pub fn spend(
         Close -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit =
-            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price, own_ref)
-          let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
-          let (to_trader, fee_taken, to_pool) =
-            math.settle_close(
-              ps.margin,
-              ps.reserve,
-              pnl,
-              math.bps(ps.notional, ps.close_fee_bps),
-            )
+          let exit = read_price(
+            oracle,
+            tx,
+            ps.feed_id,
+            ps.max_staleness_ms,
+            price,
+            own_ref,
+          )
+          let pnl = net_pnl(ps, exit, tx)
+          let (to_trader, fee_taken, to_pool) = math.settle_close(
+            ps.margin,
+            ps.reserve,
+            pnl,
+            math.bps(ps.notional, ps.close_fee_bps),
+          )
           let treasury_cut = math.bps(fee_taken, cfg.protocol_fee_share_bps)
           let tag = pos_input.output_reference
           and {
@@ -356,16 +374,21 @@ pub fn spend(
         Liquidate -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit =
-            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price, own_ref)
-          let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
-          let (to_trader, _to_liquidator, to_pool) =
-            math.settle_liquidation(
-              ps.margin,
-              ps.reserve,
-              pnl,
-              math.bps(ps.notional, ps.liq_fee_bps),
-            )
+          let exit = read_price(
+            oracle,
+            tx,
+            ps.feed_id,
+            ps.max_staleness_ms,
+            price,
+            own_ref,
+          )
+          let pnl = net_pnl(ps, exit, tx)
+          let (to_trader, _to_liquidator, to_pool) = math.settle_liquidation(
+            ps.margin,
+            ps.reserve,
+            pnl,
+            math.bps(ps.notional, ps.liq_fee_bps),
+          )
           and {
             math.is_liquidatable(
               ps.margin,
@@ -388,6 +411,18 @@ pub fn spend(
       }
     }
   }
+}
+
+/// Price PnL minus the borrow fee accrued from `opened_at` to the transaction's
+/// upper bound, which is never earlier than the moment it is included.
+fn net_pnl(ps: PositionDatum, exit: Price, tx: Transaction) -> Int {
+  let (_, upper) = window(tx)
+  math.pnl(ps.side, ps.notional, ps.entry, exit) - math.borrow_fee(
+    ps.notional,
+    ps.borrow_bps_per_day,
+    ps.opened_at,
+    upper,
+  )
 }
 
 /// Position datum and NFT name of a position input. The input must hold
@@ -438,7 +473,8 @@ pub fn mint(
             o.address.payment_credential == Script(policy_id) && without_lovelace(
               o.value,
             ) == (
-              stable(stable_asset, initial) |> merge(from_asset(policy_id, pool_nft, 1))
+              stable(stable_asset, initial)
+                |> merge(from_asset(policy_id, pool_nft, 1))
             ) && o.datum == InlineDatum(
               Pool(PoolDatum { shares: initial, reserved: 0, oi: [] }),
             ) && o.reference_script == None
