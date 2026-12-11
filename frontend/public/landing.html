@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Praetor — Trade the World</title>
+<meta name="description" content="Long or short coffee, wheat, gold and indices with a stablecoin, settled on Cardano.">
+<meta name="theme-color" content="#F1ECEA">
+<link rel="icon" href="/praetor-mark.png">
+<link rel="preconnect" href="https://images.higgs.ai">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
+<script>if(matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('rm')</script>
+<style>
+@font-face{font-family:Inter;src:url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+
+:root{
+  --bg:#F1ECEA;--ink:#1F2430;--muted:#938B90;--dark:#12141B;
+  --sky1:#C0C9D9;--sky2:#EFCEBE;--peach:#DDAD95;--lavender:#B0AEC6;--harbour:#7DA3BB;
+  --sand:#EBC9AE;--rose:#BF9FA5;--slate:#4C6165;--ice:#BAD9E6;
+  --sub:#5B5A62;--skygrey:#8D8893;--mgrey:#6E7180;--cta-hover:#2E3546;
+  --u:1px;--n:1;--hfs:106px;--ic:66px;--pfs:48px;--sfs:60px;--mfs:72px;--camw:270px;
+  --eo3:cubic-bezier(.33,1,.68,1);
+  --back:cubic-bezier(.34,1.45,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{overflow-x:hidden;overflow-x:clip;scroll-behavior:auto}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:500;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- nav ---------- */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;height:calc(var(--n)*86px);padding:0 calc(var(--n)*40px);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.nav>*{pointer-events:auto}
+.logo{display:block;width:calc(var(--n)*46px);height:calc(var(--n)*46px);opacity:0}
+.logo img{display:block;width:100%;height:100%;object-fit:contain;transition:filter .35s}
+.links{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:calc(var(--n)*28px);font-size:calc(var(--n)*15px);font-weight:400;letter-spacing:-.005em;white-space:nowrap}
+.links a{color:var(--muted);opacity:0;transition:color .3s}
+.links a.cur,.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:calc(var(--n)*8px);height:calc(var(--n)*42px);padding:0 calc(var(--n)*16px) 0 calc(var(--n)*20px);border-radius:calc(var(--n)*12px);background:var(--ink);color:var(--bg);font-size:calc(var(--n)*15px);font-weight:500;letter-spacing:-.005em;white-space:nowrap;clip-path:inset(0 0 0 100%);transition:background-color .3s,color .3s}
+.btn:hover{background:var(--cta-hover)}
+.btn svg{width:calc(var(--n)*16px);height:calc(var(--n)*16px);flex:none}
+body.dark-nav .logo img{filter:brightness(0) invert(1)}
+body.dark-nav .links a{color:#8C8F9A}
+body.dark-nav .links a.cur,body.dark-nav .links a:hover{color:#fff}
+body.dark-nav .nav .btn{background:#fff;color:var(--ink)}
+@media (max-width:819px){.links{display:none}}
+
+/* ---------- story ---------- */
+#story{position:relative;height:1600vh}
+.hero{position:absolute;top:0;left:0;width:100%;height:100vh;z-index:9;pointer-events:none}
+.hl{position:absolute;top:41%;left:0;width:100%;height:0;font-size:var(--hfs);font-weight:560;letter-spacing:-.035em;line-height:1;color:var(--ink)}
+.row{position:absolute;left:0;top:0;white-space:nowrap;transform:translate(-200vw,-50%)}
+.ch{display:inline-block;opacity:0}
+.icons{position:absolute;left:0;top:0}
+.icons svg{position:absolute;left:0;top:0;width:var(--ic);height:var(--ic);opacity:0;shape-rendering:crispEdges}
+.plane{position:absolute;left:0;top:0;width:calc(var(--u)*62);height:calc(var(--u)*62);margin:calc(var(--u)*-31) 0 0 calc(var(--u)*-31);opacity:0;background-repeat:no-repeat;will-change:transform,opacity}
+
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--bg)}
+
+.process{position:absolute;left:0;right:0;top:20%;padding:0 16px;text-align:center;z-index:4;opacity:0;visibility:hidden}
+.m .process{top:17%}
+.ptitle{font-size:var(--pfs);font-weight:500;line-height:1.12;letter-spacing:-.03em;color:var(--ink)}
+.ptitle>div{text-wrap:balance}
+.ptitle .w{display:inline-block}
+.ptitle .g{color:var(--muted)}
+.chip{display:inline-block;width:1.05em;height:.92em;border-radius:.16em;vertical-align:-.12em;margin:0 .14em;box-shadow:0 .06em .18em rgba(31,36,48,.18);background-color:var(--lavender);background-size:200% 200%;background-position:100% 0%;background-repeat:no-repeat}
+.psub{font-size:max(12px,calc(var(--pfs)*.27));font-weight:400;color:var(--sub);margin-top:calc(var(--pfs)*.42);letter-spacing:-.005em;line-height:1.4}
+html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line between the scatter columns on short landscape screens */
+.pcta{margin-top:calc(var(--pfs)*.38)}
+.pbtn{display:inline-flex;align-items:center;gap:calc(var(--pfs)*.14);height:max(34px,calc(var(--pfs)*.64));padding:0 max(12px,calc(var(--pfs)*.28)) 0 max(14px,calc(var(--pfs)*.32));border-radius:max(10px,calc(var(--pfs)*.2));background:var(--ink);color:var(--bg);font-size:max(12px,calc(var(--pfs)*.25));font-weight:500;letter-spacing:-.005em;white-space:nowrap;transition:background-color .3s}
+.pbtn:hover{background:var(--cta-hover)}
+.pbtn svg{width:1.07em;height:1.07em}
+/* time-based reveals: CSS transitions, instant reset when the class is removed */
+.rv{opacity:0;transform:translateY(.35em);filter:blur(6px)}
+.process.in .rv{opacity:1;transform:none;filter:blur(0);transition:opacity .55s var(--eo3),transform .55s var(--eo3),filter .55s var(--eo3);transition-delay:calc(var(--i)*.11s)}
+.psub,.pcta{opacity:0;transform:translateY(8px)}
+.process.in .psub{opacity:1;transform:none;transition:opacity .5s var(--eo3) .7s,transform .5s var(--eo3) .7s}
+.process.in .pcta{opacity:1;transform:none;transition:opacity .5s var(--eo3) .85s,transform .5s var(--eo3) .85s}
+
+.cards{position:absolute;inset:0;z-index:2;--cw:218}
+.card{position:absolute;left:0;top:0;width:calc(var(--cw)*1px);height:calc(var(--cw)*1.32px);margin:calc(var(--cw)*-.66px) 0 0 calc(var(--cw)*-.5px);border-radius:calc(var(--cw)*.075px);background-color:var(--sky2);background-size:200% 200%;background-repeat:no-repeat;box-shadow:0 calc(var(--cw)*.03px) calc(var(--cw)*.09px) rgba(31,36,48,.16),inset 0 0 0 1px rgba(255,255,255,.35);opacity:0;will-change:transform,opacity;backface-visibility:hidden}
+
+.sky{position:absolute;inset:0;z-index:6;visibility:hidden;clip-path:inset(50% 50% 50% 50% round 14px);background:var(--sky1)}
+.skyart{position:absolute;inset:0;transform:scale(1.18)}
+.plate{position:absolute;inset:-4%;background-size:cover;background-position:center;background-color:var(--sky1);background-image:linear-gradient(var(--sky1),var(--sky2))}
+.sky video{position:absolute;left:-4%;top:-4%;width:108%;height:108%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+.sky video.on{opacity:.78}
+.cam{position:absolute;left:50%;top:51%;width:var(--camw);aspect-ratio:1.094;transform:translate(-50%,-50%)}
+.cami{width:100%;height:100%;background-repeat:no-repeat;transform-origin:54% 31%;filter:drop-shadow(0 calc(var(--camw)*.12) calc(var(--camw)*.08) rgba(60,52,70,.22))}
+.sw{position:absolute;font-size:var(--sfs);font-weight:500;letter-spacing:-.03em;line-height:1.08;color:var(--ink)}
+.sw .w{display:inline-block}
+.sw .g{color:var(--skygrey)}
+.sw.tl{left:calc(var(--n)*40px);top:calc(var(--n)*104px)}
+.sw.br{right:calc(var(--n)*40px);bottom:calc(var(--n)*46px);text-align:right}
+.m .sw.tl{left:16px;top:84px}
+.m .sw.br{right:16px;bottom:28px}
+.sw .w{opacity:0;transform:translateY(.3em);filter:blur(6px)}
+.sky.in .sw .w{opacity:1;transform:none;filter:blur(0);transition:opacity .6s var(--eo3),transform .6s var(--eo3),filter .6s var(--eo3);transition-delay:var(--d)}
+.blackout{position:absolute;inset:0;z-index:8;background:var(--dark);opacity:0;pointer-events:none}
+
+/* ---------- manifesto ---------- */
+#manifesto{position:relative;height:950vh;background:var(--dark);color:#fff}
+.mstage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--dark)}
+.track{position:absolute;left:0;top:50%;display:flex;flex-direction:row;align-items:center;gap:calc(var(--mfs)*.32);white-space:nowrap;font-size:var(--mfs);font-weight:500;letter-spacing:-.03em;line-height:1;color:#fff;transform:translate(0,-50%);will-change:transform}
+.mi{flex:none;position:relative}
+.mg{color:var(--mgrey)}
+.c{display:inline-block;opacity:0;transform:translateY(.55em) rotate(14deg);transform-origin:0 100%}
+.in .c{opacity:1;transform:none;transition:opacity .5s var(--eo3),transform .5s var(--eo3);transition-delay:calc(var(--d)*35ms)}
+.intro{font-size:.72em;display:flex;flex-direction:column;gap:.26em}
+.st{transform:rotate(-14deg) scale(0)}
+.in .st,.st.in{transform:rotate(var(--r)) scale(1);transition:transform .5s var(--back) .12s}
+.lab{display:inline-block;background:var(--c);color:var(--ink);line-height:1.05;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 .12em .3em rgba(0,0,0,.35)}
+.lab.sm{font-size:calc(var(--mfs)*.24);padding:.3em .6em;border-radius:.16em}
+.lab.big{font-size:.42em;padding:.28em .62em .3em;border-radius:.16em}
+.intro .lab{position:absolute}
+.dot::after{content:"";position:absolute;top:-.14em;right:-.14em;width:.34em;height:.34em;border-radius:50%;background:var(--ink);box-shadow:0 0 0 .07em var(--dark)}
+.stack{display:flex;flex-direction:column;align-items:center;gap:.12em}
+.stack .lab{position:relative}
+.obj{background-repeat:no-repeat;filter:drop-shadow(0 .06em .1em rgba(0,0,0,.35))}
+.spark{width:.34em;height:.34em}
+.pill{display:inline-flex;align-items:center;gap:.35em;font-size:.32em;padding:.5em .9em;border-radius:.4em;background:#fff;color:var(--ink);letter-spacing:-.01em;transition:background-color .3s}
+.pill:hover{background:var(--sky2)}
+.pill svg{width:.9em;height:.9em}
+.spacer{flex:none;width:30vw;height:1px}
+
+/* ---------- reduced motion: static stacked page ---------- */
+.rm #story,.rm #manifesto{height:auto}
+.rm .stage{position:relative;height:auto;overflow:visible;display:flex;flex-direction:column}
+.rm .cards{position:relative;height:100vh;overflow:hidden;order:-1;flex:none}
+.rm .process{position:relative;top:auto;padding:14vh 16px;opacity:1;visibility:visible}
+.rm .sky{position:relative;height:100vh;visibility:visible;clip-path:none}
+.rm .skyart{transform:none}
+.rm .blackout,.rm .sky video,.rm .spacer{display:none}
+.rm .mstage{position:relative;height:auto;overflow:visible;padding:22vh 6vw 18vh}
+.rm .track{position:relative;top:auto;transform:none!important;flex-wrap:wrap;white-space:normal;row-gap:.9em}
+.rm .logo,.rm .links a{opacity:1}
+.rm .btn{clip-path:none}
+.rm *,.rm *::after{transition:none!important}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <a class="logo" href="#top" data-go="top" aria-label="Praetor home"><img src="/praetor-mark.png" alt="" width="46" height="46"></a>
+  <div class="links">
+    <a href="#top" data-go="top" class="cur">Home</a>
+    <a href="#process" data-go="process">Markets</a>
+    <a href="#process" data-go="process">How it works</a>
+    <a href="#product" data-go="product">Liquidity</a>
+    <a href="#product" data-go="product">Security</a>
+    <a href="#manifesto" data-go="manifesto">Contact</a>
+  </div>
+  <a class="btn" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+</nav>
+
+<main>
+<section id="story">
+  <header class="hero" id="top">
+    <div class="hl" role="heading" aria-level="1" aria-label="Trade the World">
+      <div class="row" aria-hidden="true"></div>
+      <div class="icons" aria-hidden="true"></div>
+    </div>
+    <div class="plane" aria-hidden="true"></div>
+  </header>
+
+  <div class="stage">
+    <div class="process" id="process">
+      <h2 class="ptitle">
+        <div><span class="w rv g">From</span> <span class="w rv">harvest</span> <span class="w rv chip" aria-hidden="true"></span> <span class="w rv g">to</span> <span class="w rv">hedge</span></div>
+        <div><span class="w rv">priced</span> <span class="w rv g">by</span> <span class="w rv">real</span> <span class="w rv">markets</span></div>
+      </h2>
+      <p class="psub">Long or short coffee, wheat, gold and indices with a stablecoin, settled on Cardano.</p>
+      <div class="pcta"><a class="pbtn" href="/app">Open the App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></div>
+    </div>
+
+    <div class="cards" aria-hidden="true"></div>
+
+    <div class="sky" id="product">
+      <div class="skyart">
+        <div class="plate"></div>
+        <video muted loop playsinline preload="none" aria-hidden="true"></video>
+      </div>
+      <div class="cam" aria-hidden="true"><div class="cami"></div></div>
+      <p class="sw tl"><span class="w g" style="--d:0s">Not</span> <span class="w g" style="--d:.12s">just</span> <span class="w" style="--d:.24s">charts</span></p>
+      <p class="sw br"><span class="w g" style="--d:.45s">Real</span> <span class="w" style="--d:.57s">markets</span> <span class="w g" style="--d:.69s">that</span> <span class="w" style="--d:.81s">settle</span></p>
+    </div>
+
+    <div class="blackout"></div>
+  </div>
+</section>
+
+<section id="manifesto">
+  <p class="sr">Pricing the world that feeds people. Building real and on-chain market exposure. Praetor is a harvest, stable and a hedge market that brings coffee, wheat, and gold to Cardano through oracles, design, and code.</p>
+  <div class="mstage">
+    <div class="track" aria-hidden="true"></div>
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= helpers ================= */
+const root = document.documentElement, body = document.body;
+const RM = root.classList.contains('rm');
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const eOut3 = t => 1 - Math.pow(1 - t, 3);
+const eInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const backOut = (t, s = 1.15) => { const x = t - 1; return 1 + (s + 1) * x * x * x + s * x * x; };
+const glideK = (w, dt) => 1 - Math.pow(1 - w, dt / 16.67);   // frame-rate independent chase
+const DEG = 180 / Math.PI;
+
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t;
+  const dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const e = X(t) - x, d = dX(t);
+      if (Math.abs(e) < 1e-6) return Y(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= e / d;
+    }
+    let lo = 0, hi = 1; t = x;
+    for (let i = 0; i < 30; i++) { const v = X(t); if (Math.abs(v - x) < 1e-6) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+    return Y(t);
+  };
+}
+const eGlide = bezier(.25, .75, .2, 1);
+
+/* exact back-out(1.15) for CSS via linear() when supported */
+if (CSS.supports && CSS.supports('transition-timing-function', 'linear(0, 1)')) {
+  const pts = []; for (let i = 0; i <= 40; i++) pts.push(+backOut(i / 40).toFixed(4));
+  root.style.setProperty('--back', `linear(${pts.join(',')})`);
+}
+
+// cheap style writer: skips identical writes
+const put = (el, prop, v) => { const k = '_' + prop; if (el[k] !== v) { el[k] = v; el.style[prop] = v; } };
+
+/* ================= assets ================= */
+const PRE = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
+const proxy = (f, w) => `https://images.higgs.ai/?default=1&output=webp&url=${encodeURIComponent(PRE + f)}&w=${w}&q=85`;
+const F = {
+  A: 'hf_20261118_061436_77e1a13d-60a0-4746-bf7b-53b2365609f5.png',
+  B: 'hf_20261118_061435_8a1828bc-a149-44ea-80fd-c4c33eef7407.png',
+  C: 'hf_20261118_061433_df51e37b-d8b8-40b1-9830-01ea6c20c83d.png',
+  sky: 'hf_20261118_061434_a222c9d2-715b-44b7-873f-0548d1624211.png',
+  video: 'hf_20261118_065029_a6ae2ebb-cd79-41fd-ae60-6b66fdda04ee.mp4',
+  cam: 'hf_20261118_061547_10365665-40d3-4390-944f-7bcb10dc6d4a.png',
+  sheet: 'hf_20261118_061547_979f8673-f904-4102-90a0-6458bce33bc8.png'
+};
+const GRID = { A: proxy(F.A, 900), B: proxy(F.B, 900), C: proxy(F.C, 900) };
+// sprite crop: [x0,y0,x1,y1] in 0-1 fractions
+function crop(el, url, [x0, y0, x1, y1]) {
+  const dx = x1 - x0, dy = y1 - y0;
+  el.style.backgroundImage = `url("${url}")`;
+  el.style.backgroundSize = `${100 / dx}% ${100 / dy}%`;
+  el.style.backgroundPosition = `${dx === 1 ? 0 : x0 / (1 - dx) * 100}% ${dy === 1 ? 0 : y0 / (1 - dy) * 100}%`;
+}
+const CROP = {
+  // plane crop [.594,.613,.891,.816] extended vertically about its centre to a square box so the 62u square element is not stretched
+  plane: [.594, .566, .891, .863],
+  conch: [.109, .121, .430, .422], pearl: [.625, .152, .863, .395],
+  capsule: [.094, .656, .418, .793], camera: [.148, .141, .879, .809]
+};
+const ASPECT = k => { const c = CROP[k]; return (c[2] - c[0]) / (c[3] - c[1]); };
+// warm the cache early
+[GRID.A, GRID.B, GRID.C, proxy(F.sky, 2400), proxy(F.cam, 1400), proxy(F.sheet, 1200)].forEach(s => { const i = new Image(); i.src = s; });
+
+/* ================= DOM build ================= */
+const nav = $('.nav'), logo = $('.logo'), links = $$('.links a'), navBtn = $('.nav .btn');
+const story = $('#story'), hero = $('.hero'), hl = $('.hl'), row = $('.row'), iconLayer = $('.icons'), plane = $('.plane');
+const stage = $('.stage'), proc = $('.process'), cardsEl = $('.cards');
+const sky = $('.sky'), skyart = $('.skyart'), plate = $('.plate'), video = $('.sky video'), cam = $('.cami'), blackout = $('.blackout');
+const mani = $('#manifesto'), mstage = $('.mstage'), track = $('.track');
+
+crop(plane, proxy(F.sheet, 1200), CROP.plane);
+crop(cam, proxy(F.cam, 1400), CROP.camera);
+plate.style.backgroundImage = `url("${proxy(F.sky, 2400)}"),linear-gradient(var(--sky1),var(--sky2))`;
+const chip = $('.chip'); chip.style.backgroundImage = `url("${proxy(F.C, 300)}")`;
+$$('.ptitle .rv').forEach((w, i) => w.style.setProperty('--i', i));
+
+// headline characters
+const WORD = 'Trade the World';
+const CH = [...WORD].map(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c === ' ' ? ' ' : c; row.appendChild(s); return s; });
+const lettersBefore = [0]; [...WORD].forEach((c, i) => lettersBefore.push(lettersBefore[i] + (c === ' ' ? 0 : 1)));
+const NL = lettersBefore[WORD.length]; // 13
+
+// pixel icons (9x9)
+const PAL = { k: '#1F2430', b: '#7DA3BB', w: '#FFFFFF', p: '#DDAD95' };
+const ICONS = [
+  ['........k', '......kkb', '....kkwkb', '..kkwwkb.', 'kkwwwkbb.', '..kkkbb..', '....kb...', '....k....', '.........'], // paper plane
+  ['....k....', '...kpk...', '..kpkpk..', '...kpk...', '..kpkpk..', '...kpk...', '....k....', '....k....', '....k....'], // wheat
+  ['...kkk...', '..kpppk..', '.kppkppk.', '.kpkppk..', '.kppkppk.', '..kpkppk.', '..kppppk.', '...kkkk..', '.........'], // coffee bean
+  ['..kkkkk..', '.kpppppk.', 'kppkkkppk', 'kppkppppk', 'kpppkkppk', 'kppppkppk', 'kppkkkppk', '.kpppppk.', '..kkkkk..'], // coin
+  ['....k....', '...kbk...', '...kbk...', '..kbbbk..', '.kbwbbbk.', '.kbwbbbk.', '.kbbbbbk.', '..kbbbk..', '...kkk...'], // oil drop
+  ['........k', '.......kb', '......kb.', '.k...kb..', '.bk.kb...', '.b.kkb...', '.b..b....', '.b..b....', 'kkkkkkkkk'], // rising chart
+  ['....p....', '.p..k..p.', '...kpk...', '..kpppk..', 'pkpppppkp', '..kpppk..', '...kpk...', '.p..k..p.', '....p....']  // sun
+];
+const ICO = ICONS.map(rows => {
+  let r = '';
+  rows.forEach((line, y) => [...line].forEach((c, x) => { if (PAL[c]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${PAL[c]}"/>`; }));
+  iconLayer.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 9 9" shape-rendering="crispEdges">${r}</svg>`);
+  return iconLayer.lastElementChild;
+});
+
+// cards: index -> [grid, col, row]
+const ART = [['B', 1, 1], ['A', 1, 0], ['A', 0, 1], ['A', 1, 1], ['B', 0, 0], ['B', 1, 0], ['C', 1, 0], ['C', 0, 0], ['B', 0, 1], ['A', 0, 0], ['C', 0, 1], ['C', 1, 1]];
+const CARDS = ART.map(([g, c, r]) => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.style.backgroundImage = `url("${GRID[g]}")`;
+  d.style.backgroundPosition = `${c * 100}% ${r * 100}%`;
+  cardsEl.appendChild(d); return d;
+});
+
+// manifesto track
+const ARROW = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
+const SPARK = '<svg class="spark" viewBox="0 0 20 20"><path fill="#F4E3D3" d="M10 0c.8 5.6 3.6 8.6 10 10-6.4 1.4-9.2 4.4-10 10-.8-5.6-3.6-8.6-10-10 6.4-1.4 9.2-4.4 10-10z"/></svg>';
+let dIdx = 0;
+const chars = (txt, grey) => `<span class="${grey ? 'mg' : ''}">${[...txt].map(c => `<span class="c" style="--d:${dIdx++}">${c}</span>`).join('')}</span>`;
+const TRACK = [
+  ['intro'],
+  ['obj', 'conch', 1.25, -12],
+  ['w', 'Building', 1],
+  ['stack'],
+  ['w', 'market', 1], ['w', 'exposure.'],
+  ['spark'], ['obj', 'pearl', .8, 0],
+  ['w', 'Praetor'], ['w', '–', 1], ['w', 'is', 1], ['w', 'a', 1],
+  ['lab', 'harvest', '#EFCEBE', -8], ['obj', 'conch', 1.05, 10], ['obj', 'pearl', .5, 0], ['spark'], ['lab', 'stable', '#B0AEC6', 3],
+  ['w', 'and', 1], ['w', 'a', 1], ['lab', 'hedge', '#BAD9E6', -10], ['obj', 'capsule', 1.05, -8],
+  ...[['market'], ['that'], ['brings'], ['coffee,'], ['wheat,'], ['and', 1], ['gold'], ['to', 1], ['Cardano', 1], ['through', 1], ['oracles,'], ['design,'], ['and', 1], ['code.']].map(([w, g]) => ['w', w, g]),
+  ['pill'], ['spacer']
+];
+const IE = 'calc(var(--mfs)*.72*'; // intro em
+track.innerHTML = TRACK.map(it => {
+  dIdx = 0;
+  switch (it[0]) {
+    case 'intro': return `<div class="mi intro">
+        <div>${chars('Pricing', 1)} ${chars('the')} ${chars('world')}</div>
+        <div>${chars('that')} ${chars('feeds')} ${chars('people.', 1)}</div>
+        <span class="st lab sm" style="--c:#EFCEBE;--r:-6deg;top:${IE}-.95);left:0">oracle priced</span>
+        <span class="st lab sm" style="--c:#EBC9AE;--r:-4deg;top:${IE}-1.1);left:${IE}3.4)">since the harvest turned</span>
+        <span class="st lab sm" style="--c:#BAD9E6;--r:4deg;bottom:${IE}-1);left:${IE}.6)">chain to chain</span></div>`;
+    case 'w': return `<div class="mi">${chars(it[1], it[2])}</div>`;
+    case 'stack': return `<div class="mi stack"><span class="st lab big dot" style="--c:#DDAD95;--r:-8deg">real</span><span class="st lab sm" style="--c:#B0AEC6;--r:6deg">and on-chain</span></div>`;
+    case 'lab': return `<div class="mi st lab big" style="--c:${it[2]};--r:${it[3]}deg">${it[1]}</div>`;
+    case 'obj': return `<div class="mi st obj" data-obj="${it[1]}" style="width:${it[2]}em;aspect-ratio:${ASPECT(it[1]).toFixed(4)};--r:${it[3]}deg"></div>`;
+    case 'spark': return `<div class="mi st" style="--r:0deg">${SPARK}</div>`;
+    case 'pill': return `<a class="mi st pill" href="/app" style="--r:0deg" tabindex="-1">Launch App ${ARROW}</a>`;
+    case 'spacer': return `<div class="spacer"></div>`;
+  }
+}).join('');
+$$('.obj').forEach(o => crop(o, proxy(F.sheet, 700), CROP[o.dataset.obj]));
+const ITEMS = $$('.track .mi');
+// the pill sits in an aria-hidden track; expose a real link for keyboard / AT users via the sr paragraph
+$('#manifesto .sr').insertAdjacentHTML('beforeend', ' <a href="/app">Launch App</a>');
+
+/* ================= sizes ================= */
+let W, H, mobile, u, n, hfs, ic, pfs, sfs, mfs, camw, cw, navH;
+let charLeft = [], heroW = 0, heroH = 0;
+let storyTop = 0, storyH = 0, storyRange = 1, stageH = 0, mTop = 0, mH = 0, mRange = 1, mStageH = 0, trackW = 0, itemL = [];
+const setVar = (k, v) => root.style.setProperty(k, v);
+
+function sizes() {
+  W = innerWidth; H = innerHeight;
+  mobile = W < 820 && W < H * 1.1;
+  root.classList.toggle('m', mobile);
+  u = Math.min(W / 1440, H / 800);
+  n = mobile ? Math.min(1, W / 560) : clamp(W / 1440, .62, 1.25);
+  hfs = mobile ? Math.min(W * .12, H * .09) : Math.min(W * .074, H * .135);
+  pfs = mobile ? Math.min(W * .085, 40) : Math.min(W * .0335, H * .062);
+  sfs = mobile ? Math.min(W * .09, 44) : Math.min(W * .042, H * .078);
+  mfs = mobile ? Math.min(W * .11, H * .075) : Math.min(W * .05, H * .1);
+  camw = mobile ? Math.min(W * .62, H * .34) : Math.min(W * .19, H * .36);
+  cw = mobile ? Math.min(W * .30, H * .2) : Math.min(W / 1440, H / 780) * 218;
+  navH = 86 * n;
+  setVar('--u', u + 'px'); setVar('--n', n);
+  setVar('--hfs', hfs + 'px');
+  setVar('--pfs', pfs + 'px'); setVar('--sfs', sfs + 'px'); setVar('--mfs', mfs + 'px'); setVar('--camw', camw + 'px');
+  cardsEl.style.setProperty('--cw', cw);
+  // "Trade the World" is wider than the original word: never let it overflow the viewport
+  const maxW = hl.offsetWidth - 32, rw = row.offsetWidth;
+  if (rw > maxW) { hfs *= maxW / rw; setVar('--hfs', hfs + 'px'); }
+  ic = hfs * .62; setVar('--ic', ic + 'px');
+  measure();
+}
+function measure() {
+  charLeft = CH.map(s => s.offsetLeft); charLeft.push(row.offsetWidth);
+  heroW = hl.offsetWidth; heroH = hero.offsetHeight;
+  storyTop = story.offsetTop; storyH = story.offsetHeight; stageH = stage.offsetHeight;
+  storyRange = Math.max(1, storyH - H);
+  mTop = mani.offsetTop; mH = mani.offsetHeight; mStageH = mstage.offsetHeight;
+  mRange = Math.max(1, mH - H);
+  trackW = track.offsetWidth; itemL = ITEMS.map(i => i.offsetLeft);
+  introDone = false;
+}
+
+/* ================= scroll (smoothed wheel on fine pointers) ================= */
+const hashM = location.hash.match(/^#([pm])=([\d.]+)$/);  // dev hook: #p=0.3 story / #m=0.5 manifesto
+const DEV = !!hashM;
+const SMOOTH = !RM && !DEV && matchMedia('(pointer: fine)').matches;
+let ty = scrollY, sy = scrollY, lastWheel = -1e9;
+const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - innerHeight);
+if (SMOOTH) addEventListener('wheel', e => {
+  if (e.ctrlKey) return;               // pinch-zoom
+  e.preventDefault();
+  const d = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1);
+  ty = clamp(ty + d * .75, 0, maxScroll());
+  scrollTo(0, ty);
+  lastWheel = performance.now();
+}, { passive: false });
+
+function scrollStep(now, dt) {
+  if (DEV) return;                           // dev hook: sy is pinned, the page is shifted by compensate()
+  if (!SMOOTH) { sy = ty = scrollY; return; }
+  if (now - lastWheel > 250) ty = scrollY;   // keyboard, scrollbar, anchors
+  sy += (ty - sy) * glideK(.06, dt);
+  if (Math.abs(ty - sy) < .05) sy = ty;
+}
+// keeps sections visually where they would be at the smoothed scroll value
+function stickyPos(s, top, secH, stH) { return s < top ? top - s : s <= top + secH - stH ? 0 : top + secH - stH - s; }
+function compensate() {
+  const d = scrollY - sy;
+  put(story, 'transform', d ? `translate3d(0,${d}px,0)` : '');
+  const ds = stickyPos(sy, storyTop, storyH, stageH) - stickyPos(scrollY, storyTop, storyH, stageH) - d;
+  put(stage, 'transform', ds ? `translate3d(0,${ds}px,0)` : '');
+  put(mani, 'transform', d ? `translate3d(0,${d}px,0)` : '');
+  const dm = stickyPos(sy, mTop, mH, mStageH) - stickyPos(scrollY, mTop, mH, mStageH) - d;
+  put(mstage, 'transform', dm ? `translate3d(0,${dm}px,0)` : '');
+}
+
+/* ================= hero intro (time-based) ================= */
+let introDone = false;
+const PLANE = [[.33, -3, 73], [.45, 4, 71], [.60, 13, 65], [.70, 22, 55], [.80, 31, 44], [.87, 32.5, 47.5], [.93, 26, 48], [1.00, 21.5, 45], [1.07, 22.5, 51.5], [1.15, 27, 52]];
+const iconsLeft = k => Math.ceil(7 * (NL - lettersBefore[k]) / NL);
+function layout(k) {
+  const cnt = iconsLeft(k), g = .2 * ic, tw = charLeft[k];
+  const lead = k > 0 && cnt > 0 ? 1.6 * g : 0;
+  const iw = cnt > 0 ? cnt * ic + (cnt - 1) * g : 0;
+  const left = heroW / 2 - (tw + lead + iw) / 2;
+  const xs = [];
+  for (let j = 0; j < 7; j++) { const idx = j - (7 - cnt); xs[j] = idx >= 0 ? left + tw + lead + idx * (ic + g) : null; }
+  return { left, cnt, xs };
+}
+function planeAt(t, end) {
+  const P = PLANE.map(p => [p[0], p[1] / 100 * heroW, p[2] / 100 * heroH]); P.push(end);
+  let i = 0; while (i < P.length - 2 && t >= P[i + 1][0]) i++;
+  const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+  const s = clamp((t - p1[0]) / (p2[0] - p1[0])), s2 = s * s, s3 = s2 * s;
+  const cr = k => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * s + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * s2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * s3);
+  return [cr(1), cr(2)];
+}
+function navIntro(t) {
+  put(logo, 'opacity', String(eOut3(clamp((t - .15) / .2))));
+  links.forEach((a, i) => {
+    const k = eOut3(clamp((t - .2 - i * .03) / .22));
+    put(a, 'opacity', String(k)); put(a, 'transform', k < 1 ? `translateY(${(1 - k) * 6}px)` : '');
+  });
+  const b = eOut3(clamp((t - .23) / .19));
+  put(navBtn, 'clipPath', b < 1 ? `inset(0 0 0 ${(1 - b) * 100}% round ${12 * n}px)` : 'none');
+}
+function intro(t) {
+  if (introDone) return;
+  if (t > 5.4) { t = 99; introDone = true; }
+  const L0full = layout(0);
+  const yC = .41 * heroH;
+  // paper plane
+  if (t >= .33 && t < 1.33) {
+    const end = [1.27, L0full.xs[0] + ic / 2, yC];
+    const tt = Math.min(t, 1.27);
+    const [x, y] = planeAt(tt, end);
+    const [x2, y2] = planeAt(Math.min(tt + .01, 1.27), end);
+    const [xb, yb] = planeAt(Math.max(tt - .01, .33), end);
+    const ang = Math.atan2(y2 - yb, x2 - xb) * DEG + 18;
+    const k = t > 1.27 ? clamp((t - 1.27) / .06) : 0;
+    put(plane, 'transform', `translate3d(${x}px,${y}px,0) rotate(${ang}deg) scale(${1 - .4 * k})`);
+    put(plane, 'opacity', String(1 - k));
+  } else put(plane, 'opacity', '0');
+
+  // icon -> letter morph
+  let s = -1, uu = 0;
+  if (t >= 1.9) { const k = (t - 1.9) / .22; s = Math.floor(k); uu = k - s; }
+  let L0, L1, e;
+  if (s < 0) { L0 = L1 = L0full; e = 0; }
+  else if (s >= WORD.length) { s = WORD.length; L0 = L1 = layout(WORD.length); e = 1; }
+  else { L0 = layout(s); L1 = layout(s + 1); e = eGlide(uu); }
+  put(row, 'transform', `translate3d(${lerp(L0.left, L1.left, e)}px,-50%,0)`);
+
+  CH.forEach((c, i) => {
+    if (s < 0 || i > s) { put(c, 'opacity', '0'); return; }
+    if (i < s) { put(c, 'opacity', '1'); put(c, 'clipPath', 'none'); return; }
+    const w = eOut3(clamp((uu - .32) / .58));
+    put(c, 'opacity', w > 0 ? '1' : '0');
+    put(c, 'clipPath', w < 1 ? `inset(-.3em ${(1 - w) * 100}% -.3em -.3em)` : 'none');
+  });
+
+  const consumed = s >= 0 && s < WORD.length && L1.cnt < L0.cnt ? 7 - L0.cnt : -1;
+  ICO.forEach((el, j) => {
+    if (L0.xs[j] == null || (s >= WORD.length)) { put(el, 'opacity', '0'); return; }
+    let x = L1.xs[j] != null ? lerp(L0.xs[j], L1.xs[j], e) : L0.xs[j];
+    let op = 1, sc = 1, sx = 1, syy = 1, rot = 0, br = 1;
+    if (j === consumed) {
+      const target = L1.left + (charLeft[s] + charLeft[s + 1]) / 2 - ic / 2;
+      x = lerp(L0.xs[j], target, e);
+      const a = eInOut(clamp(uu / .45)), b = eInOut(clamp((uu - .45) / .55));
+      syy = 1 - .84 * a; sx = 1 + .25 * a; rot = -28 * a - 62 * b; br = 1 - a; op = 1 - b;
+    }
+    if (j === 0) op *= clamp((t - 1.27) / .06);
+    else { const tj = 1.30 + (j - 1) * .07; sc = backOut(clamp((t - tj) / .32)); op *= clamp((t - tj) / .12); }
+    put(el, 'opacity', String(op));
+    put(el, 'transform', `translate3d(${x}px,${-ic / 2}px,0) rotate(${rot}deg) scale(${sc * sx},${sc * syy})`);
+    put(el, 'filter', br < 1 ? `brightness(${br})` : '');
+  });
+}
+
+/* ================= card poses ================= */
+const RISE_ORDER = [5, 2, 0, 1, 3, 4], RISE_T = [.53, .60, .63, .70, .80, .86];
+const SCAT_D = [[.08, .46, -20], [.20, .86, -12], [.80, .84, 14], [.38, 1.04, -8], [.92, .42, 16], [.62, 1.04, 9]];
+const SCAT_M = [[.06, .60, -20], [.45, .66, 12], [.94, .60, 16], [.22, .93, -14], [.72, .96, 9], [.5, 1.3, 0]];
+const step = R => 2 * Math.asin(Math.min(1, 1.05 * cw / (2 * R)));     // chord = 1.05 card widths
+const hidden = () => [W * .5, H * 1.4, 0, 1, 0];
+const mix = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
+
+function fanPose(i, t) {
+  if (i > 5) return hidden();
+  let R, th, x, y;
+  if (mobile) { R = W * 1.35; th = (i - 2.5) * step(R); x = W * .5 + R * Math.sin(th); y = H * .86 + R - R * Math.cos(th) + cw * .2; }
+  else { R = 1250 * W / 1440; th = (i - 2.5) * step(R); x = W * .55 + R * Math.sin(th) - W * .02; y = H * .86 + R - R * Math.cos(th); }
+  let r = th * DEG;
+  const a = clamp((t - RISE_T[RISE_ORDER.indexOf(i)]) / .7);
+  if (a < 1) { const e = backOut(a), y0 = H + cw * 1.2; y = lerp(y0, y, e); r += 8 * (1 - e); }
+  return [x, y, r, 1, 1];
+}
+function scatterPose(i) {
+  if (i > 5) return hidden();
+  let [fx, fy, r] = (mobile ? SCAT_M : SCAT_D)[i];
+  if (H < 500 && fy < .1) fy += .08;
+  return [W * fx, H * fy, r, 1, 1];
+}
+function pilePose(i) {
+  return [W * .5 + ((i % 3) - 1) * cw * .08, H * .62 + (((i * 7) % 5) - 2) * cw * .04, (i % 2 ? -1 : 1) * (4 + i * 1.3), 1, 1];
+}
+function wheelPose(i, rot) {
+  const R = mobile ? W * 1.2 : 900 * W / 1440;
+  const cx = W * .5, cy = (mobile ? H * .76 : H * .82) + R;
+  const slot = (((i + rot) % 12) + 12) % 12 - 5.5;
+  const a = slot * step(R), ad = a * DEG;
+  return [cx + R * Math.sin(a), cy - R * Math.cos(a), ad, 1, clamp((62 - Math.abs(ad)) / 4)];
+}
+function targetPose(i, p, t) {
+  if (p < .21) return mix(fanPose(i, t), scatterPose(i), eInOut(clamp((p - .004) / .081)));
+  if (p < .31) return mix(scatterPose(i), pilePose(i), eInOut((p - .21) / .1));
+  if (p < .41) return mix(pilePose(i), wheelPose(i, 0), eGlide((p - .31) / .1));
+  return wheelPose(i, -3 * eInOut(clamp((p - .41) / .16)));
+}
+const shown = CARDS.map(() => null);
+let cardsSettled = false;
+function cardsStep(p, t, dt) {
+  let settled = true;
+  CARDS.forEach((el, i) => {
+    const tg = targetPose(i, p, t);
+    let cur = shown[i];
+    const direct = !cur || RM || (p < .002 && t < 1.7);
+    if (direct || Math.abs(tg[2] - cur[2]) > 90) cur = shown[i] = tg.slice();     // first frame / wheel wrap: snap
+    else {
+      const k = glideK(.055 + (i % 4) * .008, dt);
+      for (let c = 0; c < 5; c++) cur[c] += (tg[c] - cur[c]) * k;
+    }
+    if (Math.abs(tg[0] - cur[0]) > 3 || Math.abs(tg[1] - cur[1]) > 3 || Math.abs(tg[2] - cur[2]) > 1) settled = false;
+    put(el, 'transform', `translate3d(${cur[0].toFixed(2)}px,${cur[1].toFixed(2)}px,0) rotate(${cur[2].toFixed(3)}deg) scale(${cur[3].toFixed(4)})`);
+    put(el, 'opacity', cur[4].toFixed(3));
+    put(el, 'visibility', cur[4] < .005 ? 'hidden' : 'visible');
+  });
+  cardsSettled = settled;
+}
+
+/* ================= process block ================= */
+let procIn = false;
+function processStep(p) {
+  put(proc, 'opacity', String(clamp((p - .05) / .025)));
+  put(proc, 'visibility', p < .05 ? 'hidden' : 'visible');
+  if (p < .05 && procIn) { procIn = false; proc.classList.remove('in'); }
+  if (p > .078 && !procIn) { procIn = true; proc.classList.add('in'); }
+}
+
+/* ================= sky panel + camera ================= */
+let skyP = 0, skyIn = false, videoSet = false;
+function loadVideo() {
+  if (videoSet || RM) return; videoSet = true;
+  video.src = PRE + F.video;
+  const rate = () => { video.playbackRate = .6; };
+  video.addEventListener('loadedmetadata', rate);
+  video.addEventListener('playing', () => { rate(); video.classList.add('on'); });
+}
+function skyStep(p, dt, t) {
+  if (p > .3) loadVideo();
+  const allowed = p >= .57 && cardsSettled;            // gate: wheel done turning and every card settled
+  const target = allowed ? clamp((p - .62) / .12) : 0;
+  skyP += (target - skyP) * glideK(.09, dt);
+  if (Math.abs(target - skyP) < .0005) skyP = target;
+  const e = eInOut(skyP), r = 1 - e, vis = skyP > .0005;
+  put(sky, 'visibility', vis ? 'visible' : 'hidden');
+  if (vis) {
+    const top = mobile ? .36 * H : .28 * H, bot = mobile ? .48 * H : .52 * H, lr = mobile ? .29 * W : .415 * W;
+    put(sky, 'clipPath', r > 0 ? `inset(${(top * r).toFixed(2)}px ${(lr * r).toFixed(2)}px ${(bot * r).toFixed(2)}px ${(lr * r).toFixed(2)}px round ${(14 * r).toFixed(2)}px)` : 'none');
+    put(skyart, 'transform', `scale(${(1.18 - .18 * e).toFixed(4)})`);
+    const yaw = -10 + 20 * clamp((p - .74) / .14);
+    const bob = Math.sin(t * 1.6) * 6 * n;
+    const q = Math.pow(clamp((p - .88) / .09), 1.6) * clamp((skyP - .9) / .1);
+    const sc = (.5 + .5 * e) * (1 + q * q * 28);
+    put(cam, 'transform', `translate3d(0,${bob.toFixed(2)}px,0) perspective(900px) rotateY(${yaw.toFixed(3)}deg) scale(${sc.toFixed(4)})`);
+    put(blackout, 'opacity', clamp((q - .45) / .4).toFixed(3));
+  } else put(blackout, 'opacity', '0');
+  if (videoSet) {
+    if (vis && video.paused) { video.playbackRate = .6; const pr = video.play(); if (pr) pr.catch(() => {}); }
+    else if (!vis && !video.paused) video.pause();
+  }
+  if (skyP > .995 && !skyIn) { skyIn = true; sky.classList.add('in'); }
+  if (skyP < .3 && skyIn) { skyIn = false; sky.classList.remove('in'); }
+}
+
+/* ================= manifesto ================= */
+function manifestoStep() {
+  const mp = clamp((sy - mTop) / mRange);
+  const x0 = W * (mobile ? .08 : .06), x1 = -(trackW - W * .9);
+  const x = lerp(x0, x1, mp);
+  put(track, 'transform', `translate3d(${x.toFixed(2)}px,-50%,0)`);
+  if (mTop - sy < H * .2) {
+    const edge = W * (mobile ? .92 : .86);
+    ITEMS.forEach((it, i) => { if (!it._in && x + itemL[i] < edge) { it._in = true; it.classList.add('in'); } });
+  }
+}
+
+/* ================= nav state ================= */
+function navStep(p) {
+  const inM = sy > mTop - H * .5;
+  body.classList.toggle('dark-nav', p > .985 || inM);
+  const cur = inM ? 5 : p < .05 ? 0 : p < .62 ? 1 : 3;
+  links.forEach((a, i) => a.classList.toggle('cur', i === cur));
+}
+const goY = g => RM
+  ? ({ top: 0, process: proc.getBoundingClientRect().top + scrollY - navH, product: sky.getBoundingClientRect().top + scrollY, manifesto: mTop })[g]
+  : ({ top: 0, process: storyTop + .2 * storyRange, product: storyTop + .74 * storyRange, manifesto: mTop })[g];
+$$('[data-go]').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  const y = Math.round(goY(a.dataset.go));
+  if (SMOOTH) { ty = y; scrollTo(0, y); }
+  else scrollTo({ top: y, behavior: RM ? 'auto' : 'smooth' });
+}));
+
+/* ================= main loop ================= */
+const t0 = performance.now();
+let last = t0, first = true;
+function frame(now) {
+  const dt = Math.min(50, Math.max(1, now - last)); last = now;
+  const t = RM ? 99 : (now - t0) / 1000;
+  scrollStep(now, dt);
+  if (RM) {
+    if (first) { intro(99); navIntro(99); cardsStep(0, 99, dt); proc.classList.add('in'); sky.classList.add('in'); ITEMS.forEach(i => i.classList.add('in')); first = false; }
+    if (!introDone) intro(99);
+    cardsStep(0, 99, dt);
+    navStep(0);
+    requestAnimationFrame(frame); return;
+  }
+  const p = clamp((sy - storyTop) / storyRange);
+  compensate();
+  if (t < 1) navIntro(t); else if (!navIntro.done) { navIntro(9); navIntro.done = true; }
+  intro(t);
+  // hero headline: fade out before it can reach the nav
+  const yTop = storyTop + .41 * heroH - sy;
+  put(hl, 'opacity', String(clamp((yTop - (navH + .55 * hfs)) / (1.35 * hfs))));
+  cardsStep(p, t, dt);
+  processStep(p);
+  skyStep(p, dt, t);
+  manifestoStep();
+  navStep(p);
+  first = false;
+  requestAnimationFrame(frame);
+}
+
+sizes();
+if (hashM) {
+  const v = +hashM[2];
+  const y = hashM[1] === 'p' ? storyTop + v * storyRange : mTop + v * mRange;
+  ty = sy = y;   // no native scroll: compensate() draws every section where it would be at sy
+}
+addEventListener('resize', () => { sizes(); if (!SMOOTH && !DEV) sy = ty = scrollY; });
+if (document.fonts) {
+  document.fonts.load('560 100px Inter').then(sizes, () => {});
+  document.fonts.ready.then(sizes);
+}
+addEventListener('load', () => { sizes(); if (!DEV) { ty = sy = scrollY; } });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
