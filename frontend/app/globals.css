@@ -54,7 +54,7 @@ code { font-size: 12px; }
 .btn.icon { display: inline-flex; align-items: center; gap: 8px; }
 .btn.ghost { background: var(--card); }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
-.btn.block { width: 100%; padding: 14px; border-radius: 16px; }
+.btn.block { width: 100%; padding: 14px; border-radius: 16px; margin-top: 14px; }
 .link { background: none; border: 0; padding: 0; color: var(--blue); font-weight: 600; cursor: pointer; font-size: 12px; }
 
 /* --- app bar --------------------------------------------------------------- */
@@ -108,12 +108,11 @@ code { font-size: 12px; }
 /* --- layout ---------------------------------------------------------------- */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "chart ticket" "positions pool"; gap: 20px; align-items: start; }
 .chart-card { grid-area: chart; }
-.ticket { grid-area: ticket; position: sticky; top: 16px; }
+.ticket { grid-area: ticket; }
 .positions { grid-area: positions; }
 .pool { grid-area: pool; }
 @media (max-width: 980px) {
   .layout { grid-template-columns: 1fr; grid-template-areas: "chart" "ticket" "positions" "pool"; }
-  .ticket { position: static; }
 }
 .card { background: var(--card); border: 1px solid rgba(227, 235, 246, 0.8); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
 h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; margin: 0; }
@@ -185,7 +184,7 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
 .util { margin-top: 12px; }
 .util-bar { height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
 .util-bar span { display: block; height: 100%; background: linear-gradient(90deg, #4da3ff, #2f7cf0); border-radius: 999px; }
-.pool .muted.small:last-child { margin: 10px 0 0; }
+.pool .muted.small:last-child { margin: 14px 0 0; }
 
 .appfoot { margin-top: 24px; color: var(--muted); font-size: 12px; }
 
