@@ -16,7 +16,7 @@ const KEEPER = "just -f off-chain/Justfile keeper 30";
 
 /** The liquidator's view: every open trade, closest to liquidation first, with the fee it pays. */
 export default function Liquidate() {
-  const { state, wallet, locked, notice, loadError, run, confirming } = useApp();
+  const { state, wallet, locked, loadError, run } = useApp();
 
   const rows = useMemo(() => {
     if (!state) return [];
@@ -34,12 +34,6 @@ export default function Liquidate() {
   return (
     <div className="dash">
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
-      {notice && (
-        <p className={`notice ${notice.kind}`} role="status">
-          {confirming && <span className="spinner" aria-hidden />}
-          {notice.text}
-        </p>
-      )}
 
       <section className="card liq-hero">
         <div className="liq-hero-art" aria-hidden />
