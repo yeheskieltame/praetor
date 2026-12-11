@@ -110,7 +110,7 @@ export default function Liquidate() {
       <section className="card keeper" aria-label="Keeper bot">
         <div>
           <h2>Run it as a bot</h2>
-          <p className="muted">The keeper in this repo scans every trade on an interval and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>.</p>
+          <p className="muted">The keeper in this repo scans every trade on an interval and liquidates the ones that qualify, signing with the wallet in <code>off-chain/.env.local</code>. Prefer an AI agent? Give it the <a className="link" href="https://github.com/yeheskieltame/praetor/tree/main/mcp" target="_blank" rel="noreferrer">liquidator MCP server</a>: it watches and liquidates around the clock, signing with your own wallet.</p>
         </div>
         <pre><code>{KEEPER}</code></pre>
       </section>

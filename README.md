@@ -18,7 +18,7 @@ It is built for two kinds of people: **businesses that want to hedge** what they
 |---|---|---|---|
 | **Trader / hedger** | Opens a long or short with tUSD margin and up to the market's leverage cap | Price gains, capped at the reserve locked for the trade | **Trade** page |
 | **Liquidity provider** | Deposits tUSD into the pool and gets PLP | Trading fees and traders' losses; pays traders' gains | **Dashboard** → Liquidity |
-| **Liquidator** | Closes trades whose equity fell to their maintenance margin | The market's liquidation fee | **Liquidate** page, or the keeper bot `just -f off-chain/Justfile keeper` |
+| **Liquidator** | Closes trades whose equity fell to their maintenance margin | The market's liquidation fee | **Liquidate** page, the keeper bot `just -f off-chain/Justfile keeper`, or an always-on AI agent through the [liquidator MCP server](mcp/README.md) |
 
 ## Why commodities
 
@@ -147,6 +147,7 @@ See [`deployments/preprod.json`](deployments/preprod.json) (v3: CIP-68 token met
 on-chain/    Aiken: praetor validator, settlement math, oracle, vendored Pyth parser, tests
 off-chain/   MeshJS: builders, datum codecs, oracle signer, CLI, devnet e2e test
 frontend/    Next.js dApp (server-built transactions, CIP-30 signing)
+mcp/         MCP server: lets an AI agent liquidate, signing with its owner's wallet
 devnet/      Yaci DevKit throwaway chain for integration tests
 docs/        design spec, implementation plan, pitch
 deployments/ deployed addresses per network
