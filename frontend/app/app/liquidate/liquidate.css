@@ -1,0 +1,37 @@
+/* Liquidate page: a painted intro, the watch list, the keeper bot. */
+.liq-hero { display: grid; grid-template-columns: 300px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.liq-hero-art { background: linear-gradient(90deg, rgba(20, 40, 75, 0), rgba(20, 40, 75, 0.15)), url("/art/oil.webp") center 40% / cover; min-height: 240px; }
+.liq-hero-body { padding: 28px 32px; }
+.liq-hero-body h1 { margin: 4px 0 14px; font-size: 26px; letter-spacing: -0.02em; line-height: 1.2; }
+.steps { margin: 0 0 20px; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+.steps strong { color: var(--ink); }
+.liq-stats { margin: 0; display: flex; gap: 0; }
+.liq-stats > div { padding: 0 24px; border-left: 1px solid var(--line); }
+.liq-stats > div:first-child { padding-left: 0; border-left: 0; }
+.liq-stats dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.liq-stats dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.liq-stats dd .u { font-size: 12px; }
+
+.liq-list > li { grid-template-columns: minmax(170px, 1.2fr) minmax(220px, 1.8fr) minmax(100px, 0.8fr) auto; }
+.liq-list > li.ready { background: linear-gradient(90deg, rgba(220, 60, 61, 0.06), transparent 60%); margin: 0 -24px; padding-left: 24px; padding-right: 24px; }
+.mine { color: var(--muted); font-weight: 500; font-size: 13px; }
+
+.keeper { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.keeper h2 { margin-bottom: 6px; }
+.keeper p { margin: 0; }
+.keeper pre { margin: 0; padding: 14px 18px; border-radius: 14px; background: #14284b; color: #e6eef9; font-size: 13px; overflow-x: auto; }
+
+@media (max-width: 860px) {
+  .liq-hero { grid-template-columns: 1fr; }
+  .liq-hero-art { min-height: 140px; }
+  .liq-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .liq-list .pos-safety { grid-column: 1 / -1; order: 3; }
+  .liq-list > li > .btn { grid-column: 1 / -1; order: 4; }
+  .keeper { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .liq-hero-body { padding: 22px; }
+  .liq-hero-body h1 { font-size: 22px; }
+  .liq-stats > div { padding: 0 14px; }
+  .liq-list > li.ready { margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+}
