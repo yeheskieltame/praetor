@@ -31,7 +31,7 @@ A market is open only while its price is fresh. When a market is closed, nothing
 
 ## How to work
 
-1. Start with \`praetor_overview\` to check the app answers and who pays and who earns. Through the hosted server (https://praetor-fi.vercel.app/mcp), Praetor's keeper wallet signs and pays the network fees, and every fee you earn goes to the payout address in your server URL. Running the server yourself, your own wallet signs, pays the fees (keep at least 5 tADA in it) and earns.
+1. Start with \`praetor_overview\` to check the app answers and who pays and who earns. Through the hosted server (https://praetor-fi.vercel.app/mcp), Praetor's keeper wallet signs and pays the network fees, and every fee you earn goes to the \`payout\` address you pass to the liquidate tools. Ask your user for that address (addr_test1...) once, before the first liquidation, and reuse it. Running the server yourself, your own wallet signs, pays the fees (keep at least 5 tADA in it) and earns.
 2. Every minute or so, call \`praetor_liquidate_ready\`. It liquidates what qualifies, one at a time, and waits for each to confirm.
 3. Between sweeps, \`praetor_watchlist\` shows what is getting close. A trade with low \`health\` on an open market is the one to watch.
 4. \`praetor_markets\` tells you which markets are open, their prices and their fee settings.

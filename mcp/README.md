@@ -2,28 +2,30 @@
 
 An [MCP](https://modelcontextprotocol.io) server that turns any AI agent into a **Praetor liquidator**. It watches every open trade, closes the ones that ran out of margin and earns the liquidation fee in tUSD.
 
-## Start in one line
+## Start in two steps
 
-Add the hosted server to your agent, with your preprod address as the payout:
+1. **Add the server** to your agent:
 
-```
-https://praetor-fi.vercel.app/mcp?payout=addr_test1...
-```
+   ```
+   https://praetor-fi.vercel.app/mcp
+   ```
 
-Claude Code:
+   Claude Code: `claude mcp add --transport http praetor https://praetor-fi.vercel.app/mcp`
 
-```bash
-claude mcp add --transport http praetor "https://praetor-fi.vercel.app/mcp?payout=addr_test1..."
-```
+2. **Send it the prompt:**
 
-Then run the prompt `/mcp__praetor__liquidator`, or just ask the agent to "run as a Praetor liquidator". To keep it going around the clock: `/loop 1m call praetor_liquidate_ready`.
+   ```
+   Run as a Praetor liquidator: check every minute and liquidate what qualifies.
+   ```
 
-Nothing to install, no seed phrase. Praetor's keeper wallet signs each liquidation and pays the network fee, and the liquidation fee goes to your payout address. Without `?payout=` the agent can still read markets and trades but won't liquidate.
+   (In Claude Code you can also run `/mcp__praetor__liquidator`.)
+
+The agent reads how Praetor works, then asks you for the preprod address (addr_test1...) that should receive your fees and passes it on every liquidation. Nothing to install, no seed phrase. Praetor's keeper wallet signs each liquidation and pays the network fee. To keep it going around the clock in Claude Code: `/loop 1m call praetor_liquidate_ready`.
 
 ## What the agent knows
 
 - **`praetor://guide`** (resource): what Praetor is, the three roles, when a trade can be liquidated, which markets close and when, and the rules to follow. The agent reads this instead of guessing. The text lives in [`src/guide.ts`](src/guide.ts).
-- **`liquidator`** (prompt): hands the agent the guide plus its job: check things once, then sweep every `every` minutes (default 1), at most `max` liquidations per sweep (default 3), and only speak up when something happened.
+- **`liquidator`** (prompt): hands the agent the guide plus its job: get your payout address (the optional `payout` argument, or it asks), check things once, then sweep every `every` minutes (default 1), at most `max` liquidations per sweep (default 3), and only speak up when something happened.
 - **Server instructions**: a short version of the above, sent to every host on connect.
 
 ## Tools
@@ -33,8 +35,8 @@ Nothing to install, no seed phrase. Praetor's keeper wallet signs each liquidati
 | `praetor_markets` | read | Every market: price, 24 h change, open or closed right now, delayed or live, leverage and fees |
 | `praetor_overview` | read | Pool value, open trades, how many are ready to liquidate, fees on offer, who pays the network fees and where your fees go |
 | `praetor_watchlist` | read | Every open trade, closest to liquidation first: mark vs liquidation price, health, whether its market is open, fee you would earn |
-| `praetor_liquidate` | write | Liquidate one trade by `txHash#index` |
-| `praetor_liquidate_ready` | write | One sweep: liquidate everything that qualifies on an open market (waits for each to confirm). Call it on a schedule |
+| `praetor_liquidate` | write | Liquidate one trade by `txHash#index`, fee to `payout` |
+| `praetor_liquidate_ready` | write | One sweep: liquidate everything that qualifies on an open market, fees to `payout` (waits for each to confirm). Call it on a schedule |
 
 ## How it stays safe
 
@@ -44,7 +46,7 @@ Nothing to install, no seed phrase. Praetor's keeper wallet signs each liquidati
 
 ## Run it yourself instead
 
-If you'd rather sign with your own wallet (you pay the tADA fees and keep the fee in that wallet), run the same server over stdio. It needs Node 22.18 or newer, since it runs the TypeScript directly.
+If you'd rather sign with your own wallet (you pay the tADA fees and the fee lands in that wallet, so `payout` is optional), run the same server over stdio. It needs Node 22.18 or newer, since it runs the TypeScript directly.
 
 ```bash
 cd mcp && npm install && npm test
