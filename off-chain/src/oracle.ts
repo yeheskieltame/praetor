@@ -151,8 +151,8 @@ export const DELAYED_SOURCE_AGE_MS = 1_500_000;
 export const maxSourceAgeMs = (feedId: number) => (DELAYED_FEEDS.has(feedId) ? DELAYED_SOURCE_AGE_MS : MAX_SOURCE_AGE_MS);
 
 /**
- * The fallback signer signs the source's own timestamp — never the signing
- * time — and refuses prices older than maxSourceAgeMs ("market closed").
+ * The fallback signer signs the source's own timestamp, never the signing
+ * time, and refuses prices older than maxSourceAgeMs ("market closed").
  * Re-stamping delayed data would hand traders with live data a free option.
  */
 export function attestPrice(p: MarketPrice, now = Date.now()): UnsignedPrice {

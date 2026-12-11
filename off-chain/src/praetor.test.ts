@@ -86,7 +86,7 @@ describe("fallback signer attestation", () => {
     expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now)).toThrow(/market closed/);
   });
 
-  it("signs delayed futures data (10–20 min) for the delayed testnet markets, up to 25 min", () => {
+  it("signs delayed futures data (10 to 20 min) for the delayed testnet markets, up to 25 min", () => {
     const coffee = { ...base, feedId: 3967 };
     expect(attestPrice({ ...coffee, timestampMs: BigInt(now - 20 * 60_000) }, now).timestampMs).toBe(BigInt(now - 20 * 60_000));
     expect(() => attestPrice({ ...coffee, timestampMs: BigInt(now - 26 * 60_000) }, now)).toThrow(/market closed/);

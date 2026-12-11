@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS) — Praetor transaction builders, CLI and keeper.
+# Off-chain component (MeshJS): Praetor transaction builders, CLI and keeper.
 # Configuration: ../.env (network, devnet connection) + .env.local (secrets),
 # see .env.example. Deployments are written to ../deployments/<network>.json.
 

@@ -6,7 +6,7 @@ const inter = Inter({ variable: "--font-ui", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   icons: { icon: "/praetor-mark.png" },
-  title: "Praetor — Trade the World",
+  title: "Praetor · Trade the world",
   description: "Long or short coffee, wheat, gold, oil and indices with a stablecoin on Cardano.",
 };
 
