@@ -202,42 +202,39 @@ fn signed(mantissa: Int, ts: Int, signature: ByteArray) -> Option<SignedPrice> {
 }
 
 fn p4000() -> Option<SignedPrice> {
-  signed(
-    400000,
-    t0,
-    #"b8aad86ef48325a89b5cef2a773a61dee9e1f7f26f1d3ce653909c0f7a14da399f67dbe24bad3625285465ef45b6392d5c855066e7f87a66c8605bc9d66b3d00",
-  )
+  signed(400000, t0, #"69633e7871d76c702d2b375ba3a06b39e440bd1799f2ab0049797f11b0f8453c1e4c91876afcddb2d323d241c7d9ab16946d8833194e70e0d5dd820873002d04")
 }
 
 fn p4400() -> Option<SignedPrice> {
-  signed(
-    440000,
-    t1,
-    #"52076b4fe46d9b3c2ffbab3b3a42497b0ba46570e1a5b6eee6e6dfdff36d167ef8f86559636b381cf1572a1c9c5216ca8f843a6d0a2076d63b0911def172ee0e",
-  )
+  signed(440000, t1, #"4f6b9a3834ae47c38c0c5e101447390397e5c73c0159b23c0c30954594776cd11f566d9b0660fda943d07eecc1720464901ff346bf4741f8962a31871a89f006")
 }
 
 fn p3400() -> Option<SignedPrice> {
-  signed(
-    340000,
-    t1,
-    #"e46904b535cb4823a24058cb82f06685d1eb04d2e5b872d9cb883ff76693a801dcc24b76985b2d58d99cf0c62bef4e2d203eb9fb809245d42642975f234b4e0e",
-  )
+  signed(340000, t1, #"d54685c1751a3c9c8631b09415764d8157690e680e4bcf7e52246f92bda04b88c7388c84030f15e2da0b47018ea2da8cf29fd7ca1564703e8eeefdc84e28b80d")
 }
 
 fn p3600() -> Option<SignedPrice> {
-  signed(
-    360000,
-    t1,
-    #"04495d59bb3e12e807995953fb1524ac5929c4f9aeb157379363288430d72d0aabc8c1bb552dd6bcc5da72e456ff9a5e3179e027533d5d58ce09d40ac839580f",
-  )
+  signed(360000, t1, #"72ff1448dc1237dd77c618cb0a8dd6a2261025ad011b2a7fc6266c31889d1922a62fdc13f343b14ecf4a67cae9232714d219520925d93efd6aec51a92c746904")
 }
 
 fn p6400() -> Option<SignedPrice> {
-  signed(
-    640000,
-    t1,
-    #"875cca022bbb34689e763a1ea79e3163304df1f72b336f98daafe8ad9bef63a101447e83cc068ca35dc1e4d45768686e9a66d8b548566b39ffa131ca0a0d8104",
+  signed(640000, t1, #"36e67758f3b015e32fcc3edf5edf62ff13ce407151db00e418b84a3bbd77f5ffd19755a904ca86f889b2f95991f9b8093a3bdf17d3b72ddfe55d95d652bc8002")
+}
+
+fn p2000() -> Option<SignedPrice> {
+  signed(200000, t1, #"5148eee860ac70bff8d068c2854fd9f26a36f86714109cff633938f9e9b1cd580b271929837053312919fce1c28e9253caacb2e68bd628c8d26432a01600a20c")
+}
+
+/// 4400.0000 quoted with exponent -4 (entry was 4000.00 with exponent -2).
+fn p4400_expo4() -> Option<SignedPrice> {
+  Some(
+    SignedPrice {
+      feed_id: gold,
+      mantissa: 44000000,
+      expo: -4,
+      timestamp_ms: t1,
+      signature: #"167f6bcef36e265f90fcaad860baea030f4b7c1aa84ebcd5b257258e0a608620d410ed564270c4a1eacbfe0693be44d11d31346cab82fac81c8093eca32c9008",
+    },
   )
 }
 
@@ -396,7 +393,7 @@ fn open_tx(lower: Int) -> Transaction {
     ],
     mint: from_asset(own, position_name(pool_ref()), 1),
     extra_signatories: [owner],
-    validity_range: interval.after(lower),
+    validity_range: interval.between(lower, lower + 30_000),
   }
 }
 
@@ -405,15 +402,15 @@ fn open_action(margin: Int, leverage: Int) -> PoolAction {
 }
 
 test open_long_ok() {
-  run_pool(base_pd(), open_action(100_000_000, 5), p4000(), open_tx(t0 + 10_000))
+  run_pool(base_pd(), open_action(100_000_000, 5), p4000(), open_tx(t0))
 }
 
 test open_leverage_above_cap_fails() fail {
-  run_pool(base_pd(), open_action(50_000_000, 11), p4000(), open_tx(t0 + 10_000))
+  run_pool(base_pd(), open_action(50_000_000, 11), p4000(), open_tx(t0))
 }
 
 test open_margin_below_min_fails() fail {
-  run_pool(base_pd(), open_action(5_000_000, 100), p4000(), open_tx(t0 + 10_000))
+  run_pool(base_pd(), open_action(5_000_000, 100), p4000(), open_tx(t0))
 }
 
 test open_stale_price_fails() fail {
@@ -421,7 +418,26 @@ test open_stale_price_fails() fail {
     base_pd(),
     open_action(100_000_000, 5),
     p4000(),
-    open_tx(t0 + 120_000),
+    open_tx(t0 + 50_000),
+  )
+}
+
+test open_backdated_window_fails() fail {
+  // lower bound backdated to the price, upper bound an hour later
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction { ..open_tx(t0), validity_range: interval.between(t0, t0 + 3_600_000) },
+  )
+}
+
+test open_unbounded_window_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction { ..open_tx(t0), validity_range: interval.after(t0) },
   )
 }
 
@@ -430,7 +446,7 @@ test open_without_owner_signature_fails() fail {
     base_pd(),
     open_action(100_000_000, 5),
     p4000(),
-    Transaction { ..open_tx(t0 + 10_000), extra_signatories: [] },
+    Transaction { ..open_tx(t0), extra_signatories: [] },
   )
 }
 
@@ -441,7 +457,7 @@ test open_reserve_above_free_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       inputs: [pool_input(200_000_000, pd)],
       outputs: [
         pool_output(
@@ -462,7 +478,7 @@ test open_oi_cap_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       inputs: [pool_input(1_000_000_000, pd)],
       outputs: [
         pool_output(
@@ -482,7 +498,7 @@ test open_disabled_market_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       reference_inputs: [
         settings_input_with(
           settings_policy,
@@ -499,7 +515,7 @@ test open_fake_settings_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       reference_inputs: [
         settings_input_with(own, config_with([gold_market()])),
       ],
@@ -513,7 +529,7 @@ test open_missing_treasury_fee_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       outputs: [
         pool_output(750_400_000, open_pd()),
         position_output(position_name(pool_ref()), long_position(400000)),
@@ -528,7 +544,7 @@ test open_wrong_entry_price_fails() fail {
     open_action(100_000_000, 5),
     p4000(),
     Transaction {
-      ..open_tx(t0 + 10_000),
+      ..open_tx(t0),
       outputs: [
         pool_output(750_400_000, open_pd()),
         position_output(position_name(pool_ref()), long_position(300000)),
@@ -552,7 +568,7 @@ fn settle_tx(
     outputs: [pool_output(pool_out, closed_pd()), ..outs],
     mint: from_asset(own, position_name(opened_at_ref()), -1),
     extra_signatories: signers,
-    validity_range: interval.after(t1 + 10_000),
+    validity_range: interval.between(t1, t1 + 30_000),
   }
 }
 
@@ -592,6 +608,40 @@ test close_profit_capped_at_reserve() {
       [owner_out(349_500_000), treasury_out(100_000, pos_ref())],
       [owner],
     ),
+  )
+}
+
+test close_loss_beyond_margin_ok() {
+  // gold halves: pnl −250 > margin 100, so the trader gets nothing and the pool
+  // gets margin + reserve back (350); no fee is left to take
+  run_pool(open_pd(), Close, p2000(), settle_tx(1_100_400_000, [], [owner]))
+}
+
+test close_rescales_exit_expo() {
+  run_pool(
+    open_pd(),
+    Close,
+    p4400_expo4(),
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_stale_price_fails() fail {
+  let tx =
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    )
+  run_pool(
+    open_pd(),
+    Close,
+    p4400(),
+    Transaction { ..tx, validity_range: interval.between(t1 + 50_000, t1 + 70_000) },
   )
 }
 

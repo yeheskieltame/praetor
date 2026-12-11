@@ -60,6 +60,9 @@ import {
 import { bps, pnl, type Side, settleClose, settleLiquidation } from "./math.js";
 import type { SignedPrice } from "./oracle.js";
 
+/** Signs (or fetches) a price for the pool input the transaction will spend. */
+export type Quote = (poolInput: OutRef) => SignedPrice | Promise<SignedPrice>;
+
 export const PLUTUS = "V3" as const;
 export const POOL_NFT = stringToHex("POOL");
 export const LP_TOKEN = stringToHex("PLP");
@@ -67,16 +70,16 @@ export const STABLE_NAME = stringToHex("tUSD");
 
 /** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
 export const DEFAULT_MARKETS: Market[] = [
-  { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
-  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 120_000, enabled: true },
+  { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
 ];
 
 export type Deployment = {
@@ -231,9 +234,14 @@ export class Praetor {
    * land; a local devnet (a customNetwork object) has a short time horizon.
    */
   private window() {
+    // The validator requires both bounds and (upper − lower) ≤ the market's
+    // staleness limit (300 s), and checks the price against the upper bound.
+    // Public networks: 4 min for the tx to land; a local devnet has a short
+    // time horizon.
     const now = Date.now();
-    const ttl = typeof this.network === "string" ? 10 * 60_000 : 90_000;
-    return validity({ from: now - 30_000, until: now + ttl });
+    return typeof this.network === "string"
+      ? validity({ from: now - 60_000, until: now + 180_000 })
+      : validity({ from: now - 30_000, until: now + 60_000 });
   }
 
   // ---------------------------------------------------------------- LP
@@ -268,10 +276,12 @@ export class Praetor {
 
   // ---------------------------------------------------------------- trading
 
-  async open(p: { feedId: number; side: Side; margin: bigint; leverage: number; price: SignedPrice }) {
+  async open(p: { feedId: number; side: Side; margin: bigint; leverage: number; quote: Quote }) {
     const market = this.market(p.feedId);
     const cfg = this.deployment.config;
     const pool = await this.readPool();
+    const price = await p.quote(ref(pool.utxo));
+    if (price.feedId !== p.feedId) throw new Error("quote is for another market");
     const owner = await this.ownerKeyHash();
     const notional = p.margin * BigInt(p.leverage);
     const reserve = bps(notional, market.maxGainBps);
@@ -281,7 +291,7 @@ export class Praetor {
       owner,
       feedId: p.feedId,
       side: p.side,
-      entry: { mantissa: p.price.mantissa, expo: p.price.expo },
+      entry: { mantissa: price.mantissa, expo: price.expo },
       notional,
       margin: p.margin,
       reserve,
@@ -295,7 +305,7 @@ export class Praetor {
     const script = await this.refScript();
     return this.builder.build(
       [
-        ...(await this.poolParts(pool, { kind: "open", feedId: p.feedId, side: p.side, margin: p.margin, leverage: p.leverage, owner }, p.price, next, pool.stable - reserve + fee - treasuryCut)),
+        ...(await this.poolParts(pool, { kind: "open", feedId: p.feedId, side: p.side, margin: p.margin, leverage: p.leverage, owner }, price, next, pool.stable - reserve + fee - treasuryCut)),
         mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [positionName]: 1n } }),
         output({
           address: this.deployment.pool.address,
@@ -311,10 +321,12 @@ export class Praetor {
     );
   }
 
-  private async settle(position: UTxO, price: SignedPrice, kind: "close" | "liquidate") {
+  private async settle(position: UTxO, quote: Quote, kind: "close" | "liquidate") {
     const cfg = this.deployment.config;
     const pool = await this.readPool();
     const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
+    const price = await quote(ref(pool.utxo));
+    if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
     const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
     const tag = ref(position);
     const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
@@ -349,12 +361,12 @@ export class Praetor {
     );
   }
 
-  close(position: UTxO, price: SignedPrice) {
-    return this.settle(position, price, "close");
+  close(position: UTxO, quote: Quote) {
+    return this.settle(position, quote, "close");
   }
 
-  liquidate(position: UTxO, price: SignedPrice) {
-    return this.settle(position, price, "liquidate");
+  liquidate(position: UTxO, quote: Quote) {
+    return this.settle(position, quote, "liquidate");
   }
 
   /** Mint test stablecoin to `to` (deployer wallet only: the policy is its key). */

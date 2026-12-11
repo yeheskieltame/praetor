@@ -245,7 +245,7 @@ pub fn spend(
           let fee = math.bps(notional, market.open_fee_bps)
           let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
           let entry =
-            read_price(oracle, tx, feed_id, market.max_staleness_ms, price)
+            read_price(oracle, tx, feed_id, market.max_staleness_ms, price, own_ref)
           let name = position_name(own_ref)
           let expected_position =
             PositionDatum {
@@ -290,7 +290,7 @@ pub fn spend(
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
           let exit =
-            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price)
+            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price, own_ref)
           let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
           let (to_trader, fee_taken, to_pool) =
             math.settle_close(
@@ -314,7 +314,7 @@ pub fn spend(
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
           let exit =
-            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price)
+            read_price(oracle, tx, ps.feed_id, ps.max_staleness_ms, price, own_ref)
           let pnl = math.pnl(ps.side, ps.notional, ps.entry, exit)
           let (to_trader, _to_liquidator, to_pool) =
             math.settle_liquidation(

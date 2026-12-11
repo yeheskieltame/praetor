@@ -10,7 +10,7 @@ use aiken/crypto.{VerificationKey}
 use aiken/interval.{Finite}
 use aiken/primitive/bytearray
 use cardano/assets.{PolicyId}
-use cardano/transaction.{Transaction, placeholder}
+use cardano/transaction.{OutputReference, Transaction, placeholder}
 use praetor/types.{Price}
 use pyth_lazer/pyth
 use pyth_lazer/types/u32
@@ -30,50 +30,68 @@ pub type SignedPrice {
 }
 
 /// Bytes signed by the fallback oracle key (mirrored off-chain):
-/// "PRAETOR1" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(ts).
+/// "PRAETOR2" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128)
+///   ‖ u64(timestamp_ms) ‖ nonce tx id (32 bytes) ‖ u16(nonce output index).
+/// The nonce is the pool input being spent, so a signature is single-use.
 pub fn price_message(
   feed_id: Int,
   mantissa: Int,
   expo: Int,
   timestamp_ms: Int,
+  nonce: OutputReference,
 ) -> ByteArray {
-  "PRAETOR1"
+  "PRAETOR2"
     |> bytearray.concat(bytearray.from_int_big_endian(feed_id, 4))
     |> bytearray.concat(
         bytearray.from_int_big_endian(mantissa + 9_223_372_036_854_775_808, 8),
       )
     |> bytearray.concat(bytearray.from_int_big_endian(expo + 128, 1))
     |> bytearray.concat(bytearray.from_int_big_endian(timestamp_ms, 8))
+    |> bytearray.concat(nonce.transaction_id)
+    |> bytearray.concat(bytearray.from_int_big_endian(nonce.output_index, 2))
 }
 
-/// The transaction's validity lower bound in POSIX ms; fails when unbounded.
-pub fn now(tx: Transaction) -> Int {
+/// The transaction's validity bounds in POSIX ms. Both must be finite: an open
+/// upper bound would let a stale price settle at any later time.
+pub fn window(tx: Transaction) -> (Int, Int) {
   expect Finite(lower) = tx.validity_range.lower_bound.bound_type
-  lower
+  expect Finite(upper) = tx.validity_range.upper_bound.bound_type
+  (lower, upper)
 }
 
+/// The price must still be fresh at the latest moment the transaction can be
+/// included (its upper bound), and the window itself may not exceed the
+/// staleness limit, so a submitter cannot backdate the lower bound to an old
+/// price. A price may be at most 60 s ahead of the lower bound (clock skew).
 fn fresh(tx: Transaction, ts: Int, max_staleness_ms: Int) -> Bool {
-  let t = now(tx)
-  t - ts <= max_staleness_ms && ts <= t + 60_000
+  let (lower, upper) = window(tx)
+  and {
+    upper - lower <= max_staleness_ms,
+    upper - ts <= max_staleness_ms,
+    ts <= lower + 60_000,
+  }
 }
 
 /// Price of `feed_id` for this transaction. Fails if the price is missing,
-/// unauthenticated, for another feed, or not fresh.
+/// unauthenticated, not positive, for another feed, not fresh, or (signed
+/// source) signed for another pool input than `nonce`.
 pub fn read_price(
   source: OracleSource,
   tx: Transaction,
   feed_id: Int,
   max_staleness_ms: Int,
   signed: Option<SignedPrice>,
+  nonce: OutputReference,
 ) -> Price {
   when source is {
     Signed { vk } -> {
       expect Some(p) = signed
       expect p.feed_id == feed_id
+      expect p.mantissa > 0
       expect
         builtin.verify_ed25519_signature(
           vk,
-          price_message(p.feed_id, p.mantissa, p.expo, p.timestamp_ms),
+          price_message(p.feed_id, p.mantissa, p.expo, p.timestamp_ms, nonce),
           p.signature,
         )
       expect fresh(tx, p.timestamp_ms, max_staleness_ms)
@@ -118,10 +136,21 @@ pub fn read_price(
 const test_vk =
   #"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c"
 
-const test_sig =
-  #"732dfb159f4968a89ba485f2ce5dd92f6a9a639d125d6f19679d37929e56c9f5c1dde1cb1ad54d82678c668bedef328359c4070527cd69e955f725dde8031d09"
-
 const test_ts = 1_765_400_000_000
+
+fn nonce() -> OutputReference {
+  OutputReference {
+    transaction_id: #"3333333333333333333333333333333333333333333333333333333333333333",
+    output_index: 0,
+  }
+}
+
+fn other_nonce() -> OutputReference {
+  OutputReference {
+    transaction_id: #"4444444444444444444444444444444444444444444444444444444444444444",
+    output_index: 1,
+  }
+}
 
 fn test_price() -> SignedPrice {
   SignedPrice {
@@ -129,84 +158,69 @@ fn test_price() -> SignedPrice {
     mantissa: 412345,
     expo: -2,
     timestamp_ms: test_ts,
-    signature: test_sig,
+    signature: #"c36925fbc2b209c05d0a5d73ea2515a81cc35c01d33f3af99afed26b80a2e023f71a01d41ee84397678be854f68a0f61a30eb0d458ceaf4b5bed80100a470c0f",
   }
 }
 
-fn tx_from(lower: Int) -> Transaction {
-  Transaction {
-    ..placeholder,
-    validity_range: interval.after(lower),
-  }
+fn tx_between(lower: Int, upper: Int) -> Transaction {
+  Transaction { ..placeholder, validity_range: interval.between(lower, upper) }
+}
+
+fn read(tx: Transaction, feed_id: Int, p: SignedPrice, n: OutputReference) -> Price {
+  read_price(Signed(test_vk), tx, feed_id, 60_000, Some(p), n)
 }
 
 test price_message_layout() {
-  price_message(3153, 412345, -2, test_ts) == #"50524145544f523100000c518000000000064ab97e0000019b0a0a3600"
+  price_message(3153, 412345, -2, test_ts, nonce()) == #"50524145544f523200000c518000000000064ab97e0000019b0a0a360033333333333333333333333333333333333333333333333333333333333333330000"
 }
 
 test signed_ok() {
-  read_price(
-    Signed(test_vk),
-    tx_from(test_ts + 30_000),
-    3153,
-    60_000,
-    Some(test_price()),
-  ) == Price(412345, -2)
+  read(tx_between(test_ts, test_ts + 30_000), 3153, test_price(), nonce()) == Price(412345, -2)
 }
 
 test signed_wrong_feed() fail {
-  read_price(
-    Signed(test_vk),
-    tx_from(test_ts + 30_000),
-    3063,
-    60_000,
-    Some(test_price()),
-  ) == Price(412345, -2)
+  read(tx_between(test_ts, test_ts + 30_000), 3063, test_price(), nonce()) == Price(412345, -2)
 }
 
 test signed_bad_sig() fail {
-  read_price(
-    Signed(test_vk),
-    tx_from(test_ts + 30_000),
-    3153,
-    60_000,
-    Some(SignedPrice { ..test_price(), mantissa: 999999 }),
-  ) == Price(999999, -2)
+  read(tx_between(test_ts, test_ts + 30_000), 3153, SignedPrice { ..test_price(), mantissa: 999999 }, nonce()) == Price(999999, -2)
 }
 
-test signed_stale() fail {
-  read_price(
-    Signed(test_vk),
-    tx_from(test_ts + 120_000),
-    3153,
-    60_000,
-    Some(test_price()),
-  ) == Price(412345, -2)
+test signed_replayed_on_other_pool_input() fail {
+  read(tx_between(test_ts, test_ts + 30_000), 3153, test_price(), other_nonce()) == Price(412345, -2)
+}
+
+test signed_stale_at_upper_bound() fail {
+  // the tx may land at its upper bound, 100 s after the price
+  read(tx_between(test_ts + 90_000, test_ts + 100_000), 3153, test_price(), nonce()) == Price(412345, -2)
+}
+
+test signed_backdated_lower_bound() fail {
+  // lower bound backdated to the price, upper bound far later: window too wide
+  read(tx_between(test_ts, test_ts + 3_600_000), 3153, test_price(), nonce()) == Price(412345, -2)
+}
+
+test signed_unbounded_upper() fail {
+  read(Transaction { ..placeholder, validity_range: interval.after(test_ts) }, 3153, test_price(), nonce()) == Price(412345, -2)
 }
 
 test signed_future() fail {
-  read_price(
-    Signed(test_vk),
-    tx_from(test_ts - 120_000),
+  read(tx_between(test_ts - 120_000, test_ts - 90_000), 3153, test_price(), nonce()) == Price(412345, -2)
+}
+
+test signed_zero_price() fail {
+  read(
+    tx_between(test_ts, test_ts + 30_000),
     3153,
-    60_000,
-    Some(test_price()),
-  ) == Price(412345, -2)
+    SignedPrice {
+      ..test_price(),
+      mantissa: 0,
+      signature: #"0244e9165a3f629e702f62f3b31cb3a04ec1666fcf3d651e9fe7eb6ec16a0e82a55c98e6b9db331c72be46716b86a5ca0db6d67e46e95b994bf38ef8813aec09",
+    },
+    nonce(),
+  ) == Price(0, -2)
 }
 
 test signed_missing() fail {
-  read_price(Signed(test_vk), tx_from(test_ts), 3153, 60_000, None) == Price(
-    412345,
-    -2,
-  )
-}
-
-test no_lower_bound() fail {
-  read_price(
-    Signed(test_vk),
-    Transaction { ..placeholder, validity_range: interval.everything },
-    3153,
-    60_000,
-    Some(test_price()),
-  ) == Price(412345, -2)
+  read_price(Signed(test_vk), tx_between(test_ts, test_ts + 30_000), 3153, 60_000, None, nonce()) == Price(412345, -2)
 }

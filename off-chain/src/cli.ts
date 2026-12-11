@@ -44,10 +44,11 @@ function oracleSeed(): string {
   return seed;
 }
 
-async function signedPrice(feedId: number) {
+/** A quote callback: fetch a market price and sign it for the pool input being spent. */
+const quoteFor = (feedId: number) => async (nonce: { txHash: string; outputIndex: number }) => {
   const p = await fetchPrice(feedId);
-  return signPrice(oracleSeed(), p.source === "pyth" ? p : attestPrice(p));
-}
+  return signPrice(oracleSeed(), p.source === "pyth" ? p : attestPrice(p), nonce);
+};
 
 async function load() {
   const s = await setup();
@@ -165,8 +166,7 @@ async function main() {
       const { praetor } = await load();
       const [feed, side, margin, lev] = args;
       if (side !== "long" && side !== "short") throw new Error("side must be long or short");
-      const price = await signedPrice(Number(feed));
-      await submit(await praetor.open({ feedId: Number(feed), side, margin: toUnits(margin), leverage: Number(lev), price }));
+      await submit(await praetor.open({ feedId: Number(feed), side, margin: toUnits(margin), leverage: Number(lev), quote: quoteFor(Number(feed)) }));
       return;
     }
     case "positions": {
@@ -180,8 +180,8 @@ async function main() {
     case "liquidate": {
       const { praetor } = await load();
       const pos = await findPosition(praetor, args[0]);
-      const price = await signedPrice(pos.datum.feedId);
-      await submit(cmd === "close" ? await praetor.close(pos.utxo, price) : await praetor.liquidate(pos.utxo, price));
+      const quote = quoteFor(pos.datum.feedId);
+      await submit(cmd === "close" ? await praetor.close(pos.utxo, quote) : await praetor.liquidate(pos.utxo, quote));
       return;
     }
     case "keeper": {
@@ -189,12 +189,12 @@ async function main() {
       const every = Number(args[0] ?? 0);
       do {
         for (const pos of await praetor.positions()) {
-          const price = await signedPrice(pos.datum.feedId).catch(() => null);
+          const price = await fetchPrice(pos.datum.feedId).catch(() => null);
           if (!price) continue;
           const move = pnl(pos.datum.side, pos.datum.notional, pos.datum.entry, price);
           if (isLiquidatable(pos.datum.margin, move, pos.datum.notional, pos.datum.maintMarginBps)) {
             console.log(`liquidating ${pos.utxo.input.txHash}#${pos.utxo.input.outputIndex}`);
-            await submit(await praetor.liquidate(pos.utxo, price)).catch((e) => console.error(String(e)));
+            await submit(await praetor.liquidate(pos.utxo, quoteFor(pos.datum.feedId))).catch((e) => console.error(String(e)));
           }
         }
         if (every > 0) await new Promise((r) => setTimeout(r, every * 1000));

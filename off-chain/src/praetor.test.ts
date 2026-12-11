@@ -50,20 +50,21 @@ describe("settlement math mirrors the validator", () => {
 
 describe("oracle signing matches the on-chain verifier", () => {
   const seed = "01".repeat(32);
+  const nonce = { txHash: "33".repeat(32), outputIndex: 0 };
 
   it("lays out the message exactly like praetor/oracle.price_message", () => {
-    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n)).toString("hex")).toBe(
-      "50524145544f523100000c518000000000064ab97e0000019b0a0a3600",
+    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n, nonce)).toString("hex")).toBe(
+      "50524145544f523200000c518000000000064ab97e0000019b0a0a360033333333333333333333333333333333333333333333333333333333333333330000",
     );
   });
 
-  it("produces the signature the Aiken tests verify", () => {
+  it("produces the signature the Aiken tests verify, bound to the pool input", () => {
     expect(verificationKeyFromSeed(seed)).toBe(
       "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     );
-    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n });
+    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n }, nonce);
     expect(signed.signature).toBe(
-      "b8aad86ef48325a89b5cef2a773a61dee9e1f7f26f1d3ce653909c0f7a14da399f67dbe24bad3625285465ef45b6392d5c855066e7f87a66c8605bc9d66b3d00",
+      "69633e7871d76c702d2b375ba3a06b39e440bd1799f2ab0049797f11b0f8453c1e4c91876afcddb2d323d241c7d9ab16946d8833194e70e0d5dd820873002d04",
     );
   });
 });

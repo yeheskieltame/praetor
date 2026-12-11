@@ -1,6 +1,6 @@
 import { bech32FromHex } from "praetor-off-chain/node";
 
-import { errorJson, json, praetorFor, signedPrice } from "@/lib/server";
+import { errorJson, json, praetorFor, quoteFor } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +33,14 @@ export async function POST(request: Request) {
       case "open": {
         const feedId = Number(body.feedId);
         const side = body.side === "short" ? "short" : "long";
-        const price = await signedPrice(feedId);
-        built = await praetor.open({ feedId, side, margin: units(body.margin), leverage: Number(body.leverage), price });
+        built = await praetor.open({ feedId, side, margin: units(body.margin), leverage: Number(body.leverage), quote: quoteFor(feedId) });
         break;
       }
       case "close":
       case "liquidate": {
         const p = await position(String(body.ref));
-        const price = await signedPrice(p.datum.feedId);
-        built = body.action === "close" ? await praetor.close(p.utxo, price) : await praetor.liquidate(p.utxo, price);
+        const quote = quoteFor(p.datum.feedId);
+        built = body.action === "close" ? await praetor.close(p.utxo, quote) : await praetor.liquidate(p.utxo, quote);
         break;
       }
       default:

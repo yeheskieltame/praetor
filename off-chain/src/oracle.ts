@@ -18,14 +18,22 @@ export type SignedPrice = {
 
 export type UnsignedPrice = Omit<SignedPrice, "signature">;
 
-/** "PRAETOR1" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms) */
-export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint): Uint8Array {
-  const buf = Buffer.alloc(29);
-  buf.write("PRAETOR1", 0, "ascii");
+/** The pool input a price is signed for: makes every signature single-use. */
+export type Nonce = { txHash: string; outputIndex: number };
+
+/**
+ * "PRAETOR2" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms)
+ *   ‖ nonce tx id (32 bytes) ‖ u16(nonce output index)
+ */
+export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint, nonce: Nonce): Uint8Array {
+  const buf = Buffer.alloc(63);
+  buf.write("PRAETOR2", 0, "ascii");
   buf.writeUInt32BE(feedId, 8);
   buf.writeBigUInt64BE(mantissa + (1n << 63n), 12);
   buf.writeUInt8(expo + 128, 20);
   buf.writeBigUInt64BE(timestampMs, 21);
+  Buffer.from(nonce.txHash, "hex").copy(buf, 29);
+  buf.writeUInt16BE(nonce.outputIndex, 61);
   return buf;
 }
 
@@ -41,8 +49,8 @@ export function verificationKeyFromSeed(seedHex: string): string {
   return Buffer.from(der.subarray(-32)).toString("hex");
 }
 
-export function signPrice(seedHex: string, p: UnsignedPrice): SignedPrice {
-  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs);
+export function signPrice(seedHex: string, p: UnsignedPrice, nonce: Nonce): SignedPrice {
+  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs, nonce);
   return { ...p, signature: sign(null, msg, privateKey(seedHex)).toString("hex") };
 }
 

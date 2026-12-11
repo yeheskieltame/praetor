@@ -68,10 +68,16 @@ export async function marketPrice(feedId: number) {
   }
 }
 
-/** A freshly signed price for a trade, or an error when the market is closed. */
-export async function signedPrice(feedId: number) {
-  const p = await fetchPrice(feedId);
-  return signPrice(env("ORACLE_SIGNER_SEED"), p.source === "pyth" ? p : attestPrice(p));
+/**
+ * Quote callback for a trade: fetches the price and signs it for the exact pool
+ * input the transaction spends (a signature is single-use). Fails when the
+ * market is closed.
+ */
+export function quoteFor(feedId: number) {
+  return async (nonce: { txHash: string; outputIndex: number }) => {
+    const p = await fetchPrice(feedId);
+    return signPrice(env("ORACLE_SIGNER_SEED"), p.source === "pyth" ? p : attestPrice(p), nonce);
+  };
 }
 
 // ------------------------------------------------------------ faucet

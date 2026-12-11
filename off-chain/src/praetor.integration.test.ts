@@ -74,8 +74,8 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     expect(pool0.stable).toBe(tusd(1_000));
     expect(pool0.datum.shares).toBe(tusd(1_000));
 
-    const price = (mantissa: bigint) =>
-      signPrice(ORACLE_SEED, { feedId: GOLD, mantissa, expo: -2, timestampMs: BigInt(Date.now()) });
+    const price = (mantissa: bigint) => (nonce: { txHash: string; outputIndex: number }) =>
+      signPrice(ORACLE_SEED, { feedId: GOLD, mantissa, expo: -2, timestampMs: BigInt(Date.now()) }, nonce);
     const submit = async (built: { sign(): Promise<unknown>; submit(): Promise<unknown>; txHash: string }) => {
       await built.sign();
       await built.submit();
@@ -83,7 +83,7 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     };
 
     // Long 100 tUSD × 5 at 4000.00, close at 4400.00 (+10%).
-    await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, price: price(400000n) }));
+    await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, quote: price(400000n) }));
     const afterOpen = await praetor.readPool();
     expect(afterOpen.stable).toBe(750_400_000n);
     expect(afterOpen.datum.reserved).toBe(tusd(250));
@@ -96,7 +96,7 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     expect(afterClose.datum.reserved).toBe(0n);
 
     // Short 100 × 5 at 4000.00; gold rallies to 4600.00 (+15%) → liquidatable.
-    await submit(await praetor.open({ feedId: GOLD, side: "short", margin: tusd(100), leverage: 5, price: price(400000n) }));
+    await submit(await praetor.open({ feedId: GOLD, side: "short", margin: tusd(100), leverage: 5, quote: price(400000n) }));
     const [short] = await praetor.positions();
     await submit(await praetor.liquidate(short.utxo, price(460000n)));
     const afterLiq = await praetor.readPool();
