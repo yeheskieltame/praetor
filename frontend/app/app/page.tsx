@@ -258,7 +258,7 @@ export default function TradeApp() {
         </nav>
         <div className="appbar-right">
           <span className="pill">Preprod</span>
-          <button className="btn ghost" onClick={faucet} disabled={locked}>Get test tUSD</button>
+          <button className="btn ghost" onClick={faucet} disabled={locked}><span className="lg-only">Get test tUSD</span><span className="sm-only">Faucet</span></button>
           {wallet ? (
             <span className="wallet-chip" title={wallet.address}>
               <WalletIcon />
@@ -266,7 +266,7 @@ export default function TradeApp() {
             </span>
           ) : (
             <div className="wallet-menu">
-              <button className="btn primary icon" onClick={() => setWalletMenu((v) => !v)}><WalletIcon />Connect wallet</button>
+              <button className="btn primary icon" onClick={() => setWalletMenu((v) => !v)}><WalletIcon />Connect<span className="lg-only">&nbsp;wallet</span></button>
               {walletMenu && (
                 <div className="menu" role="menu">
                   {wallets.length ? (
