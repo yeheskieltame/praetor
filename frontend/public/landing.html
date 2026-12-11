@@ -173,6 +173,16 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .badge.hours{background:#e6eef8;color:#3c6390}
 .badge.delayed{background:#f8ecd2;color:#8a6410}
 
+/* scroll cue: tells you there is more below and how far you are; gone at the end */
+.scroll-cue{position:fixed;left:50%;bottom:26px;z-index:40;width:56px;height:56px;margin-left:-28px;padding:0;border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px rgba(31,36,48,.14);opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s;pointer-events:none}
+.scroll-cue.on{opacity:1;transform:none;pointer-events:auto}
+.scroll-cue svg{width:56px;height:56px;display:block;fill:none;stroke-linecap:round}
+.cue-bg{stroke:rgba(31,36,48,.1);stroke-width:2.5}
+.cue-bar{stroke:#2f7cf0;stroke-width:2.5;stroke-dasharray:0 100;transform:rotate(-90deg);transform-origin:center}
+.cue-arrow{stroke:#1f2430;stroke-width:2.4;stroke-linejoin:round;animation:cue-bob 1.8s ease-in-out infinite}
+.scroll-cue:hover{background:#fff}
+@keyframes cue-bob{0%,100%{transform:translateY(-3px);opacity:.55}50%{transform:translateY(3px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.cue-arrow{animation:none}}
 .bento{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;margin-top:56px}
 .bx{grid-column:span 4;display:flex;flex-direction:column;gap:18px;padding:26px;border-radius:24px;background:rgba(255,255,255,.6);box-shadow:0 12px 34px rgba(31,36,48,.06);overflow:hidden}
 .bx-text{display:grid;gap:6px}
@@ -184,6 +194,17 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .bx-wide{grid-column:span 8}
 .bx-dark{grid-column:span 4;background:var(--dark);color:#fff}
 .bx-dark .bx-text span{color:#9a9eab}
+.bx-agent{grid-column:span 8;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;align-items:center}
+.bx-url{justify-self:start;margin-top:8px;padding:8px 14px;border-radius:999px;background:#fff;box-shadow:0 4px 14px rgba(31,36,48,.08);font-size:13px;color:var(--ink,#1f2430)}
+.agent-shots{position:relative;min-height:300px}
+.agent-shots img{position:absolute;border-radius:16px}
+.agent-shots .s1{width:92%;top:0;left:0;transform:rotate(-2deg)}
+.agent-shots .s2{width:62%;right:0;bottom:0;box-shadow:0 24px 50px rgba(20,24,36,.35);transform:rotate(2deg)}
+.bx-safe{gap:10px}
+.bx-safe .count{font-size:88px;line-height:.9;font-weight:700;letter-spacing:-.05em;background:linear-gradient(180deg,#fff,#8fc1ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.safe-lead{font-size:15px;line-height:1.5;color:#c9cdd8}
+.safe-list{margin:14px 0 0;padding:0;list-style:none}
+.safe-list li{padding:11px 0;border-top:1px solid rgba(255,255,255,.1);font-size:14px;color:#e8ebf2}
 .bx pre{margin-top:auto;padding:16px 18px;border-radius:14px;background:#1d2030;color:#cfd6e6;font-size:13px;line-height:1.6;overflow-x:auto}
 
 .roles{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
@@ -219,7 +240,7 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 @media (max-width:1100px){
   .mks{grid-template-columns:repeat(3,1fr)}
   .steps{grid-template-columns:repeat(2,1fr)}
-  .bx,.bx-dark{grid-column:span 6}.bx-wide{grid-column:span 12}.bx-ticket{grid-row:auto;grid-column:span 6}
+  .bx,.bx-dark{grid-column:span 6}.bx-wide,.bx-agent,.bx-safe{grid-column:span 12}.bx-ticket{grid-row:auto;grid-column:span 6}
 }
 @media (max-width:819px){
   .sec{padding:96px 20px 0}
@@ -228,7 +249,8 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   .mks{grid-template-columns:1fr 1fr;gap:20px 14px}
   .steps{grid-template-columns:1fr}
   .bento{grid-template-columns:1fr}
-  .bx,.bx-dark,.bx-wide,.bx-ticket{grid-column:auto;grid-row:auto}
+  .bx,.bx-dark,.bx-wide,.bx-ticket,.bx-agent,.bx-safe{grid-column:auto;grid-row:auto}
+  .bx-agent{grid-template-columns:1fr}.agent-shots{min-height:250px}.bx-safe .count{font-size:72px}
   .stats{gap:28px;margin-top:48px}
   #cta{margin-top:110px;padding:96px 20px 32px}
   .foot{margin-top:80px}
@@ -344,6 +366,7 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 </nav>
 
 <main>
+<button class="scroll-cue" id="cue" aria-label="Scroll down"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" class="cue-bg"/><circle cx="28" cy="28" r="25" class="cue-bar" pathLength="100"/><path class="cue-arrow" d="M21 25l7 7 7-7"/></svg></button>
 <section id="story">
   <header class="hero" id="top">
     <div class="hl" role="heading" aria-level="1" aria-label="Trade the World">
@@ -478,13 +501,8 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
       <article class="bx bx-ticket r"><div class="bx-text"><strong>Trade</strong><span>Pick a market, set your margin and leverage, and see where you&apos;d get liquidated, the most you can win and every fee before you sign.</span></div><img src="/landing/shot-ticket.webp" alt="The trade ticket for a cocoa short" loading="lazy"></article>
       <article class="bx bx-wide r" style="--i:1"><div class="bx-text"><strong>Dashboard</strong><span>Your money at a glance: where it sits, your open trades, and how close each one is to liquidation.</span></div><img src="/landing/shot-portfolio.webp" alt="Portfolio value and allocation" loading="lazy"><img src="/landing/shot-trades.webp" alt="An open cocoa trade with its liquidation meter" loading="lazy"></article>
       <article class="bx bx-wide r" style="--i:2"><div class="bx-text"><strong>Liquidate</strong><span>Every open trade, riskiest first, with the fee you&apos;d earn. Anyone can do it.</span></div><img src="/landing/shot-liquidate.webp" alt="The liquidation watch list" loading="lazy"></article>
-      <article class="bx bx-dark r"><div class="bx-text"><strong>AI agents as liquidators</strong><span>Hand the Praetor MCP server to an always-on agent. It watches every trade and liquidates the ones that qualify, signing with its own wallet.</span></div><pre><code>praetor-liquidator · MCP tools
-  praetor_overview
-  praetor_watchlist
-  praetor_liquidate
-  praetor_liquidate_ready</code></pre></article>
-      <article class="bx r" style="--i:1"><div class="bx-text"><strong>Rules live on-chain</strong><span>Leverage caps, fresh prices, reserves and fees are all checked by the validator. 109 tests, and 55 of them are attacks that must fail.</span></div></article>
-      <article class="bx r" style="--i:2"><div class="bx-text"><strong>Settings with notice</strong><span>Market limits live in IOG's ContractsLibrary Settings. Changes wait out a delay, and every trade keeps the terms it opened with.</span></div></article>
+      <article class="bx bx-agent r"><div class="bx-text"><strong>Your AI agent, as a liquidator</strong><span>Add one URL to Claude or any MCP agent and sign in with your wallet. It learns how Praetor works, watches every trade around the clock and liquidates what qualifies. The fees go to you; Praetor pays the network fee.</span><code class="bx-url">praetor-fi.vercel.app/mcp</code></div><div class="agent-shots"><img class="s1" src="/landing/shot-signin.webp" alt="Signing in to Praetor with a Cardano wallet" loading="lazy"><img class="s2" src="/landing/shot-claude.webp" alt="Claude walking through the Praetor tools after sign-in" loading="lazy"></div></article>
+      <article class="bx bx-dark bx-safe r" style="--i:1"><strong class="count" data-to="55">55</strong><span class="safe-lead">attacks the validator must reject, out of 109 on-chain tests.</span><ul class="safe-list"><li>Leverage and size caps on every market</li><li>Only fresh, signed prices</li><li>Every payout reserved up front</li><li>Settings change only after a delay, through IOG&apos;s ContractsLibrary</li></ul></article>
     </div>
   </section>
 
@@ -774,6 +792,19 @@ function compensate() {
   put(more, 'transform', d ? `translate3d(0,${d}px,0)` : '');
 }
 
+/* ================= scroll cue ================= */
+const cue = $('#cue'), cueBar = cue.querySelector('.cue-bar');
+let cueK = -1;
+function cueStep(t) {
+  const k = clamp(sy / Math.max(1, maxScroll()));
+  if (Math.abs(k - cueK) > .002) { cueBar.style.strokeDasharray = `${(k * 100).toFixed(1)} 100`; cueK = k; }
+  cue.classList.toggle('on', t > 2 && k < .985);   // after the intro, until the very end
+}
+cue.addEventListener('click', () => {
+  const to = clamp(sy + innerHeight * .85, 0, maxScroll());
+  if (SMOOTH) { ty = to; scrollTo(0, to); lastWheel = performance.now(); } else scrollTo({ top: to, behavior: RM ? 'auto' : 'smooth' });
+});
+
 /* ================= hero intro (time-based) ================= */
 let introDone = false;
 const PLANE = [[.33, -3, 73], [.45, 4, 71], [.60, 13, 65], [.70, 22, 55], [.80, 31, 44], [.87, 32.5, 47.5], [.93, 26, 48], [1.00, 21.5, 45], [1.07, 22.5, 51.5], [1.15, 27, 52]];
@@ -1007,6 +1038,7 @@ function frame(now) {
     if (!introDone) intro(99);
     cardsStep(0, 99, dt);
     navStep(0);
+    cueStep(9);
     requestAnimationFrame(frame); return;
   }
   const p = clamp((sy - storyTop) / storyRange);
@@ -1021,6 +1053,7 @@ function frame(now) {
   skyStep(p, dt, t);
   manifestoStep();
   navStep(p);
+  cueStep(t);
   first = false;
   requestAnimationFrame(frame);
 }
@@ -1049,7 +1082,7 @@ function countUp(el) {
   const step = now => { const k = Math.min(1, (now - t0) / 1600); el.textContent = pre + Math.round(to * ease3(k)) + suf; if (k < 1) requestAnimationFrame(step); };
   el.textContent = pre + '0' + suf; requestAnimationFrame(step);
 }
-$$('.vcard').forEach(card => {
+$$('.vcard, .bx-safe').forEach(card => {
   const io2 = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     const c = card.querySelector('.count'); if (c) countUp(c);
