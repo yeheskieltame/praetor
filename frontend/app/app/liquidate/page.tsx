@@ -125,7 +125,7 @@ export default function Liquidate() {
         <div>
           <h2>Let an AI agent do it</h2>
           <p className="muted">
-            Add the server to Claude, Cursor or any MCP agent, then send it the prompt. It learns how Praetor works, asks for the wallet address that should receive your fees, and keeps watch around the clock. Praetor pays the network fee.
+            Add the server to Claude, Cursor or any MCP agent, then send it the prompt. Your agent opens a page here to sign in with your wallet, so it knows where your fees go. From then on it keeps watch around the clock, and Praetor pays the network fee.
           </p>
           <p className="muted small">Rather run a plain bot? <code>{KEEPER}</code></p>
         </div>
