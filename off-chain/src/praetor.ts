@@ -406,7 +406,7 @@ export class Praetor {
     );
   }
 
-  private async settle(position: UTxO, quote: Quote, kind: "close" | "liquidate") {
+  private async settle(position: UTxO, quote: Quote, kind: "close" | "liquidate", payTo?: string) {
     const cfg = this.deployment.config;
     const pool = await this.livePool();
     const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
@@ -428,9 +428,13 @@ export class Praetor {
         ...this.stableOutput(cfg.treasury, treasuryCut, tag, "treasury"),
       ];
     } else {
-      const [toTrader, , back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
+      const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
       toPool = back;
-      extra = this.stableOutput(ownerAddress, toTrader, tag, "owner");
+      extra = [
+        ...this.stableOutput(ownerAddress, toTrader, tag, "owner"),
+        // the liquidator's fee is unconstrained on chain: by default it lands in the change, or goes where asked
+        ...(payTo ? this.stableOutput(payTo, toLiquidator, tag, "liquidator") : []),
+      ];
     }
     const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved - ps.reserve, oi: bumpOi(pool.datum, ps.feedId, ps.side, -ps.notional) };
     const positionName = position.output.amount.find((a) => a.unit.startsWith(this.deployment.pool.policyId))!.unit.slice(56);
@@ -452,8 +456,9 @@ export class Praetor {
     return this.settle(position, quote, "close");
   }
 
-  liquidate(position: UTxO, quote: Quote) {
-    return this.settle(position, quote, "liquidate");
+  /** `payTo` sends the liquidator fee to another address (a keeper signs and pays, someone else earns). */
+  liquidate(position: UTxO, quote: Quote, payTo?: string) {
+    return this.settle(position, quote, "liquidate", payTo);
   }
 
   /** Mint test stablecoin to `to` (deployer wallet only: the policy is its key). */
