@@ -98,7 +98,7 @@ export default function TradeApp() {
           const p = m.quote.price ? priceOf(m.quote.price) : null;
           return (
             <button key={m.feedId} role="tab" aria-selected={selected?.feedId === m.feedId} className="tick" onClick={() => setFeedId(m.feedId)}>
-              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m) && <span className={`lamp on ${m.delayed ? "delayed" : ""}`} title={m.delayed ? "Open · ~10 min delayed data (testnet)" : "Market open"} />}</span>
+              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m) && <span className={`lamp on ${m.delayed ? "delayed" : ""}`} title={m.delayed ? "Open · delayed data, 10–20 min (testnet)" : "Market open"} />}</span>
               <span className="tick-price">{p === null ? "—" : money(p, m.info?.digits ?? 2)}</span>
               <span className="tick-foot">
                 <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
@@ -128,8 +128,8 @@ export default function TradeApp() {
                   <img className="ico lg" src={selected.info?.icon} alt="" width={36} height={36} />
                   {selected.info?.name}
                   <span className="tag">{selected.info?.group}</span>
-                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "Testnet quotes ~10 min delayed public futures data until Pyth Lazer" : undefined}>
-                    {isOpen(selected) ? (selected.delayed ? "Delayed ~10 min" : "Live") : "Closed"}
+                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "Testnet quotes delayed public futures data (10–20 min) until Pyth Lazer" : undefined}>
+                    {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : "Closed"}
                   </span>
                 </div>
                 <div className="chart-price">
@@ -227,7 +227,7 @@ export default function TradeApp() {
       <footer className="appfoot">
         {state?.oracle === "pyth"
           ? "Prices from Pyth Lazer, verified on-chain."
-          : "Prices: public market data signed by the Praetor fallback oracle key until Pyth Lazer. Bitcoin, Cardano and gold are real-time around the clock, S&P 500 and Nasdaq 100 during US market hours; oil and food quote ~10 min delayed futures data on testnet."}
+          : "Prices: public market data signed by the Praetor fallback oracle key until Pyth Lazer. Bitcoin, Cardano and gold are real-time around the clock, S&P 500 and Nasdaq 100 during US market hours; oil and food quote delayed futures data (10–20 min) on testnet."}
         {state && <> · Pool script <code>{state.poolAddress.slice(0, 18)}…</code></>}
       </footer>
     </>
