@@ -95,7 +95,7 @@ export const LP_METADATA = {
 /** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
 /**
  * Default markets. Borrow fee: 5 bps/day (crypto, gold, indices), 8 bps/day
- * (oil and food). Oil and food quote delayed (10–20 min) public futures data on
+ * (oil and food). Oil and food quote delayed (10 to 20 min) public futures data on
  * testnet until Pyth Lazer, so their staleness limit is 30 min.
  */
 export const DEFAULT_MARKETS: Market[] = [

@@ -123,7 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { confirmed } = await api<{ confirmed: boolean }>(`/api/status?tx=${confirming.txHash}`);
         if (!confirmed) return;
         setConfirming(null);
-        setNotice({ kind: "ok", title: `${confirming.label} confirmed`, text: "Settled on-chain. Balances are updated.", txHash: confirming.txHash });
+        setNotice({ kind: "ok", title: `${confirming.label} confirmed`, text: "Done. Your balances are up to date.", txHash: confirming.txHash });
         refresh();
       } catch {
         // keep polling
@@ -234,7 +234,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             <img src="/praetor-mark.png" alt="" width={28} height={28} />
             <div>
               <strong>Praetor</strong>
-              <span>Long or short real-world prices with a stablecoin, on Cardano.</span>
+              <span>Trade real-world prices with a stablecoin, on Cardano.</span>
             </div>
           </div>
           <nav className="appfooter-links" aria-label="Footer">

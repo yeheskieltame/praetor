@@ -4,7 +4,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an always-on AI agent
 
 ## How it stays safe
 
-- **Your seed phrase never leaves this process.** The server asks the Praetor app to build the transaction (with a fresh, verified oracle price), signs it locally and sends back only the witness set — the same flow a browser wallet uses.
+- **Your seed phrase never leaves this process.** The server asks the Praetor app to build the transaction (with a fresh, verified oracle price), signs it locally and sends back only the witness set. It is the same flow a browser wallet uses.
 - **It only liquidates what the validator allows.** Every call re-checks `margin + pnl ≤ notional × maintenance` on fresh state; the on-chain script enforces the same rule.
 - **Write tools are marked** (`destructiveHint`), so hosts ask before running them unless you auto-approve.
 - Use a **dedicated preprod test wallet** with a few tADA for fees.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Praetor — pitch</title>
+<title>Praetor pitch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -99,7 +99,7 @@
   <div class="flow">LP  ── deposit tUSD ──▶  POOL UTxO  ── reserve for max gain ──▶  POSITION UTxO  ◀── trader margin
                          (POOL NFT)  ◀── settle at oracle price ──  (margin + reserve + NFT)  ──▶ payout
 
-Reads, as a reference input:  ContractsLibrary Settings UTxO — markets, leverage caps, fees (changes wait a public delay)
+Reads as a reference input: the ContractsLibrary Settings UTxO (markets, leverage caps, fees; changes wait a public delay)
 Oracle:  Pyth Lazer (verified by Pyth's withdraw script)  or  Ed25519 fallback signer</div>
   <ul style="margin-top:28px">
     <li>The pool is every trader's counterparty (Ostium/GMX model): no order book, no DEX dependency</li>
@@ -143,9 +143,9 @@ Oracle:  Pyth Lazer (verified by Pyth's withdraw script)  or  Ed25519 fallback s
   <h2>From preprod to mainnet</h2>
   <div class="cols">
     <ul>
-      <li><span class="wheat">Now</span> — live on preprod: 10 markets, LP pool, dApp, CLI and liquidation keeper</li>
-      <li><span class="wheat">Next</span> — Pyth Lazer key (requested), USDCx/USDM as margin, Tx3 interface, fee sweeps into a ContractsLibrary Smart Wallet</li>
-      <li><span class="wheat">Mainnet</span> — audit, batcher for pool concurrency, mark-to-market LP pricing, SEA merchant onboarding</li>
+      <li><span class="wheat">Now:</span> live on preprod: 10 markets, LP pool, dApp, CLI and liquidation keeper</li>
+      <li><span class="wheat">Next:</span> Pyth Lazer key (requested), USDCx/USDM as margin, Tx3 interface, fee sweeps into a ContractsLibrary Smart Wallet</li>
+      <li><span class="wheat">Mainnet:</span> audit, batcher for pool concurrency, mark-to-market LP pricing, SEA merchant onboarding</li>
     </ul>
     <div>
       <p>Ask</p>

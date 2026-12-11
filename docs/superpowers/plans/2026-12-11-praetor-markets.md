@@ -35,7 +35,7 @@
 - Create: `on-chain/lib/praetor/types.ak`, `on-chain/lib/praetor/math.ak`
 - Delete: `on-chain/validators/giftcard.ak` (+ `spec/giftcard.md`; add `spec/praetor.md` = link to design spec)
 
-**Interfaces — Produces:**
+**Interfaces it produces:**
 ```aiken
 pub type Side { Long  Short }
 pub type Price { mantissa: Int, expo: Int }
@@ -76,7 +76,7 @@ Rules: `pnl` rescales both prices to the smaller expo, `pnl = ±notional*(exit-e
 - Create: `on-chain/lib/pyth/**` (vendored from `pyth-network/pyth-lazer-cardano` `lib/`, Apache-2.0 header kept, ported to stdlib v4 where needed), `on-chain/lib/praetor/oracle.ak`
 - Create: `off-chain/scripts/sign-vector.mjs` (prints a deterministic Ed25519 test vector for the Aiken test)
 
-**Interfaces — Produces:**
+**Interfaces it produces:**
 ```aiken
 pub type OracleSource { PythLazer { pyth_id: PolicyId }  Signed { vk: VerificationKey } }
 pub type SignedPrice { feed_id: Int, mantissa: Int, expo: Int, timestamp_ms: Int, signature: ByteArray }
@@ -127,7 +127,7 @@ Rules (see spec §4.2 + §9):
 - Replace: `off-chain/src/contract.ts` → `off-chain/src/praetor.ts` (browser-safe), `off-chain/src/oracle.ts`, `off-chain/src/settings.ts`, `off-chain/src/cli.ts`, tests `off-chain/src/praetor.test.ts`, `off-chain/src/praetor.integration.test.ts`
 - Modify: `off-chain/package.json` (+ `@contracts-library/meshjs@0.2.0`, `@pythnetwork/pyth-lazer-sdk`), `off-chain/Justfile` (recipes below), `off-chain/.env.example`, `devnet/integration.test.mjs` if it references giftcard.
 
-**Interfaces — Produces (TS):**
+**Interfaces it produces (TS):**
 ```ts
 export type Market = { feedId: number; symbol: string; maxLeverage: number; maintMarginBps: number;
   openFeeBps: number; closeFeeBps: number; liqFeeBps: number; maxGainBps: number; maxOi: bigint;

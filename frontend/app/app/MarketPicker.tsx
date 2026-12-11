@@ -156,7 +156,7 @@ export function MarketPicker(props: { markets: Market[]; selected: Market; onPic
                     </span>
                     <Spark values={m.spark ?? []} up={(m.change24h ?? 0) >= 0} />
                     <span className="mp-row-price">
-                      <strong>{p === null ? "—" : money(p, m.info?.digits ?? 2)}</strong>
+                      <strong>{p === null ? "n/a" : money(p, m.info?.digits ?? 2)}</strong>
                       <span className={(m.change24h ?? 0) >= 0 ? "up" : "down"}>{pct(m.change24h)}</span>
                     </span>
                   </button>

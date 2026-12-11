@@ -2,30 +2,30 @@
 
 # Praetor
 
-**Go long or short on coffee, cocoa, wheat, gold, oil and the S&P 500 — with a stablecoin, on Cardano.**
+**Trade the price of coffee, cocoa, wheat, gold, oil and the S&P 500 on Cardano, using a stablecoin.**
 
-Praetor is an oracle-priced market for real-world prices. You never hold the goods: you take a position on where the price goes, margined in a stablecoin and settled by a Cardano smart contract against a shared liquidity pool. No order book, no counterparty to find.
+You don't buy the coffee. You take a side on where its price goes next. If you're right, you get paid in stablecoin; if you're wrong, you pay. Every trade settles in a Cardano smart contract against one shared pool, so there's no order book and nobody on the other side to wait for.
 
-Built for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken + MeshJS + Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). Live on **preprod**.
+We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken, MeshJS, Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). It runs on **preprod** today.
 
 [Try it](#try-it-on-preprod) · [How it works](#how-it-works) · [Fees and revenue](#fees-and-revenue) · [Run it locally](#run-it-locally)
 
 ---
 
-## Why
+## Why we built it
 
-- **Cardano has no exposure to anything but crypto.** Indigo lists only iUSD/iBTC/iETH/iSOL, and the September 2026 Cardano DeFi ecosystem audit records one perpetuals venue, no options, and "hedging inventory on Cardano" as not possible (gap 2.14).
-- **That is where crypto volume went.** Stocks and commodities are ~69% of Hyperliquid's non-BTC/ETH volume (Delphi, Nov 2026); Ostium traded $843M of oil in two weeks.
-- **Commodity prices are set far from the people who grow them.** Coffee and cocoa are priced on exchanges in New York and London; producers in countries like Indonesia sell at those prices with no simple way to lock them in.
+- **On Cardano you can only trade crypto.** Indigo lists iUSD, iBTC, iETH and iSOL, and that's it. The September 2026 Cardano DeFi ecosystem audit found one perpetuals venue, no options, and listed "hedging inventory on Cardano" as something you simply can't do yet (gap 2.14).
+- **Elsewhere, this is where the volume is.** Stocks and commodities make up about 69% of Hyperliquid's non-BTC/ETH volume (Delphi, Nov 2026). Ostium traded $843M of oil in two weeks.
+- **The people who grow food don't set its price.** Coffee and cocoa are priced on exchanges in New York and London. Growers in places like Indonesia sell at those prices with no easy way to lock one in.
 
-## Who it is for
+## Who it's for
 
-| Who | What they do on Praetor | What they get |
+| Who | What they do | What they get |
 |---|---|---|
-| **Traders** (today) | Go long or short on commodities, indices and crypto with stablecoin margin | Exposure Cardano does not offer elsewhere |
-| **Cooperatives and exporters** (next) | Go **short** a crop to lock in its selling price, then offer farmers a fixed price | Protection when prices fall; farmers get price certainty |
-| **Liquidity providers** | Deposit stablecoin into the pool, which takes the other side of every trade | Trading fees, borrow fees and traders' losses |
-| **Liquidators** | Close trades that ran out of margin — by hand, with a bot, or through an AI agent | The liquidation fee |
+| **Traders** (today) | Go long or short on food, energy, indices and crypto with stablecoin margin | Markets Cardano doesn't have anywhere else |
+| **Cooperatives and exporters** (next) | Go **short** on a crop to lock in today's selling price, then promise farmers a fixed price | A cushion when prices fall, and steady prices for farmers |
+| **Liquidity providers** | Put stablecoin in the pool that takes the other side of every trade | Trading fees, borrow fees and whatever traders lose |
+| **Liquidators** | Close trades that ran out of margin, by hand, with a bot, or with an AI agent | The liquidation fee |
 
 ## How it works
 
@@ -39,71 +39,71 @@ Built for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.c
    Oracle: Pyth Lazer (verified on-chain) or the fallback signer key
 ```
 
-1. **The pool is every trader's counterparty** (the GMX / Ostium model). LPs earn when traders lose and pay when they win.
-2. **Every position is its own UTxO** holding the trader's margin plus a *reserve* the pool locks for the maximum gain. A winning trader is always paid in full from money already set aside.
-3. **Open positions pay a borrow fee** to the pool for the liquidity they reserve, per day of notional. Hold a position long enough and the fee alone brings it to liquidation.
-4. **Anyone can liquidate** a position whose equity fell to its maintenance margin, and earns a fee for it.
-5. **Risk parameters live in a ContractsLibrary Settings UTxO.** Changes are proposed, wait a delay, then apply, so traders and LPs get notice. Each position snapshots its parameters when it opens, so a later change can never hurt an open position.
+1. **The pool is the other side of every trade**, the same idea as GMX and Ostium. LPs earn when traders lose and pay when traders win.
+2. **Each trade lives in its own UTxO.** It holds the trader's margin plus a reserve the pool sets aside for the biggest possible win, so a winner always gets paid in full.
+3. **Open trades pay a small daily borrow fee** to the pool for the money they tie up. Leave a trade open long enough and the fee alone will take it to liquidation.
+4. **Anyone can liquidate** a trade once its equity drops to the maintenance margin, and they keep a fee for doing it.
+5. **The risk settings live in a ContractsLibrary Settings UTxO.** Any change has to wait out a delay before it applies, so nobody gets surprised. Every trade also keeps the settings it opened with, so a later change can't hurt it.
 
 ## Fees and revenue
 
-| Fee | Size | Paid by | Goes to |
+| Fee | How much | Who pays | Where it goes |
 |---|---|---|---|
-| Open | 0.10% of size (crypto, gold, indices) · 0.15% (food) | Trader | **20% Praetor treasury**, 80% LPs |
-| Close | Same as open | Trader | **20% Praetor treasury**, 80% LPs |
-| Borrow | 0.05% of size per day · 0.08% for oil and food | Trader | 100% LPs |
-| Liquidation | 1% of size | Liquidated trader | 100% the liquidator |
+| Open | 0.10% of the trade size (crypto, gold, indices), 0.15% for food | Trader | **20% to Praetor**, 80% to LPs |
+| Close | Same as open | Trader | **20% to Praetor**, 80% to LPs |
+| Borrow | 0.05% of the trade size per day, 0.08% for oil and food | Trader | All of it to LPs |
+| Liquidation | 1% of the trade size | The trader being liquidated | All of it to the liquidator |
 
-**Praetor earns 20% of every open and close fee**, so revenue grows with trading volume. For example, $10M of positions opened and closed in a month pays about $20,000 in fees, of which about $4,000 goes to the treasury.
+**Praetor keeps 20% of every open and close fee**, so it earns more as people trade more. Say $10M worth of trades open and close in a month: that's about $20,000 in fees, and about $4,000 of it goes to Praetor.
 
-**New markets are a Settings change, not a new contract**: one entry with the oracle feed and its risk limits. A partner that needs a market — a cocoa cooperative, say — can ask for it, pay a listing fee and seed the pool as an LP, and becomes its first user. A market can only be listed when the oracle carries its price.
+**Adding a market doesn't need a new contract.** It's one new entry in Settings: the oracle feed plus its risk limits. A partner who wants a market (a cocoa cooperative, for example) can ask for it, pay a listing fee, put money in the pool as an LP, and be its first user. The only hard rule is that the oracle has to carry the price.
 
 ## Markets
 
 | Market | Max leverage | Price data on preprod |
 |---|---|---|
-| Bitcoin, Cardano | 5× | Live, 24/7 |
-| Gold | 10× | Live, 24/7 (PAXG) |
-| S&P 500, Nasdaq 100 | 10× | Live during US market hours |
-| Crude oil | 10× | Delayed ~10 min (testnet only) |
-| Coffee, Cocoa, Wheat, Live cattle | 5× | Delayed 10–20 min (testnet only) |
+| Bitcoin, Cardano | 5× | Live, around the clock |
+| Gold | 10× | Live, around the clock (via PAXG) |
+| S&P 500, Nasdaq 100 | 10× | Live while US markets are open |
+| Crude oil | 10× | About 10 min behind (testnet only) |
+| Coffee, Cocoa, Wheat, Live cattle | 5× | 10 to 20 min behind (testnet only) |
 
-All prices come from real markets. Oil and food only exist as delayed public futures data until [Pyth Lazer](#oracle) is connected, so on testnet they are labelled **Delayed data** in the app.
+Every price comes from a real market. Until Pyth Lazer is connected, oil and food only have delayed public futures data, so the app marks them **Delayed data** on testnet.
 
 ## Try it on preprod
 
-1. Install **Lace** or **Eternl**, switch it to **preprod**, and get test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
-2. Open the dApp, connect your wallet and press **Get test tUSD** (1,000 test dollars).
-3. **Trade** — pick a market, go long or short. The ticket shows size, liquidation price, max payout, and the open and borrow fees.
-4. **Dashboard** — your portfolio, open trades with their distance to liquidation, the liquidity pool (deposit or withdraw), the market and your activity.
-5. **Liquidate** — every open trade sorted by risk, with the fee you would earn.
+1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
+2. Open the app, connect your wallet and press **Get test tUSD** for 1,000 test dollars.
+3. On **Trade**, pick a market and go long or short. Before you sign, you'll see the size, where you'd get liquidated, the most you can win, and the open and borrow fees.
+4. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, the liquidity pool (deposit or withdraw), the market and your activity.
+5. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it.
 
-Every transaction shows its status and a Cardanoscan link until it is confirmed.
+Each transaction shows a status card with a Cardanoscan link until it confirms.
 
 ## Run it locally
 
-Requirements: `just`, Aiken v1.1.24 (via `aikup`, with `~/.aiken/bin` on your `PATH`), Node 22+, Yaci DevKit. `cardano-init doctor` lists anything missing.
+You'll need `just`, Aiken v1.1.24 (installed with `aikup`, with `~/.aiken/bin` on your `PATH`), Node 22 or newer, and Yaci DevKit. `cardano-init doctor` tells you what's missing.
 
 ```bash
 just build       # validators → blueprint/plutus.json → off-chain library → MCP server
-just test        # Aiken, off-chain and MCP tests, then a full lifecycle on a throwaway Yaci devnet
-just frontend    # the dApp on http://localhost:3000 against preprod (needs frontend/.env.local)
+just test        # Aiken, off-chain and MCP tests, then a full run on a throwaway Yaci devnet
+just frontend    # the app on http://localhost:3000, pointed at preprod (needs frontend/.env.local)
 ```
 
-Deploy your own instance:
+To deploy your own copy:
 
 ```bash
 cp off-chain/.env.example off-chain/.env.local   # DEMETER_API_KEY (or BLOCKFROST_PROJECT_ID), MNEMONIC, ORACLE_SIGNER_SEED
 just -f off-chain/Justfile deploy                # writes deployments/preprod.json
-just -f off-chain/Justfile open 1 long 100 3     # trade from the CLI
+just -f off-chain/Justfile open 1 long 100 3     # trade from the command line
 ```
 
-Chain access runs on a [Demeter](https://demeter.run) Blockfrost port (`DEMETER_API_KEY`); a Blockfrost project id works too.
+We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEMETER_API_KEY`). A plain Blockfrost project id works too.
 
-## Liquidators: bot and AI agent
+## Liquidating with a bot or an AI agent
 
-- **Keeper bot:** `just -f off-chain/Justfile keeper 30` scans every 30 s and liquidates what qualifies.
-- **AI agent:** the [liquidator MCP server](mcp/README.md) gives an always-on agent four tools — overview, watchlist, liquidate one, liquidate everything ready. It signs with its owner's own wallet; the seed phrase never leaves the process.
+- **Keeper bot:** `just -f off-chain/Justfile keeper 30` checks every 30 seconds and liquidates whatever qualifies.
+- **AI agent:** the [liquidator MCP server](mcp/README.md) gives an always-on agent four tools: overview, watchlist, liquidate one, and liquidate everything that's ready. It signs with its owner's own wallet, and the seed phrase never leaves the machine.
 
 ## Under the hood
 
@@ -111,39 +111,39 @@ Chain access runs on a [Demeter](https://demeter.run) Blockfrost port (`DEMETER_
 
 `on-chain/validators/praetor.ak` → `on-chain/lib/praetor/pool.ak`
 
-| Action | Enforced on-chain |
+| Action | What the validator checks |
 |---|---|
-| Deposit / Withdraw | Pro-rata LP shares on pool value (free + reserved); only free liquidity can leave |
-| Open | Market enabled; 1 ≤ leverage ≤ cap; margin ≥ minimum; reserve ≤ free liquidity; per-side open-interest cap; owner signs; fresh authenticated price; exact position output; protocol fee to treasury; snapshots fees, borrow rate and `opened_at` (the validity lower bound) |
-| Close | Owner signs; PnL net of the borrow fee; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest back to the pool; position NFT burned |
-| Liquidate | Anyone, only when `margin + pnl ≤ notional × maintenance` (PnL net of the borrow fee); liquidator gets the fee, owner the remaining equity |
-| Position spend | Only together with the pool UTxO, which runs all the rules above |
+| Deposit / Withdraw | LP shares are priced on the whole pool (free + reserved); only free money can leave |
+| Open | Market is enabled; 1 ≤ leverage ≤ the cap; margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
+| Close | The owner signs; PnL includes the borrow fee; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
+| Liquidate | Anyone can, but only when `margin + pnl ≤ notional × maintenance` (PnL includes the borrow fee); the liquidator gets the fee and the owner gets what's left |
+| Position spend | Only together with the pool UTxO, which runs all of the above |
 
-- **Settlement is exact integer math**, shared by the validator (`math.ak`) and a TypeScript mirror (`off-chain/src/math.ts`) tested on the same numbers.
-- **The borrow fee cannot be dodged:** it runs from the open's lower bound (never later than inclusion) to the close's upper bound (never earlier), rounded up.
-- **Payouts are tagged** with the spent UTxO's reference (double-satisfaction guard). Pool and position outputs must hold exactly the expected tokens and no reference script.
-- **Prices must be fresh at the window's upper bound**, the window may not exceed the market's staleness limit, and signed prices commit to the pool input being spent, so each signature is single-use.
-- **Admin limits:** the stablecoin is a validator parameter, not a Settings field, and Settings values are bounded on-chain (fee share 0–100%, fees 0–10%, maintenance margin > 0, leverage 1–100, staleness ≤ 30 min, borrow fee ≤ 10%/day). The admin can tune markets but has no path to pool or trader funds.
+- **All the settlement math is whole numbers.** The validator (`math.ak`) and a TypeScript copy (`off-chain/src/math.ts`) are tested on the same examples.
+- **The borrow fee can't be dodged.** It counts from the open's lower bound (never later than the real time) to the close's upper bound (never earlier), and it rounds up.
+- **Payouts are tagged** with the UTxO they came from, which stops double satisfaction. Pool and position outputs must hold exactly the expected tokens and no reference script.
+- **Prices have to be fresh at the latest moment the transaction could land.** The validity window can't be longer than the market's staleness limit, and a signed price is tied to the pool input it's spent with, so it can only be used once.
+- **The admin's hands are tied.** The stablecoin is fixed in the validator, not in Settings, and every Settings value has on-chain limits (fee share 0 to 100%, fees 0 to 10%, maintenance margin above 0, leverage 1 to 100, staleness up to 30 min, borrow fee up to 10% a day). The admin can tune markets but can't touch the pool or anyone's money.
 
 ### Oracle
 
-`on-chain/lib/praetor/oracle.ak` reads a price from one of two sources, chosen as a validator parameter:
+`on-chain/lib/praetor/oracle.ak` reads prices from one of two sources, picked when the validator is deployed:
 
-- **Pyth Lazer** — the target. The update is verified by Pyth's own withdraw script in the same transaction; Praetor checks feed id and freshness. Parser vendored from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
-- **Signed fallback** — used by this deployment until our Pyth Lazer access is granted. One Ed25519 key signs `"PRAETOR2" ‖ feed ‖ price ‖ expo ‖ source time ‖ pool input`, always with the source's own timestamp. Crypto and gold come from real-time public trades; indices are real-time in US hours; oil and food use delayed futures data (accepted up to 25 min old, testnet only). It is a trusted key and the app says so.
+- **Pyth Lazer** is where we're headed. Pyth's own withdraw script verifies the update in the same transaction, and Praetor checks the feed id and freshness. The parser comes from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
+- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR2" ‖ feed ‖ price ‖ expo ‖ source time ‖ pool input`, always with the source's own timestamp. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
 
 ### ContractsLibrary
 
-- **Settings** (the unchanged reference validator, via `@contracts-library/meshjs`) holds the `PraetorConfig`: treasury, fee share, minimum margin and per-market limits. Praetor reads it as a reference input authenticated by the Settings NFT.
-- **Smart Wallet — evaluated, deliberately not used for fees.** Its spec (§5.2) makes any NFT-less output at the wallet's address unspendable, so per-trade fees sent there would be locked. Fees go to a key address; sweeping them into a Smart Wallet is on the roadmap.
+- **Settings** (the reference validator, unchanged, through `@contracts-library/meshjs`) holds `PraetorConfig`: the treasury, fee share, minimum margin and the limits for each market. Praetor reads it as a reference input, checked by the Settings NFT.
+- **We looked at the Smart Wallet for fees and chose not to use it.** Its spec (§5.2) makes any output without its NFT unspendable, so fees sent there one trade at a time would get stuck. Fees go to a normal key address for now; sweeping them into a Smart Wallet is on the roadmap.
 
 ### Tokens
 
-tUSD and the LP token PLP are CIP-68 fungible tokens (label 333) with reference NFTs (label 100) carrying name, ticker, 6 decimals and logo, so wallets such as Lace display them properly.
+tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a reference NFT (label 100) with its name, ticker, 6 decimals and logo, so wallets like Lace show them properly.
 
 ## Preprod deployment
 
-[`deployments/preprod.json`](deployments/preprod.json) — v5 (borrow fee, delayed testnet feeds). Earlier versions are kept as `preprod-v1…v4-superseded.json`; tUSD keeps the same policy across all of them.
+[`deployments/preprod.json`](deployments/preprod.json) is v5 (borrow fee, delayed testnet feeds). Older versions are kept as `preprod-v1…v4-superseded.json`, and tUSD uses the same policy in all of them.
 
 | Item | Value |
 |---|---|
@@ -156,26 +156,26 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333) with reference 
 
 ## Tests
 
-- **109 Aiken checks**, 55 of them must-fail: forged Settings, backdated validity windows, replayed prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy position, and more.
-- **Off-chain and MCP unit tests** on the same settlement vectors as the validator.
-- **A full lifecycle on a throwaway Yaci devnet**: deploy → open long → close at +10% → open short → liquidate at +15%, checking pool balances to the unit, borrow fee included.
+- **109 Aiken checks**, and 55 of them are attacks that must fail: forged Settings, backdated validity windows, replayed prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, and more.
+- **Off-chain and MCP unit tests** that use the same settlement examples as the validator.
+- **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, and check the pool balance to the last unit, borrow fee included.
 
-## Known limits and roadmap
+## Known limits and what's next
 
-- **Oracle:** the fallback is a single trusted key, and oil and food use delayed data on testnet that a trader with live data could exploit. Pyth Lazer removes both.
-- **Throughput:** one pool UTxO means one pool transaction per block. Mainnet needs a batcher.
-- **LP pricing:** PLP is valued at book value (free + reserved) and ignores unrealised PnL. v2 marks to market.
-- **Borrow fee:** a flat rate per market. Mainnet would tie it to pool utilisation.
-- **Quote-to-inclusion window:** a trader holds a short free option between quoting and inclusion (at most the staleness window). Pyth Lazer and a batcher shrink it.
-- **Keys:** admin and faucet share one testnet key. Mainnet puts Settings behind a multisig.
-- **Path to mainnet:** Pyth Lazer, a real stablecoin (USDCx / USDM), an audit, a batcher, and fee sweeps into a ContractsLibrary Smart Wallet.
+- **Oracle:** the fallback is one key you have to trust, and on testnet oil and food run on delayed data that someone with live prices could exploit. Pyth Lazer fixes both.
+- **Throughput:** with one pool UTxO, only one pool transaction fits in each block. Mainnet needs a batcher.
+- **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades' unrealised PnL. v2 will mark to market.
+- **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
+- **The gap between quote and inclusion:** a trader gets a short free option while their transaction is in flight (at most the staleness window). Pyth Lazer and a batcher shrink it.
+- **Keys:** on testnet the admin and the faucet share one key. On mainnet, Settings goes behind a multisig.
+- **On the way to mainnet:** Pyth Lazer, a real stablecoin (USDCx or USDM), an audit, a batcher, and fee sweeps into a ContractsLibrary Smart Wallet.
 
 ## Repository
 
 ```
 on-chain/     Aiken: praetor validator, settlement math, oracle, vendored Pyth parser, tests
 off-chain/    MeshJS: transaction builders, datum codecs, oracle signer, CLI and keeper, devnet test
-frontend/     Next.js dApp: landing page, Trade, Dashboard, Liquidate
+frontend/     Next.js app: landing page, Trade, Dashboard, Liquidate
 mcp/          MCP server for AI-agent liquidators
 devnet/       Yaci DevKit throwaway chain for integration tests
 docs/         design spec and implementation plan

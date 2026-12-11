@@ -52,7 +52,7 @@ export const TUSD = 1_000_000;
 export const tusd = (s: string | number) => Number(s) / TUSD;
 export const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
-export const pct = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
+export const pct = (x: number | null) => (x === null ? "n/a" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
 /** A market is open while its latest source price is young enough for the signer. */
 export function isOpen(m: Pick<Market, "quote" | "maxAgeMs">) {
   return !!m.quote.price && Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000);
@@ -95,7 +95,7 @@ export const WalletIcon = () => (
 
 export function PositionsTable(props: { positions: Position[]; markets: Market[]; locked: boolean; mode: "own" | "others"; onAction: (ref: string) => void }) {
   if (!props.positions.length) {
-    return <p className="empty">{props.mode === "own" ? "No open positions. Pick a market and open one." : "No other open positions."}</p>;
+    return <p className="empty">{props.mode === "own" ? "No open trades yet. Pick a market and open one." : "No other open positions."}</p>;
   }
   return (
     <div className="scroll">
@@ -118,9 +118,9 @@ export function PositionsTable(props: { positions: Position[]; markets: Market[]
                 <td><span className={`badge ${p.side}`}>{p.side === "long" ? "Long" : "Short"}</span></td>
                 <td className="num">{money(notional)}</td>
                 <td className="num">{money(entry, d)}</td>
-                <td className="num">{now === null ? "—" : money(now, d)}</td>
+                <td className="num">{now === null ? "n/a" : money(now, d)}</td>
                 <td className={`num ${pnl !== null && pnl >= 0 ? "up" : "down"}`}>
-                  {pnl === null ? "—" : `${pnl >= 0 ? "+" : ""}${money(pnl)}`}
+                  {pnl === null ? "n/a" : `${pnl >= 0 ? "+" : ""}${money(pnl)}`}
                   {pnl !== null && <span className="muted small"> {((pnl / margin) * 100).toFixed(0)}%</span>}
                 </td>
                 <td className="num">

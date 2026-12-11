@@ -94,12 +94,12 @@ export default function TradeApp() {
                 <div className="chart-title">
                   <MarketPicker markets={markets} selected={selected} onPick={setFeedId} />
                   <span className="tag">{selected.info?.group}</span>
-                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "Testnet quotes delayed public futures data (10–20 min) until Pyth Lazer" : undefined}>
+                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "On testnet this market uses futures data that runs 10 to 20 minutes behind, until Pyth Lazer is connected" : undefined}>
                     {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : "Closed"}
                   </span>
                 </div>
                 <div className="chart-price">
-                  {livePrice === null ? "—" : money(livePrice, digits)}
+                  {livePrice === null ? "n/a" : money(livePrice, digits)}
                   <span className={`chg ${(selected.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(selected.change24h)}</span>
                 </div>
                 <div className="muted small">{selected.info?.unit} · 24 h</div>
@@ -154,7 +154,7 @@ export default function TradeApp() {
               {preview && (
                 <dl className="facts">
                   <dt>Position size</dt><dd>{money(preview.notional)} tUSD</dd>
-                  <dt>Entry price</dt><dd>{livePrice === null ? "—" : money(livePrice, digits)}</dd>
+                  <dt>Entry price</dt><dd>{livePrice === null ? "n/a" : money(livePrice, digits)}</dd>
                   <dt>Liquidation near</dt><dd>{money(preview.liq, digits)}</dd>
                   <dt>Max payout</dt><dd>{money(preview.maxGain)} tUSD</dd>
                   <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD</dd>
