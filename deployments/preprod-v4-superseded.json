@@ -1,0 +1,165 @@
+{
+  "networkId": 0,
+  "stable": {
+    "policyId": "058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045",
+    "assetName": "0014df1074555344",
+    "keyHash": "bcd65b8bbbd934ea64ad4eb9891964211197a254923af4543f72d915"
+  },
+  "settings": {
+    "policyId": "3cb44a54a44d1b968680bdcfcc9354245f4d189842b8aa6f867b468c",
+    "address": "addr_test1wq7tgjj553x3h95xsz7ulnyn2sj97ngcnppt32n0sea5drqrkcdyz"
+  },
+  "pool": {
+    "seed": {
+      "txHash": "0ad640b92261d3e1b15984ab2182aecb2564c1b7c655e55f9c6656ccf992f0d1",
+      "outputIndex": 3
+    },
+    "policyId": "713ef285a2585c96cbdbe1f8d9237b8161e0b21694f4f911e2f25991",
+    "address": "addr_test1wpcnau595fv9e9ktm0sl3kfr0wqkrc9jz620f7g3ute9nygyp2ygv",
+    "refScript": {
+      "txHash": "78e60a5ae0523140f6abf00b6d76ac233ab2254c9f03a3d91c8a984166e96ed3",
+      "outputIndex": 0
+    }
+  },
+  "oracle": {
+    "kind": "signed",
+    "vk": "07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b"
+  },
+  "config": {
+    "treasury": "addr_test1qz7dvkuth0vnf6ny448tnzgevss3r9az2jfr4az58aedj92m2tsfn2783qxeq4q02p4quaxhmehlz4je436azv37vduqec7rr2",
+    "protocolFeeShareBps": 2000,
+    "minMargin": "10000000",
+    "markets": [
+      {
+        "feedId": 1,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "1000000000000",
+        "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
+        "enabled": true
+      },
+      {
+        "feedId": 16,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "500000000000",
+        "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
+        "enabled": true
+      },
+      {
+        "feedId": 3153,
+        "maxLeverage": 10,
+        "maintMarginBps": 500,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "1000000000000",
+        "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
+        "enabled": true
+      },
+      {
+        "feedId": 3063,
+        "maxLeverage": 10,
+        "maintMarginBps": 500,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "1000000000000",
+        "maxStalenessMs": 1200000,
+        "borrowBpsPerDay": 8,
+        "enabled": true
+      },
+      {
+        "feedId": 3290,
+        "maxLeverage": 10,
+        "maintMarginBps": 500,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "1000000000000",
+        "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
+        "enabled": true
+      },
+      {
+        "feedId": 3291,
+        "maxLeverage": 10,
+        "maintMarginBps": 500,
+        "openFeeBps": 10,
+        "closeFeeBps": 10,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "1000000000000",
+        "maxStalenessMs": 300000,
+        "borrowBpsPerDay": 5,
+        "enabled": true
+      },
+      {
+        "feedId": 3967,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 15,
+        "closeFeeBps": 15,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "500000000000",
+        "maxStalenessMs": 1200000,
+        "borrowBpsPerDay": 8,
+        "enabled": true
+      },
+      {
+        "feedId": 3979,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 15,
+        "closeFeeBps": 15,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "500000000000",
+        "maxStalenessMs": 1200000,
+        "borrowBpsPerDay": 8,
+        "enabled": true
+      },
+      {
+        "feedId": 3977,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 15,
+        "closeFeeBps": 15,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "500000000000",
+        "maxStalenessMs": 1200000,
+        "borrowBpsPerDay": 8,
+        "enabled": true
+      },
+      {
+        "feedId": 3981,
+        "maxLeverage": 5,
+        "maintMarginBps": 800,
+        "openFeeBps": 15,
+        "closeFeeBps": 15,
+        "liqFeeBps": 100,
+        "maxGainBps": 5000,
+        "maxOi": "500000000000",
+        "maxStalenessMs": 1200000,
+        "borrowBpsPerDay": 8,
+        "enabled": true
+      }
+    ]
+  }
+}

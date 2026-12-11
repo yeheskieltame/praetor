@@ -10,7 +10,8 @@ import { Meter, type Tone } from "./viz";
 export function safety(p: Position, markets: Market[]) {
   const r = positionPnl(p, markets);
   const maint = (r.notional * p.maintMarginBps) / 10_000;
-  const room = (r.margin - maint) / r.notional; // price move, as a fraction of entry, that eats the margin
+  // price move, as a fraction of entry, that eats what is left of the margin after the borrow fee so far
+  const room = (r.margin - r.borrow - maint) / r.notional;
   const liq = p.side === "long" ? r.entry * (1 - room) : r.entry * (1 + room);
   const health = r.pnl === null ? 1 : (r.margin + r.pnl - maint) / (r.margin - maint);
   const away = r.now === null ? null : Math.abs(liq - r.now) / r.now;
@@ -62,6 +63,7 @@ export function Positions(props: { positions: Position[]; markets: Market[]; loc
                 <div className="pos-pnl">
                   <span className="k">Profit / loss</span>
                   <strong className={s.pnl !== null && s.pnl >= 0 ? "up" : "down"}>{s.pnl === null ? "—" : `${signed(s.pnl)} tUSD`}</strong>
+                  <span className="muted small">incl. {money(s.borrow, 4)} borrow fee</span>
                 </div>
                 <div className="pos-safety">
                   <span className="k">

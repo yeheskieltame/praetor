@@ -27,6 +27,9 @@ pub type Market {
   max_gain_bps: Int,
   max_oi: Int,
   max_staleness_ms: Int,
+  /// Borrow fee: what an open position pays the pool per day, in bps of its
+  /// notional, for the liquidity reserved for it.
+  borrow_bps_per_day: Int,
   enabled: Bool,
 }
 
@@ -58,7 +61,9 @@ pub type PoolDatum {
 }
 
 /// A trader's position. Fee and margin parameters are snapshotted at open so
-/// later Settings changes cannot affect an existing position.
+/// later Settings changes cannot affect an existing position. `opened_at` is
+/// the open transaction's validity lower bound (POSIX ms), never later than the
+/// moment it was included, so the borrow fee is never under-counted.
 pub type PositionDatum {
   owner: VerificationKeyHash,
   feed_id: Int,
@@ -71,6 +76,8 @@ pub type PositionDatum {
   close_fee_bps: Int,
   liq_fee_bps: Int,
   max_staleness_ms: Int,
+  borrow_bps_per_day: Int,
+  opened_at: Int,
 }
 
 pub type PraetorDatum {

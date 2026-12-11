@@ -19,12 +19,25 @@ pub fn pnl(side: Side, notional: Int, entry: Price, exit: Price) -> Int {
   let expo = math.min(entry.expo, exit.expo)
   let p0 = at_expo(entry, expo)
   let p1 = at_expo(exit, expo)
-  let move =
-    when side is {
-      Long -> p1 - p0
-      Short -> p0 - p1
-    }
+  let move = when side is {
+    Long -> p1 - p0
+    Short -> p0 - p1
+  }
   notional * move / p0
+}
+
+/// Borrow fee owed for holding `notional` from `from` to `to` (POSIX ms) at
+/// `rate_bps_per_day`. Rounded up, so rounding never favours the trader; no
+/// fee for a non-positive duration.
+pub fn borrow_fee(
+  notional: Int,
+  rate_bps_per_day: Int,
+  from: Int,
+  to: Int,
+) -> Int {
+  let num = notional * rate_bps_per_day * math.max(0, to - from)
+  let den = 10_000 * 86_400_000
+  ( num + den - 1 ) / den
 }
 
 /// Split of a voluntary close: `(to_trader, fee_taken, to_pool)`.
@@ -97,6 +110,29 @@ test pnl_rescales_expo() {
 test pnl_loss_floors_against_trader() {
   // -1/3 of 100 is -33.33.., the trader is charged -34
   pnl(Long, 100, Price(300, 0), Price(200, 0)) == -34
+}
+
+test borrow_one_day() {
+  // 1% a day on 500 for exactly one day
+  borrow_fee(500_000_000, 100, 0, 86_400_000) == 5_000_000
+}
+
+test borrow_rounds_up() {
+  // 1 ms of 1 bps/day on 1 unit is a tiny fraction, charged as 1
+  borrow_fee(1, 1, 0, 1) == 1
+}
+
+test borrow_none_without_time() {
+  borrow_fee(500_000_000, 100, 10, 10) == 0 && borrow_fee(
+    500_000_000,
+    100,
+    10,
+    5,
+  ) == 0
+}
+
+test borrow_zero_rate() {
+  borrow_fee(500_000_000, 0, 0, 86_400_000) == 0
 }
 
 test close_capped_at_reserve() {

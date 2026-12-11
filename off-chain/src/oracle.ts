@@ -139,19 +139,25 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
 
 /**
  * Oldest source price the fallback signer will sign. The validator then also
- * requires it to be fresh at the transaction's upper bound (market staleness
- * limit, 300 s), so delayed data simply shows the market as closed.
+ * requires it to be fresh at the transaction's upper bound (the market's
+ * staleness limit). Real-time feeds: 2 min. The futures feeds below only exist
+ * as delayed public data (CME ~10 min, ICE ~20 min), so on testnet they are
+ * signed up to 25 min old (their markets allow 30 min) and labelled delayed;
+ * Pyth Lazer replaces this.
  */
 export const MAX_SOURCE_AGE_MS = 120_000;
+export const DELAYED_FEEDS: ReadonlySet<number> = new Set([3063, 3967, 3979, 3977, 3981]);
+export const DELAYED_SOURCE_AGE_MS = 1_500_000;
+export const maxSourceAgeMs = (feedId: number) => (DELAYED_FEEDS.has(feedId) ? DELAYED_SOURCE_AGE_MS : MAX_SOURCE_AGE_MS);
 
 /**
  * The fallback signer signs the source's own timestamp — never the signing
- * time — and refuses prices older than MAX_SOURCE_AGE_MS ("market closed").
+ * time — and refuses prices older than maxSourceAgeMs ("market closed").
  * Re-stamping delayed data would hand traders with live data a free option.
  */
 export function attestPrice(p: MarketPrice, now = Date.now()): UnsignedPrice {
   const age = now - Number(p.timestampMs);
-  if (age > MAX_SOURCE_AGE_MS) {
+  if (age > maxSourceAgeMs(p.feedId)) {
     throw new Error(`market closed: the latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
   }
   return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: p.timestampMs };

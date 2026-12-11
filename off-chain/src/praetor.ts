@@ -58,7 +58,7 @@ import {
   positionSpendRedeemer,
   type PraetorConfig,
 } from "./data.js";
-import { bps, pnl, type Side, settleClose, settleLiquidation } from "./math.js";
+import { borrowFee, bps, pnl, type Side, settleClose, settleLiquidation } from "./math.js";
 import type { SignedPrice } from "./oracle.js";
 
 /** Signs (or fetches) a price for the pool input the transaction will spend. */
@@ -93,17 +93,22 @@ export const LP_METADATA = {
 };
 
 /** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
+/**
+ * Default markets. Borrow fee: 5 bps/day (crypto, gold, indices), 8 bps/day
+ * (oil and food). Oil and food quote delayed (10–20 min) public futures data on
+ * testnet until Pyth Lazer, so their staleness limit is 30 min.
+ */
 export const DEFAULT_MARKETS: Market[] = [
-  { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
-  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, enabled: true },
+  { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
+  { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
+  { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
+  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
+  { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
+  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
 ];
 
 export type Deployment = {
@@ -154,6 +159,7 @@ export class Praetor {
   private readonly wallet: TxWallet;
   private readonly builder: TxBuilder;
   private readonly network: NetworkInput;
+  private readonly clock: () => number;
   private readonly isPending: (ref: string) => boolean;
   private readonly pollMs: number;
   private readonly pendingTimeoutMs: number;
@@ -172,7 +178,10 @@ export class Praetor {
     isPending?: (ref: string) => boolean;
     pollMs?: number;
     pendingTimeoutMs?: number;
+    /** Wall clock in POSIX ms (tests pin it to know the exact validity bounds). */
+    clock?: () => number;
   }) {
+    this.clock = input.clock ?? Date.now;
     this.network = input.network;
     this.isPending = input.isPending ?? (() => false);
     this.pollMs = input.pollMs ?? 3_000;
@@ -298,15 +307,15 @@ export class Praetor {
    * Validity window. Public networks get 10 minutes for the tx to propagate and
    * land; a local devnet (a customNetwork object) has a short time horizon.
    */
-  private window() {
+  /** Validity bounds the next open/close/liquidate is built with. */
+  bounds() {
     // The validator requires both bounds and (upper − lower) ≤ the market's
-    // staleness limit (300 s), and checks the price against the upper bound.
-    // Public networks: 4 min for the tx to land; a local devnet has a short
-    // time horizon.
-    const now = Date.now();
-    return typeof this.network === "string"
-      ? validity({ from: now - 60_000, until: now + 180_000 })
-      : validity({ from: now - 30_000, until: now + 60_000 });
+    // staleness limit, and checks the price against the upper bound. Public
+    // networks: 4 min for the tx to land; a local devnet has a short horizon.
+    // Bounds sit on whole seconds (slot starts), so the times the script sees
+    // equal these exactly: `opened_at` and the borrow fee depend on them.
+    const now = Math.floor(this.clock() / 1000) * 1000;
+    return typeof this.network === "string" ? { from: now - 60_000, until: now + 180_000 } : { from: now - 30_000, until: now + 60_000 };
   }
 
   // ---------------------------------------------------------------- LP
@@ -352,6 +361,7 @@ export class Praetor {
     const reserve = bps(notional, market.maxGainBps);
     const fee = bps(notional, market.openFeeBps);
     const treasuryCut = bps(fee, cfg.protocolFeeShareBps);
+    const window = this.bounds();
     const position: PositionDatum = {
       owner,
       feedId: p.feedId,
@@ -364,6 +374,8 @@ export class Praetor {
       closeFeeBps: market.closeFeeBps,
       liqFeeBps: market.liqFeeBps,
       maxStalenessMs: market.maxStalenessMs,
+      borrowBpsPerDay: market.borrowBpsPerDay,
+      openedAt: BigInt(window.from),
     };
     const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved + reserve, oi: bumpOi(pool.datum, p.feedId, p.side, notional) };
     const positionName = pool.utxo.input.txHash;
@@ -380,7 +392,7 @@ export class Praetor {
         }),
         ...this.stableOutput(cfg.treasury, treasuryCut, ref(pool.utxo), "treasury"),
         guard.pubKey({ keyHash: owner }),
-        this.window(),
+        validity(window),
       ],
       this.opts(),
     );
@@ -392,7 +404,9 @@ export class Praetor {
     const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
     const price = await quote(ref(pool.utxo));
     if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
-    const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
+    const window = this.bounds();
+    // price PnL minus the borrow fee accrued up to the upper bound, as the validator counts it
+    const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo }) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
     const tag = ref(position);
     const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
     let toPool: bigint;
@@ -420,7 +434,7 @@ export class Praetor {
         mint.plutus({ script, policyId: this.deployment.pool.policyId, redeemer: { data: poolOpRedeemer() }, assets: { [positionName]: -1n } }),
         ...extra,
         ...(kind === "close" ? [guard.pubKey({ keyHash: ps.owner })] : []),
-        this.window(),
+        validity(window),
       ],
       this.opts(),
     );

@@ -18,6 +18,8 @@ export type Market = {
   maxGainBps: number;
   maxOi: bigint;
   maxStalenessMs: number;
+  /** Borrow fee per day, bps of notional, paid to the pool. */
+  borrowBpsPerDay: number;
   enabled: boolean;
 };
 
@@ -44,6 +46,9 @@ export type PositionDatum = {
   closeFeeBps: number;
   liqFeeBps: number;
   maxStalenessMs: number;
+  borrowBpsPerDay: number;
+  /** POSIX ms: the open transaction's validity lower bound. */
+  openedAt: bigint;
 };
 
 export type OracleSource = { kind: "pyth"; policy: string } | { kind: "signed"; vk: string };
@@ -74,6 +79,7 @@ export const marketToData = (m: Market): Data =>
     m.maxGainBps,
     m.maxOi,
     m.maxStalenessMs,
+    m.borrowBpsPerDay,
     bool(m.enabled),
   ]);
 
@@ -104,6 +110,8 @@ export const positionDatumToData = (ps: PositionDatum): Data =>
       ps.closeFeeBps,
       ps.liqFeeBps,
       ps.maxStalenessMs,
+      ps.borrowBpsPerDay,
+      ps.openedAt,
     ]),
   ]);
 
@@ -158,7 +166,7 @@ export function poolDatumFromJson(j: Json): PoolDatum {
 
 export function positionDatumFromJson(j: Json): PositionDatum {
   const [inner] = fields(j, 1);
-  const [owner, feedId, s, entry, notional, margin, reserve, maint, closeFee, liqFee, staleness] = fields(inner, 0);
+  const [owner, feedId, s, entry, notional, margin, reserve, maint, closeFee, liqFee, staleness, borrow, openedAt] = fields(inner, 0);
   const [m, e] = fields(entry, 0);
   return {
     owner: owner.bytes,
@@ -172,6 +180,8 @@ export function positionDatumFromJson(j: Json): PositionDatum {
     closeFeeBps: num(closeFee),
     liqFeeBps: num(liqFee),
     maxStalenessMs: num(staleness),
+    borrowBpsPerDay: num(borrow),
+    openedAt: int(openedAt),
   };
 }
 

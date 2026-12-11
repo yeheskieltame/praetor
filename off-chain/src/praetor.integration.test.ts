@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork } from "./node.js";
 import { signPrice, verificationKeyFromSeed } from "./oracle.js";
+import { borrowFee } from "./math.js";
 import { DEFAULT_MARKETS, Praetor } from "./praetor.js";
 
 // End-to-end lifecycle against a local Yaci devnet: deploy the whole protocol
@@ -68,7 +69,8 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
       applyDelayMs: 60_000,
       onTx: confirm,
     });
-    const praetor = new Praetor({ provider, network, wallet, deployment });
+    let clock = Date.now();
+    const praetor = new Praetor({ provider, network, wallet, deployment, clock: () => clock });
 
     const pool0 = await praetor.readPool();
     expect(pool0.stable).toBe(tusd(1_000));
@@ -83,25 +85,36 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     };
 
     // Long 100 tUSD × 5 at 4000.00, close at 4400.00 (+10%).
+    clock = Date.now();
     await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, quote: price(400000n) }));
     const afterOpen = await praetor.readPool();
     expect(afterOpen.stable).toBe(750_400_000n);
     expect(afterOpen.datum.reserved).toBe(tusd(250));
     const [long] = await praetor.positions();
     expect(long.datum.side).toBe("long");
+    expect(long.datum.borrowBpsPerDay).toBe(5);
 
+    // The pool also earns the borrow fee from opened_at to the close's upper bound.
+    clock = Date.now();
+    const closeUntil = BigInt(praetor.bounds().until);
     await submit(await praetor.close(long.utxo, price(440000n)));
+    const closeBorrow = borrowFee(long.datum.notional, long.datum.borrowBpsPerDay, long.datum.openedAt, closeUntil);
+    expect(closeBorrow).toBeGreaterThan(0n);
     const afterClose = await praetor.readPool();
-    expect(afterClose.stable).toBe(950_800_000n);
+    expect(afterClose.stable).toBe(950_800_000n + closeBorrow);
     expect(afterClose.datum.reserved).toBe(0n);
 
     // Short 100 × 5 at 4000.00; gold rallies to 4600.00 (+15%) → liquidatable.
+    clock = Date.now();
     await submit(await praetor.open({ feedId: GOLD, side: "short", margin: tusd(100), leverage: 5, quote: price(400000n) }));
     const [short] = await praetor.positions();
+    clock = Date.now();
+    const liqUntil = BigInt(praetor.bounds().until);
     await submit(await praetor.liquidate(short.utxo, price(460000n)));
+    const liqBorrow = borrowFee(short.datum.notional, short.datum.borrowBpsPerDay, short.datum.openedAt, liqUntil);
     const afterLiq = await praetor.readPool();
-    // 950.8 − 250 reserve + 0.4 fee, then + 350 − 25 equity returned to the pool.
-    expect(afterLiq.stable).toBe(1_026_200_000n);
+    // −250 reserve + 0.4 fee at open, then + 350 − (25 − borrow) equity returned to the pool.
+    expect(afterLiq.stable).toBe(afterClose.stable + 75_400_000n + liqBorrow);
     expect(await praetor.positions()).toHaveLength(0);
   }, 600_000);
 });

@@ -1,4 +1,4 @@
-import { bech32FromHex } from "praetor-off-chain/node";
+import { bech32FromHex, DELAYED_FEEDS, maxSourceAgeMs } from "praetor-off-chain/node";
 
 import { change24h, sparkline } from "@/lib/history";
 import { MARKETS } from "@/lib/markets";
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       minMargin: d.config.minMargin,
       pool: { stable: pool.stable, ...pool.datum, utxo: `${pool.utxo.input.txHash}#${pool.utxo.input.outputIndex}` },
       positions: positions.map((p) => ({ ref: `${p.utxo.input.txHash}#${p.utxo.input.outputIndex}`, ...p.datum })),
-      markets: d.config.markets.map((m, i) => ({ ...m, info: MARKETS[m.feedId] ?? null, quote: prices[i], change24h: changes[i], spark: sparks[i] })),
+      markets: d.config.markets.map((m, i) => ({ ...m, info: MARKETS[m.feedId] ?? null, quote: prices[i], change24h: changes[i], spark: sparks[i], delayed: DELAYED_FEEDS.has(m.feedId), maxAgeMs: maxSourceAgeMs(m.feedId) })),
       wallet,
     });
   } catch (e) {

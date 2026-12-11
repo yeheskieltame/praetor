@@ -54,7 +54,7 @@ instant parameter changes; mock prices presented as live.
 - **Settings** (reference `settings` validator, unchanged). `current` datum = `PraetorConfig`:
   `stable: (PolicyId, AssetName)`, `treasury: Address`, `protocol_fee_share_bps`,
   `markets: List<Market>` where `Market { feed_id, max_leverage, maint_margin_bps, open_fee_bps,
-  close_fee_bps, liq_fee_bps, max_gain_bps, max_oi, max_staleness_ms, enabled }`.
+  close_fee_bps, liq_fee_bps, max_gain_bps, max_oi, max_staleness_ms, borrow_bps_per_day, enabled }`.
   Read by every Praetor tx as a **reference input**, authenticated by the Settings NFT.
 - **Smart Wallet** holds the treasury.
 - **Pyth Lazer** (`pyth-network/pyth-lazer-cardano`): price = `get_updates(pyth_id, tx)` →
@@ -72,9 +72,9 @@ open_interest: List<(feed_id, long, short)> }`. Mint policy = LP share token and
 |---|---|
 | `Deposit(n)` | Pool stable +n; mint `n × shares / nav` shares (first deposit 1:1). `nav = free_balance + reserved`. |
 | `Withdraw(s)` | Burn s shares; pay `s × nav / shares`, limited to free balance (reserved funds stay locked). |
-| `Open` | Trader pays margin `m`; `notional = m × L`, `L ≤ max_leverage`; open fee to pool/treasury split; pool moves `reserve r = notional × max_gain_bps / 10000` into a new **position UTxO** (holding `m + r` + a freshly minted position NFT, datum `Position { owner, feed_id, side, entry_price, notional, margin, reserve, opened_at }`); `reserved += r`; OI updated and `≤ max_oi`; entry price from oracle. |
-| `Close` | Owner signs. Spends pool + position; `pnl = side × notional × (p − p0) / p0`; trader gets `clamp(m + pnl − close_fee, 0, m + r)`; remainder returns to pool; position NFT burned; `reserved −= r`; OI updated. |
-| `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000`; liquidator gets `liq_fee`, trader gets any remainder, pool the rest; NFT burned. |
+| `Open` | Trader pays margin `m`; `notional = m × L`, `L ≤ max_leverage`; open fee to pool/treasury split; pool moves `reserve r = notional × max_gain_bps / 10000` into a new **position UTxO** (holding `m + r` + a freshly minted position NFT, datum `Position { owner, feed_id, side, entry_price, notional, margin, reserve, …snapshotted fees, borrow_bps_per_day, opened_at }`, where `opened_at` = the tx's validity lower bound); `reserved += r`; OI updated and `≤ max_oi`; entry price from oracle. |
+| `Close` | Owner signs. Spends pool + position; `pnl = side × notional × (p − p0) / p0 − borrow`, with `borrow = ⌈notional × borrow_bps_per_day × (upper − opened_at) / (10000 × 86 400 000)⌉` (upper = the tx's validity upper bound, never earlier than inclusion, so the fee is never under-counted); trader gets `clamp(m + pnl − close_fee, 0, m + r)`; remainder returns to pool; position NFT burned; `reserved −= r`; OI updated. |
+| `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000` (pnl net of the borrow fee, so a position held long enough is liquidated even at a flat price); liquidator gets `liq_fee`, trader gets any remainder, pool the rest; NFT burned. |
 
 Position spend validator: only spendable together with the pool (checks pool thread NFT in
 inputs) — so all settlement logic lives in one place. Payouts to trader/liquidator carry the
@@ -140,3 +140,17 @@ SEA food businesses with commodity input risk. Pitch PDF covers unit economics a
 ## 10. Left to the builder
 UI styling; exact default market parameters; which equity feeds to list; Settings `apply_delay`
 on preprod (short, e.g. 10 min, for demo); Smart Wallet member set.
+
+## 11. Borrow fee (added 2026-12-11)
+
+Without it a position could keep LP liquidity reserved forever for only the open/close fee. Each
+market sets `borrow_bps_per_day` (validator bound 0–1000, i.e. at most 10%/day); the position
+snapshots it with `opened_at`. The fee accrues linearly on notional, is subtracted from PnL at
+close and liquidation, and stays in the pool (LPs). Defaults on preprod: 5 bps/day for crypto,
+gold and indices; 8 bps/day for oil and food. Tests: `math.borrow_*`, `pool_test` borrow section
+(rate/time snapshot, later `opened_at` rejected, rate cap, close pays it, skipping it fails,
+liquidation caused by it), off-chain mirror vectors, and the devnet lifecycle.
+
+Testnet only: oil and food quote delayed public futures data (CME ~10 min, ICE ~20 min) until
+Pyth Lazer, so the signer accepts them up to 25 min old, those markets allow 30 min staleness (the
+validator ceiling) and the app labels them delayed.
