@@ -20,7 +20,7 @@ use praetor/pool.{
   settings_nft,
 }
 use praetor/types.{
-  Open,
+  Asset, Open,
   Close, Deposit, LaunchPool, Liquidate, Long, Market, OpenInterest, Pool,
   PoolAction, PoolDatum, PoolOp, Position, PositionDatum, PraetorConfig, Price,
   Withdraw,
@@ -81,6 +81,10 @@ fn opened_at_ref() -> OutputReference {
   ref(#"55", 0)
 }
 
+fn stable_asset() -> Asset {
+  Asset { policy: stable_policy, name: stable_name }
+}
+
 fn gold_market() -> Market {
   Market {
     feed_id: gold,
@@ -98,8 +102,6 @@ fn gold_market() -> Market {
 
 fn config_with(markets: List<Market>) -> PraetorConfig {
   PraetorConfig {
-    stable_policy,
-    stable_name,
     treasury: from_verification_key(treasury_vkh),
     protocol_fee_share_bps: 2000,
     min_margin: 10_000_000,
@@ -248,6 +250,7 @@ fn run_pool(
     seed_ref(),
     settings_policy,
     Signed(oracle_vk),
+    stable_asset(),
     Some(Pool(pd)),
     PoolSpend { action, price },
     pool_ref(),
@@ -734,6 +737,7 @@ test position_spend_with_pool_ok() {
     seed_ref(),
     settings_policy,
     Signed(oracle_vk),
+    stable_asset(),
     Some(Position(long_position(400000))),
     PositionSpend,
     pos_ref(),
@@ -746,6 +750,7 @@ test position_spend_without_pool_fails() fail {
     seed_ref(),
     settings_policy,
     Signed(oracle_vk),
+    stable_asset(),
     Some(Position(long_position(400000))),
     PositionSpend,
     pos_ref(),
@@ -758,6 +763,7 @@ test pool_spent_as_position_fails() fail {
     seed_ref(),
     settings_policy,
     Signed(oracle_vk),
+    stable_asset(),
     Some(Pool(base_pd())),
     PositionSpend,
     pool_ref(),
@@ -789,19 +795,113 @@ fn seed_input() -> Input {
 }
 
 test launch_ok() {
-  pool.mint(seed_ref(), settings_policy, LaunchPool, own, launch_tx([seed_input()]))
+  pool.mint(seed_ref(), settings_policy, stable_asset(), LaunchPool, own, launch_tx([seed_input()]))
 }
 
 test launch_without_seed_fails() fail {
-  pool.mint(seed_ref(), settings_policy, LaunchPool, own, launch_tx([]))
+  pool.mint(seed_ref(), settings_policy, stable_asset(), LaunchPool, own, launch_tx([]))
 }
 
 test pool_op_mint_without_pool_fails() fail {
   pool.mint(
     seed_ref(),
     settings_policy,
+    stable_asset(),
     PoolOp,
     own,
     Transaction { ..placeholder, mint: from_asset(own, lp_token, 1) },
+  )
+}
+
+// ------------------------------- ADMIN BOUNDS / OUTPUT HYGIENE ----------------
+
+test open_fee_share_above_100pct_fails() fail {
+  // a Settings change to a 200% protocol share would route pool funds to the treasury
+  let cfg = PraetorConfig { ..config_with([gold_market()]), protocol_fee_share_bps: 20_000 }
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0),
+      reference_inputs: [settings_input_with(settings_policy, cfg)],
+      outputs: [
+        pool_output(749_500_000, open_pd()),
+        position_output(position_name(pool_ref()), long_position(400000)),
+        treasury_out(1_000_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+test open_market_without_maintenance_margin_fails() fail {
+  let cfg = config_with([Market { ..gold_market(), maint_margin_bps: 0 }])
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0),
+      reference_inputs: [settings_input_with(settings_policy, cfg)],
+      outputs: [
+        pool_output(750_400_000, open_pd()),
+        position_output(
+          position_name(pool_ref()),
+          PositionDatum { ..long_position(400000), maint_margin_bps: 0 },
+        ),
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+test deposit_pool_output_with_reference_script_fails() fail {
+  let tx = deposit_tx(500_000_000, 1_500_000_000)
+  expect [out] = tx.outputs
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    Transaction {
+      ..tx,
+      outputs: [Output { ..out, reference_script: Some(#"0000000000000000000000000000000000000000000000000000000000") }],
+    },
+  )
+}
+
+test deposit_strips_pool_lovelace_fails() fail {
+  let tx = deposit_tx(500_000_000, 1_500_000_000)
+  run_pool(
+    base_pd(),
+    Deposit(500_000_000),
+    None,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..pool_output(1_500_000_000, PoolDatum { ..base_pd(), shares: 1_500_000_000 }),
+          value: from_lovelace(1_000_000)
+            |> merge(stable(1_500_000_000))
+            |> merge(from_asset(own, pool_nft, 1)),
+        },
+      ],
+    },
+  )
+}
+
+test open_position_with_reference_script_fails() fail {
+  let pos = position_output(position_name(pool_ref()), long_position(400000))
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0),
+      outputs: [
+        pool_output(750_400_000, open_pd()),
+        Output { ..pos, reference_script: Some(#"0000000000000000000000000000000000000000000000000000000000") },
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
   )
 }

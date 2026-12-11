@@ -30,10 +30,15 @@ pub type Market {
   enabled: Bool,
 }
 
-/// The `current` value of the Praetor Settings UTxO.
+/// A native asset class (policy + name).
+pub type Asset {
+  policy: PolicyId,
+  name: AssetName,
+}
+
+/// The `current` value of the Praetor Settings UTxO. The stablecoin is not
+/// here: it is a validator parameter, so no Settings change can redirect it.
 pub type PraetorConfig {
-  stable_policy: PolicyId,
-  stable_name: AssetName,
   treasury: Address,
   protocol_fee_share_bps: Int,
   min_margin: Int,

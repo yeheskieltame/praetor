@@ -109,8 +109,12 @@ function bumpOi(pd: PoolDatum, feedId: number, side: Side, delta: bigint): PoolD
     : [...pd.oi, bump({ feedId, long: 0n, short: 0n })];
 }
 
-export function praetorScriptCbor(seed: OutRef, settingsPolicy: string, oracle: OracleSource): string {
-  return applyParamsToScript(praetorCode(), [outRefToData(seed), settingsPolicy, oracleToParam(oracle)], "Mesh");
+export function praetorScriptCbor(seed: OutRef, settingsPolicy: string, oracle: OracleSource, stable: { policyId: string; assetName: string }): string {
+  return applyParamsToScript(
+    praetorCode(),
+    [outRefToData(seed), settingsPolicy, oracleToParam(oracle), { alternative: 0, fields: [stable.policyId, stable.assetName] }],
+    "Mesh",
+  );
 }
 
 function oracleToParam(o: OracleSource) {
@@ -216,7 +220,8 @@ export class Praetor {
       referenceInput({ utxo: await this.settingsUtxo() }),
       output({
         address: this.deployment.pool.address,
-        value: { [this.stableUnit]: stableOut, [this.poolUnit]: 1n },
+        // The validator requires the pool to keep at least its lovelace.
+        value: { lovelace: quantity(pool.utxo, "lovelace"), [this.stableUnit]: stableOut, [this.poolUnit]: 1n },
         datum: { type: "inline", data: poolDatumToData(next) },
         label: "pool",
       }),
@@ -424,8 +429,6 @@ export class Praetor {
 
     // 2. ContractsLibrary Settings instance holding the PraetorConfig.
     const config: PraetorConfig = {
-      stablePolicy,
-      stableName: STABLE_NAME,
       treasury: o.treasury ?? me,
       protocolFeeShareBps: 2000,
       minMargin: 10_000_000n,
@@ -448,7 +451,7 @@ export class Praetor {
 
     // 3. The parameterised praetor validator, published as a reference script.
     const seed = ref(poolSeed);
-    const code = praetorScriptCbor(seed, settingsPolicy, o.oracle);
+    const code = praetorScriptCbor(seed, settingsPolicy, o.oracle, { policyId: stablePolicy, assetName: STABLE_NAME });
     const policyId = resolveScriptHash(code, PLUTUS);
     const poolAddress = builder.scriptAddress({ code, version: PLUTUS });
     const refTx = await send(
@@ -486,7 +489,9 @@ export class Praetor {
           }),
           output({
             address: poolAddress,
-            value: { [stablePolicy + STABLE_NAME]: o.initialLiquidity, [policyId + POOL_NFT]: 1n },
+            // 5 ADA so the pool datum can grow (open-interest entries) without
+            // ever needing more lovelace than it holds.
+            value: { lovelace: 5_000_000n, [stablePolicy + STABLE_NAME]: o.initialLiquidity, [policyId + POOL_NFT]: 1n },
             datum: { type: "inline", data: poolDatumToData({ shares: o.initialLiquidity, reserved: 0n, oi: [] }) },
           }),
         ],
@@ -509,7 +514,7 @@ export function refLockAddress(networkId: 0 | 1 = 0): string {
 
 /** Publish the praetor reference script again (to the unspendable lock address). */
 export async function publishReference(o: { builder: TxBuilder; wallet: TxWallet; deployment: Deployment }) {
-  const code = praetorScriptCbor(o.deployment.pool.seed, o.deployment.settings.policyId, o.deployment.oracle);
+  const code = praetorScriptCbor(o.deployment.pool.seed, o.deployment.settings.policyId, o.deployment.oracle, o.deployment.stable);
   if (resolveScriptHash(code, PLUTUS) !== o.deployment.pool.policyId) throw new Error("script does not match the deployment");
   return o.builder.build([output({ address: refLockAddress(o.deployment.networkId), value: {}, scriptRef: { code, version: PLUTUS } })], { payer: o.wallet });
 }

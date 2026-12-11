@@ -22,9 +22,6 @@ export type Market = {
 };
 
 export type PraetorConfig = {
-  stablePolicy: string;
-  /** hex asset name */
-  stableName: string;
   /** bech32 */
   treasury: string;
   protocolFeeShareBps: number;
@@ -82,8 +79,6 @@ export const marketToData = (m: Market): Data =>
 
 export const configToData = (c: PraetorConfig): Data =>
   mConStr0([
-    c.stablePolicy,
-    c.stableName,
     addressToData(c.treasury),
     c.protocolFeeShareBps,
     c.minMargin,

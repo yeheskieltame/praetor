@@ -11,15 +11,15 @@ use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
 use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets.{
-  AssetName, Assets, PolicyId, from_asset, merge, quantity_of, tokens,
-  without_lovelace, zero,
+  AssetName, Assets, PolicyId, from_asset, lovelace_of, merge, quantity_of,
+  tokens, without_lovelace, zero,
 }
 use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use praetor/math
 use praetor/oracle.{OracleSource, SignedPrice, read_price}
 use praetor/types.{
-  Close, Deposit, LaunchPool, Liquidate, Long, Market, MintAction, Open,
+  Asset, Close, Deposit, LaunchPool, Liquidate, Long, Market, MintAction, Open,
   OpenInterest, Pool, PoolAction, PoolDatum, PoolOp, Position, PositionDatum,
   PraetorConfig, PraetorDatum, Short, Side, Withdraw,
 }
@@ -57,12 +57,40 @@ fn read_config(settings_policy: PolicyId, tx: Transaction) -> PraetorConfig {
   cfg
 }
 
-fn stable_of(cfg: PraetorConfig, value: Assets) -> Int {
-  quantity_of(value, cfg.stable_policy, cfg.stable_name)
+fn stable_of(asset: Asset, value: Assets) -> Int {
+  quantity_of(value, asset.policy, asset.name)
 }
 
-fn stable(cfg: PraetorConfig, n: Int) -> Assets {
-  from_asset(cfg.stable_policy, cfg.stable_name, n)
+fn stable(asset: Asset, n: Int) -> Assets {
+  from_asset(asset.policy, asset.name, n)
+}
+
+/// Bounds on what a Settings change may set: no admin path can push fees or
+/// shares past 100%, remove the maintenance margin, or disable staleness.
+pub fn valid_config(cfg: PraetorConfig) -> Bool {
+  and {
+    cfg.protocol_fee_share_bps >= 0,
+    cfg.protocol_fee_share_bps <= 10_000,
+    cfg.min_margin > 0,
+  }
+}
+
+pub fn valid_market(m: Market) -> Bool {
+  let fee_ok = fn(b: Int) { b >= 0 && b <= 1_000 }
+  and {
+    m.max_leverage >= 1,
+    m.max_leverage <= 100,
+    m.maint_margin_bps > 0,
+    m.maint_margin_bps < 10_000,
+    fee_ok(m.open_fee_bps),
+    fee_ok(m.close_fee_bps),
+    fee_ok(m.liq_fee_bps),
+    m.max_gain_bps > 0,
+    m.max_gain_bps <= 100_000,
+    m.max_oi > 0,
+    m.max_staleness_ms > 0,
+    m.max_staleness_ms <= 600_000,
+  }
 }
 
 fn own_hash(own_ref: OutputReference, tx: Transaction) -> (Input, PolicyId) {
@@ -80,7 +108,7 @@ fn minted(tx: Transaction, policy: PolicyId) -> Assets {
 /// Paid to `addr` at least `amount` stable, tagged with `tag` (anti double
 /// satisfaction). Nothing is required when `amount` is zero.
 fn paid_tagged(
-  cfg: PraetorConfig,
+  asset: Asset,
   tx: Transaction,
   addr: Address,
   amount: Int,
@@ -90,7 +118,7 @@ fn paid_tagged(
     tx.outputs,
     fn(o) {
       o.address == addr && o.datum == InlineDatum(tag) && stable_of(
-        cfg,
+        asset,
         o.value,
       ) >= amount
     },
@@ -98,7 +126,7 @@ fn paid_tagged(
 }
 
 fn paid_to_key_tagged(
-  cfg: PraetorConfig,
+  asset: Asset,
   tx: Transaction,
   key: VerificationKeyHash,
   amount: Int,
@@ -109,7 +137,7 @@ fn paid_to_key_tagged(
     fn(o) {
       o.address.payment_credential == VerificationKey(key) && o.datum == InlineDatum(
         tag,
-      ) && stable_of(cfg, o.value) >= amount
+      ) && stable_of(asset, o.value) >= amount
     },
   )
 }
@@ -165,6 +193,7 @@ pub fn spend(
   _seed: OutputReference,
   settings_policy: PolicyId,
   oracle: OracleSource,
+  stable_asset: Asset,
   datum: Option<PraetorDatum>,
   redeemer: SpendRedeemer,
   own_ref: OutputReference,
@@ -185,6 +214,7 @@ pub fn spend(
       expect Some(Pool(pd)) = datum
       expect quantity_of(own_input.output.value, own, pool_nft) == 1
       let cfg = read_config(settings_policy, tx)
+      expect valid_config(cfg)
       let own_address = own_input.output.address
       // Other inputs at this script address are positions.
       let others =
@@ -203,14 +233,21 @@ pub fn spend(
         )
       expect InlineDatum(raw_out) = pool_out.datum
       expect Pool(pd_out): PraetorDatum = raw_out
-      let free_in = stable_of(cfg, own_input.output.value)
+      let free_in = stable_of(stable_asset, own_input.output.value)
       let nav = free_in + pd.reserved
-      // The pool output carries exactly: stable + POOL (plus lovelace).
+      // The pool output carries exactly stable + POOL, keeps at least the
+      // pool's lovelace, and holds no reference script (fee griefing).
       let pool_out_is =
         fn(amount: Int) {
-          amount >= 0 && without_lovelace(pool_out.value) == (
-            stable(cfg, amount) |> merge(from_asset(own, pool_nft, 1))
-          )
+          and {
+            amount >= 0,
+            without_lovelace(pool_out.value) == (
+              stable(stable_asset, amount)
+                |> merge(from_asset(own, pool_nft, 1))
+            ),
+            lovelace_of(pool_out.value) >= lovelace_of(own_input.output.value),
+            pool_out.reference_script == None,
+          }
         }
       when action is {
         Deposit { amount } -> {
@@ -264,6 +301,7 @@ pub fn spend(
           let oi = bump_oi(pd.oi, feed_id, side, notional)
           and {
             others == [],
+            valid_market(market),
             market.enabled,
             leverage >= 1,
             leverage <= market.max_leverage,
@@ -278,12 +316,12 @@ pub fn spend(
               tx.outputs,
               fn(o) {
                 o.address == own_address && without_lovelace(o.value) == (
-                  stable(cfg, margin + reserve)
+                  stable(stable_asset, margin + reserve)
                     |> merge(from_asset(own, name, 1))
-                ) && o.datum == InlineDatum(Position(expected_position))
+                ) && o.datum == InlineDatum(Position(expected_position)) && o.reference_script == None
               },
             ),
-            paid_tagged(cfg, tx, cfg.treasury, treasury_cut, own_ref),
+            paid_tagged(stable_asset, tx, cfg.treasury, treasury_cut, own_ref),
           }
         }
         Close -> {
@@ -306,8 +344,8 @@ pub fn spend(
             pool_out_is(free_in + to_pool + fee_taken - treasury_cut),
             pd_out == settled(pd, ps),
             minted(tx, own) == from_asset(own, name, -1),
-            paid_to_key_tagged(cfg, tx, ps.owner, to_trader, tag),
-            paid_tagged(cfg, tx, cfg.treasury, treasury_cut, tag),
+            paid_to_key_tagged(stable_asset, tx, ps.owner, to_trader, tag),
+            paid_tagged(stable_asset, tx, cfg.treasury, treasury_cut, tag),
           }
         }
         Liquidate -> {
@@ -334,7 +372,7 @@ pub fn spend(
             pd_out == settled(pd, ps),
             minted(tx, own) == from_asset(own, name, -1),
             paid_to_key_tagged(
-              cfg,
+              stable_asset,
               tx,
               ps.owner,
               to_trader,
@@ -370,13 +408,14 @@ fn settled(pd: PoolDatum, ps: PositionDatum) -> PoolDatum {
 pub fn mint(
   seed: OutputReference,
   settings_policy: PolicyId,
+  stable_asset: Asset,
   redeemer: MintAction,
   policy_id: PolicyId,
   tx: Transaction,
 ) -> Bool {
   when redeemer is {
     LaunchPool -> {
-      let cfg = read_config(settings_policy, tx)
+      expect valid_config(read_config(settings_policy, tx))
       expect Some(_) = transaction.find_input(tx.inputs, seed)
       expect [Pair(_, initial)] =
         tokens(tx.mint, policy_id)
@@ -394,10 +433,10 @@ pub fn mint(
             o.address.payment_credential == Script(policy_id) && without_lovelace(
               o.value,
             ) == (
-              stable(cfg, initial) |> merge(from_asset(policy_id, pool_nft, 1))
+              stable(stable_asset, initial) |> merge(from_asset(policy_id, pool_nft, 1))
             ) && o.datum == InlineDatum(
               Pool(PoolDatum { shares: initial, reserved: 0, oi: [] }),
-            )
+            ) && o.reference_script == None
           },
         ),
       }
