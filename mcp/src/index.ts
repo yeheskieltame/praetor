@@ -3,8 +3,10 @@
 // watch every open Praetor trade and liquidate the ones that qualify, earning the
 // liquidation fee into the agent owner's wallet.
 //
-//   PRAETOR_API_URL   the Praetor app to use (default https://praetor-lemon.vercel.app)
+//   PRAETOR_API_URL   the Praetor app to use (default https://praetor-fi.vercel.app)
 //   PRAETOR_MNEMONIC  seed phrase of a preprod test wallet; needed only to liquidate
+import { readFileSync } from "node:fs";
+
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
@@ -12,19 +14,75 @@ import * as z from "zod/v4";
 import { PraetorClient } from "./praetor.ts";
 import { type Assessment, rank } from "./risk.ts";
 
-const client = new PraetorClient(process.env.PRAETOR_API_URL ?? "https://praetor-lemon.vercel.app", process.env.PRAETOR_MNEMONIC ?? "");
+const client = new PraetorClient(process.env.PRAETOR_API_URL ?? "https://praetor-fi.vercel.app", process.env.PRAETOR_MNEMONIC ?? "");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const explorer = (txHash: string) => `https://preprod.cardanoscan.io/transaction/${txHash}`;
+const guide = readFileSync(new URL("./guide.md", import.meta.url), "utf8");
 
 const server = new McpServer(
   { name: "praetor-liquidator", version: "0.1.0" },
   {
     instructions:
-      "Praetor is a long/short market on commodities, indices and crypto on Cardano preprod. " +
-      "As a liquidator you earn a fee for closing trades whose equity fell to their maintenance margin. " +
-      "On a schedule (every minute is plenty), call praetor_liquidate_ready; use praetor_watchlist to see what is close. " +
-      "Amounts are in tUSD (test stablecoin). Liquidating spends a little tADA for fees from the configured wallet.",
+      "Praetor is a long/short market on food commodities, indices, gold, oil and crypto on Cardano preprod (test money only). " +
+      "You act as a liquidator: you close trades that ran out of margin and earn a fee in tUSD. " +
+      "Read the praetor://guide resource first, or start from the `liquidator` prompt. " +
+      "Every minute or so call praetor_liquidate_ready; praetor_watchlist shows what is close, praetor_markets which markets are open. " +
+      "Food markets close outside exchange hours: their trades wait, do not retry them.",
+  },
+);
+
+server.registerResource("guide", "praetor://guide", { title: "How Praetor works, for a liquidator", mimeType: "text/markdown" }, async (uri) => ({
+  contents: [{ uri: uri.href, mimeType: "text/markdown", text: guide }],
+}));
+
+server.registerPrompt(
+  "liquidator",
+  {
+    title: "Run as a Praetor liquidator",
+    description: "Sets the agent up to watch Praetor around the clock and liquidate what qualifies.",
+    argsSchema: z.object({ every: z.string().default("1").describe("Minutes between sweeps"), max: z.string().default("3").describe("Most liquidations per sweep") }),
+  },
+  ({ every, max }) => ({
+    messages: [
+      {
+        role: "user" as const,
+        content: {
+          type: "text" as const,
+          text:
+            `${guide}\n\n---\n\nYou are now this Praetor liquidator. Call praetor_overview once and tell me in two lines what you see (pool, open trades, my tADA and tUSD). ` +
+            `Then every ${every} minute(s) call praetor_liquidate_ready with max ${max}. Report only when something was liquidated or something is wrong.`,
+        },
+      },
+    ],
+  }),
+);
+
+server.registerTool(
+  "praetor_markets",
+  {
+    title: "Markets",
+    description: "Every Praetor market: price, 24 h change, whether it is open now (food markets close outside exchange hours), whether its price is delayed, max leverage and fees.",
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  async () => {
+    const s = await client.state();
+    const now = Date.now();
+    return text(
+      s.markets.map((m) => ({
+        market: m.info?.name ?? `feed ${m.feedId}`,
+        group: m.info?.group,
+        hours: m.info?.hours,
+        price: m.quote.price ? Number((Number(m.quote.price.mantissa) * 10 ** m.quote.price.expo).toPrecision(10)) : null,
+        change24hPct: m.change24h === null || m.change24h === undefined ? null : Math.round(m.change24h * 10_000) / 100,
+        open: !!m.quote.price && now - Number(m.quote.price.timestampMs) <= (m.maxAgeMs ?? Infinity),
+        delayed: !!m.delayed,
+        maxLeverage: m.maxLeverage,
+        maintenancePct: m.maintMarginBps / 100,
+        liquidationFeePct: m.liqFeeBps / 100,
+        borrowPctPerDay: m.borrowBpsPerDay / 100,
+      })),
+    );
   },
 );
 
@@ -39,6 +97,7 @@ server.registerTool(
     const s = await client.state();
     const ranked = rank(s.positions, s.markets);
     const ready = ranked.filter((r) => r.liquidatable);
+    const actionable = ready.filter((r) => r.marketOpen);
     const poolValue = (Number(s.pool.stable) + Number(s.pool.reserved)) / 1e6;
     return text({
       app: client.api,
@@ -47,7 +106,8 @@ server.registerTool(
       reservedForTradesTusd: Number(s.pool.reserved) / 1e6,
       openTrades: ranked.length,
       readyToLiquidate: ready.length,
-      feesOnOfferTusd: Math.round(ready.reduce((a, r) => a + r.feeTusd, 0) * 100) / 100,
+      waitingForMarketToOpen: ready.filter((r) => !r.marketOpen).length,
+      feesOnOfferTusd: Math.round(actionable.reduce((a, r) => a + r.feeTusd, 0) * 100) / 100,
       liquidatorWallet: s.wallet ? { address: s.wallet.address, tUSD: Number(s.wallet.stable) / 1e6, tADA: Number(s.wallet.lovelace) / 1e6 } : "not configured (set PRAETOR_MNEMONIC to liquidate)",
     });
   },
@@ -60,7 +120,7 @@ server.registerTool(
     description:
       "Every open Praetor trade, closest to liquidation first: market, side, size, mark vs liquidation price, health (share of margin cushion left, 0 = liquidatable) and the fee a liquidator would earn now.",
     inputSchema: z.object({
-      onlyReady: z.boolean().default(false).describe("Return only trades that can be liquidated right now"),
+      onlyReady: z.boolean().default(false).describe("Return only trades that are liquidatable (check marketOpen before acting)"),
       limit: z.number().int().min(1).max(100).default(20).describe("Maximum number of trades to return"),
     }),
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -85,6 +145,7 @@ server.registerTool(
     const s = await client.state();
     const target = rank(s.positions, s.markets).find((r) => r.ref === ref);
     if (!target) return { ...text({ error: "That trade is no longer open." }), isError: true };
+    if (target.liquidatable && !target.marketOpen) return { ...text({ error: `${target.market} is closed right now (no fresh price). Try again when it opens.` }), isError: true };
     if (!target.liquidatable) return { ...text({ error: "Not liquidatable yet.", health: target.health, liquidationPrice: target.liquidationPrice, mark: target.mark }), isError: true };
     const txHash = await client.liquidate(ref);
     return text({ liquidated: ref, market: target.market, expectedFeeTusd: target.feeTusd, txHash, explorer: explorer(txHash) });
@@ -96,7 +157,7 @@ server.registerTool(
   {
     title: "Liquidate everything that qualifies",
     description:
-      "One liquidation sweep: liquidates every trade that qualifies right now, one after another (each waits for the previous to confirm, about 20 s), up to `max`. Safe to call on a schedule; does nothing when no trade qualifies.",
+      "One liquidation sweep: liquidates every trade that qualifies right now, one after another (each waits for the previous to confirm, about 20 s), up to `max`. Skips markets that are closed. Safe to call on a schedule; does nothing when no trade qualifies.",
     inputSchema: z.object({ max: z.number().int().min(1).max(10).default(3).describe("Most liquidations in this sweep") }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
@@ -104,7 +165,7 @@ server.registerTool(
     const done: { ref: string; market: string; expectedFeeTusd: number; txHash?: string; error?: string }[] = [];
     for (let i = 0; i < max; i++) {
       const s = await client.state();
-      const next: Assessment | undefined = rank(s.positions, s.markets).find((r) => r.liquidatable && !done.some((d) => d.ref === r.ref));
+      const next: Assessment | undefined = rank(s.positions, s.markets).find((r) => r.liquidatable && r.marketOpen && !done.some((d) => d.ref === r.ref));
       if (!next) break;
       try {
         const txHash = await client.liquidate(next.ref);

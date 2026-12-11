@@ -47,3 +47,11 @@ test("rank puts the riskiest first", () => {
   const ranked = rank([pos("short", "s#0"), pos("long", "l#0")], [market(1200)]);
   assert.deepEqual(ranked.map((r) => r.ref), ["s#0", "l#0"]);
 });
+
+test("a market with a stale price is closed, so its trade waits even when it is liquidatable", () => {
+  const stale = { ...market(600), maxAgeMs: 120_000 };
+  const a = assess(pos("long"), [stale], 10 * 60_000);
+  assert.equal(a.liquidatable, true);
+  assert.equal(a.marketOpen, false);
+  assert.equal(assess(pos("long"), [stale], 60_000).marketOpen, true);
+});

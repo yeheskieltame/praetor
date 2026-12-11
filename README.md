@@ -8,7 +8,7 @@ You don't buy the coffee. You take a side on where its price goes next. If you'r
 
 We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken, MeshJS, Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). It runs on **preprod** today.
 
-**Live app: [praetor-lemon.vercel.app](https://praetor-lemon.vercel.app)**
+**Live app: [praetor-fi.vercel.app](https://praetor-fi.vercel.app)**
 
 [Try it](#try-it-on-preprod) · [How it works](#how-it-works) · [Fees and revenue](#fees-and-revenue) · [Run it locally](#run-it-locally)
 
@@ -75,7 +75,7 @@ Every price comes from a real market. Until Pyth Lazer is connected, oil and foo
 ## Try it on preprod
 
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
-2. Open [the app](https://praetor-lemon.vercel.app/app), connect your wallet and press **Get test tUSD** for 1,000 test dollars.
+2. Open [the app](https://praetor-fi.vercel.app/app), connect your wallet and press **Get test tUSD** for 1,000 test dollars.
 3. On **Trade**, pick a market and go long or short. Before you sign, you'll see the size, where you'd get liquidated, the most you can win, and the open and borrow fees.
 4. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, the liquidity pool (deposit or withdraw), the market and your activity.
 5. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it.
@@ -105,7 +105,7 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 ## Liquidating with a bot or an AI agent
 
 - **Keeper bot:** `just -f off-chain/Justfile keeper 30` checks every 30 seconds and liquidates whatever qualifies.
-- **AI agent:** the [liquidator MCP server](mcp/README.md) gives an always-on agent four tools: overview, watchlist, liquidate one, and liquidate everything that's ready. It signs with its owner's own wallet, and the seed phrase never leaves the machine.
+- **AI agent:** the [liquidator MCP server](mcp/README.md) gives an always-on agent a guide to how Praetor works, a ready-made `liquidator` prompt and five tools: overview, markets, watchlist, liquidate one, and liquidate everything that's ready. It signs with its owner's own wallet, and the seed phrase never leaves the machine.
 
 ## Under the hood
 

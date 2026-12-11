@@ -10,7 +10,7 @@ export type State = {
   oracle: "signed" | "pyth";
   pool: { stable: string; shares: string; reserved: string };
   positions: ApiPosition[];
-  markets: ApiMarket[];
+  markets: (ApiMarket & { maxLeverage: number; maintMarginBps: number; borrowBpsPerDay: number; delayed?: boolean; change24h?: number | null })[];
   wallet: { address: string; lovelace: string; stable: string; shares: string; owner: string } | null;
 };
 
