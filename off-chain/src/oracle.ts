@@ -1,0 +1,113 @@
+// Server-side oracle helpers (Node only: uses node:crypto).
+//
+// - `signPrice`: the fallback signer. Signs the exact bytes the on-chain
+//   `praetor/oracle.price_message` rebuilds and verifies.
+// - `fetchPrice`: a real market price for a Pyth Lazer feed id. Uses Pyth Lazer
+//   when PYTH_LAZER_TOKEN is set, otherwise a public market-data source, and
+//   says which one it used so the UI can label it.
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
+
+export type SignedPrice = {
+  feedId: number;
+  mantissa: bigint;
+  expo: number;
+  timestampMs: bigint;
+  /** Ed25519 signature, hex */
+  signature: string;
+};
+
+export type UnsignedPrice = Omit<SignedPrice, "signature">;
+
+/** "PRAETOR1" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms) */
+export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint): Uint8Array {
+  const buf = Buffer.alloc(29);
+  buf.write("PRAETOR1", 0, "ascii");
+  buf.writeUInt32BE(feedId, 8);
+  buf.writeBigUInt64BE(mantissa + (1n << 63n), 12);
+  buf.writeUInt8(expo + 128, 20);
+  buf.writeBigUInt64BE(timestampMs, 21);
+  return buf;
+}
+
+const PKCS8_ED25519_PREFIX = "302e020100300506032b657004220420";
+
+function privateKey(seedHex: string) {
+  if (!/^[0-9a-f]{64}$/i.test(seedHex)) throw new Error("oracle signer seed must be 32 bytes hex");
+  return createPrivateKey({ key: Buffer.from(PKCS8_ED25519_PREFIX + seedHex, "hex"), format: "der", type: "pkcs8" });
+}
+
+export function verificationKeyFromSeed(seedHex: string): string {
+  const der = createPublicKey(privateKey(seedHex)).export({ format: "der", type: "spki" });
+  return Buffer.from(der.subarray(-32)).toString("hex");
+}
+
+export function signPrice(seedHex: string, p: UnsignedPrice): SignedPrice {
+  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs);
+  return { ...p, signature: sign(null, msg, privateKey(seedHex)).toString("hex") };
+}
+
+// ------------------------------------------------------------ market data
+
+/** Public symbol per Pyth Lazer feed id, for when no Pyth token is configured. */
+export const PUBLIC_SYMBOLS: Record<number, string> = {
+  3153: "GC=F", // gold
+  346: "GC=F",
+  3063: "CL=F", // oil
+  3290: "^GSPC", // S&P 500
+  3291: "^NDX", // Nasdaq 100
+  3967: "KC=F", // coffee (US cents/lb)
+  3977: "CC=F", // cocoa
+  3979: "ZW=F", // wheat (US cents/bu)
+  3978: "ZC=F", // corn
+  3981: "LE=F", // live cattle
+};
+
+export type MarketPrice = UnsignedPrice & { source: "pyth" | "public" };
+
+/** Express a decimal price as mantissa × 10^-4. */
+function toPrice(feedId: number, value: number, tsMs: number, source: MarketPrice["source"]): MarketPrice {
+  return { feedId, mantissa: BigInt(Math.round(value * 10_000)), expo: -4, timestampMs: BigInt(tsMs), source };
+}
+
+async function fetchPublic(feedId: number): Promise<MarketPrice> {
+  const symbol = PUBLIC_SYMBOLS[feedId];
+  if (!symbol) throw new Error(`no public source for feed ${feedId}`);
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`;
+  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(`public price source returned HTTP ${res.status} for ${symbol}`);
+  const meta = (await res.json())?.chart?.result?.[0]?.meta;
+  const value = Number(meta?.regularMarketPrice);
+  const tsSec = Number(meta?.regularMarketTime);
+  if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(tsSec)) throw new Error(`no price for ${symbol}`);
+  return toPrice(feedId, value, tsSec * 1000, "public");
+}
+
+async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
+  const res = await fetch("https://pyth-lazer.dourolabs.app/v1/latest_price", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      priceFeedIds: [feedId],
+      properties: ["price", "exponent"],
+      formats: [],
+      channel: "fixed_rate@200ms",
+      parsed: true,
+      jsonBinaryEncoding: "hex",
+    }),
+  });
+  if (!res.ok) throw new Error(`Pyth Lazer returned HTTP ${res.status}`);
+  const body = await res.json();
+  const feed = body?.parsed?.priceFeeds?.find((f: { priceFeedId: number }) => f.priceFeedId === feedId);
+  if (!feed?.price) throw new Error(`Pyth Lazer has no price for feed ${feedId}`);
+  return {
+    feedId,
+    mantissa: BigInt(feed.price),
+    expo: Number(feed.exponent),
+    timestampMs: BigInt(Math.floor(Number(body.parsed.timestampUs) / 1000)),
+    source: "pyth",
+  };
+}
+
+export async function fetchPrice(feedId: number, pythToken = process.env.PYTH_LAZER_TOKEN ?? ""): Promise<MarketPrice> {
+  return pythToken.trim() ? fetchPyth(feedId, pythToken.trim()) : fetchPublic(feedId);
+}

@@ -1,0 +1,66 @@
+// Off-chain mirror of on-chain/lib/praetor/math.ak, used to preview a trade or
+// settlement exactly as the validator will check it. All amounts are bigint
+// base units; every division floors toward −∞ like Plutus `divideInteger`.
+
+export type Side = "long" | "short";
+export type Price = { mantissa: bigint; expo: number };
+
+/** Floor division (toward −∞), matching Plutus. */
+export function fdiv(a: bigint, b: bigint): bigint {
+  const q = a / b;
+  return a % b !== 0n && a < 0n !== b < 0n ? q - 1n : q;
+}
+
+const min = (a: bigint, b: bigint) => (a < b ? a : b);
+const clamp = (x: bigint, lo: bigint, hi: bigint) => (x < lo ? lo : x > hi ? hi : x);
+
+export function bps(x: bigint, b: number): bigint {
+  return fdiv(x * BigInt(b), 10_000n);
+}
+
+function atExpo(p: Price, expo: number): bigint {
+  return p.mantissa * 10n ** BigInt(p.expo - expo);
+}
+
+export function pnl(side: Side, notional: bigint, entry: Price, exit: Price): bigint {
+  const expo = Math.min(entry.expo, exit.expo);
+  const p0 = atExpo(entry, expo);
+  const p1 = atExpo(exit, expo);
+  const move = side === "long" ? p1 - p0 : p0 - p1;
+  return fdiv(notional * move, p0);
+}
+
+/** `[toTrader, feeTaken, toPool]` */
+export function settleClose(margin: bigint, reserve: bigint, pnl: bigint, fee: bigint): [bigint, bigint, bigint] {
+  const locked = margin + reserve;
+  const gross = clamp(margin + pnl, 0n, locked);
+  const feeTaken = min(fee, gross);
+  return [gross - feeTaken, feeTaken, locked - gross];
+}
+
+export function isLiquidatable(margin: bigint, pnl: bigint, notional: bigint, maintBps: number): boolean {
+  return margin + pnl <= bps(notional, maintBps);
+}
+
+/** `[toTrader, toLiquidator, toPool]` */
+export function settleLiquidation(margin: bigint, reserve: bigint, pnl: bigint, liqFee: bigint): [bigint, bigint, bigint] {
+  const locked = margin + reserve;
+  const equity = clamp(margin + pnl, 0n, locked);
+  const toLiquidator = min(liqFee, equity);
+  return [equity - toLiquidator, toLiquidator, locked - equity];
+}
+
+export function sharesForDeposit(amount: bigint, shares: bigint, nav: bigint): bigint {
+  return shares === 0n ? amount : fdiv(amount * shares, nav);
+}
+
+export function payoutForShares(burn: bigint, shares: bigint, nav: bigint): bigint {
+  return fdiv(burn * nav, shares);
+}
+
+/** Price at which a position's equity hits its maintenance margin. */
+export function liquidationPrice(side: Side, entry: Price, margin: bigint, notional: bigint, maintBps: number): number {
+  const e = Number(entry.mantissa) * 10 ** entry.expo;
+  const lossFraction = Number(margin - bps(notional, maintBps)) / Number(notional);
+  return side === "long" ? e * (1 - lossFraction) : e * (1 + lossFraction);
+}
