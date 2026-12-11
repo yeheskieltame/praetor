@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { artOf } from "@/lib/markets";
+import { artOf, GROUPS } from "@/lib/markets";
 
 import { MarketPicker } from "./MarketPicker";
 import type { Candle } from "./PriceChart";
@@ -32,12 +32,15 @@ export default function TradeApp() {
     const m = Number(new URLSearchParams(window.location.search).get("m"));
     if (m) setFeedId(m);
   }, []);
-  // Food is what Praetor is about: start on a food market that is open right now
-  // (coffee first). With every food market shut (nights, weekends) stay on food
-  // anyway, coffee, shown as closed. The user's own pick always wins.
+  // Start on an open market, food first (coffee first), then energy & metals, then
+  // indices, then crypto. With everything shut, coffee (shown as closed). The user's
+  // own pick always wins.
   const FOOD_FIRST = [3967, 3977, 3979, 3981];
-  const opening = () =>
-    FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id)).find((m) => m && isOpen(m)) ?? markets.find((m) => m.feedId === FOOD_FIRST[0]);
+  const opening = () => {
+    const food = FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id));
+    const rest = GROUPS.slice(1).flatMap((g) => markets.filter((m) => m.info?.group === g));
+    return [...food, ...rest].find((m) => m && isOpen(m)) ?? food[0];
+  };
   useEffect(() => {
     if (feedId === null && markets.length) setFeedId(opening()?.feedId ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
