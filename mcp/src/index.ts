@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Praetor liquidator MCP server over stdio, signing with your own wallet. The
-// hosted version needs no install: https://praetor-fi.vercel.app/mcp?payout=addr_test1...
+// hosted version needs no install: https://praetor-fi.vercel.app/mcp
 //
 //   PRAETOR_API_URL   the Praetor app to use (default https://praetor-fi.vercel.app)
 //   PRAETOR_MNEMONIC  seed phrase of a preprod test wallet; needed only to liquidate

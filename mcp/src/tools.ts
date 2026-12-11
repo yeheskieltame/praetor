@@ -1,6 +1,7 @@
 // Everything the agent sees: the guide, the `liquidator` prompt and the tools.
 // Served over stdio (index.ts, your own wallet signs) and over HTTP (the hosted
-// app at /mcp, where Praetor's keeper signs and the fee goes to your payout address).
+// app at /mcp, where Praetor's keeper signs and the fee goes to the payout address
+// the agent asks its user for and passes on every liquidation).
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 
@@ -11,6 +12,12 @@ import { type Assessment, rank } from "./risk.ts";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 const explorer = (txHash: string) => `https://preprod.cardanoscan.io/transaction/${txHash}`;
+const ASK_PAYOUT = "Ask your user for their Cardano preprod address (addr_test1...) to receive the fees, then pass it as `payout`.";
+const payoutArg = z
+  .string()
+  .regex(/^addr_test1[0-9a-z]{50,}$/)
+  .optional()
+  .describe("Preprod address (addr_test1...) that receives the liquidation fee. Required on the hosted server: ask your user for it once and reuse it.");
 
 export function createServer(client: PraetorClient): McpServer {
   const server = new McpServer(
@@ -21,7 +28,10 @@ export function createServer(client: PraetorClient): McpServer {
         "You act as a liquidator: you close trades that ran out of margin and earn a fee in tUSD. " +
         "Read the praetor://guide resource first, or start from the `liquidator` prompt. " +
         "Every minute or so call praetor_liquidate_ready; praetor_watchlist shows what is close, praetor_markets which markets are open. " +
-        "Food markets close outside exchange hours: their trades wait, do not retry them.",
+        "Food markets close outside exchange hours: their trades wait, do not retry them. " +
+        (client.keeper
+          ? "Praetor's keeper signs and pays the network fees. Before liquidating, ask your user for their preprod address (addr_test1...) and pass it as `payout` on every liquidate call: that is where the fees go."
+          : "Your own wallet signs, pays the network fees and keeps the fees, unless you pass `payout`."),
     },
   );
 
@@ -34,21 +44,35 @@ export function createServer(client: PraetorClient): McpServer {
     {
       title: "Run as a Praetor liquidator",
       description: "Sets the agent up to watch Praetor around the clock and liquidate what qualifies.",
-      argsSchema: z.object({ every: z.string().default("1").describe("Minutes between sweeps"), max: z.string().default("3").describe("Most liquidations per sweep") }),
+      argsSchema: z.object({
+        payout: z.string().optional().describe("Your preprod address for the fees (addr_test1...); the agent asks if you leave it out"),
+        every: z.string().default("1").describe("Minutes between sweeps"),
+        max: z.string().default("3").describe("Most liquidations per sweep"),
+      }),
     },
-    ({ every, max }) => ({
-      messages: [
-        {
-          role: "user" as const,
-          content: {
-            type: "text" as const,
-            text:
-              `${guide}\n\n---\n\nYou are now this Praetor liquidator. Call praetor_overview once and tell me in two lines what you see (pool, open trades, who pays the network fees and where my fees go). ` +
-              `Then every ${every} minute(s) call praetor_liquidate_ready with max ${max}. Report only when something was liquidated or something is wrong.`,
+    ({ payout, every, max }) => {
+      const where = !client.keeper
+        ? payout
+          ? `Pass payout ${payout} on every liquidate call. `
+          : ""
+        : payout
+          ? `My payout address is ${payout}: pass it as payout on every liquidate call. `
+          : "First ask me for my Cardano preprod address (addr_test1...) to receive the fees, and pass it as payout on every liquidate call. ";
+      return {
+        messages: [
+          {
+            role: "user" as const,
+            content: {
+              type: "text" as const,
+              text:
+                `${guide}\n\n---\n\nYou are now this Praetor liquidator. ${where}` +
+                "Call praetor_overview once and tell me in two lines what you see (pool, open trades, who pays the network fees). " +
+                `Then every ${every} minute(s) call praetor_liquidate_ready with max ${max}. Report only when something was liquidated or something is wrong.`,
+            },
           },
-        },
-      ],
-    }),
+        ],
+      };
+    },
   );
 
   server.registerTool(
@@ -103,10 +127,10 @@ export function createServer(client: PraetorClient): McpServer {
         feesOnOfferTusd: Math.round(actionable.reduce((a, r) => a + r.feeTusd, 0) * 100) / 100,
         signer: !s.wallet
           ? "none: set PRAETOR_MNEMONIC to liquidate"
-          : client.needsPayTo
+          : client.keeper
             ? { who: "Praetor keeper (pays the network fees for you)", tADA: Number(s.wallet.lovelace) / 1e6 }
             : { who: "your wallet", address: s.wallet.address, tUSD: Number(s.wallet.stable) / 1e6, tADA: Number(s.wallet.lovelace) / 1e6 },
-        feesGoTo: client.payTo ?? (client.needsPayTo ? "nowhere yet: add ?payout=addr_test1... to the server URL" : (s.wallet?.address ?? "n/a")),
+        feesGoTo: client.keeper ? "the `payout` address you pass to the liquidate tools" : (s.wallet?.address ?? "n/a"),
       });
     },
   );
@@ -136,17 +160,18 @@ export function createServer(client: PraetorClient): McpServer {
       title: "Liquidate one trade",
       description:
         "Liquidate one Praetor trade by its ref (txHash#index from praetor_watchlist). Checks it is still liquidatable, then builds the transaction with a fresh oracle price, signs it with the configured wallet and submits it. Returns the transaction hash.",
-      inputSchema: z.object({ ref: z.string().regex(/^[0-9a-f]{64}#\d+$/).describe("Position reference, txHash#index") }),
+      inputSchema: z.object({ ref: z.string().regex(/^[0-9a-f]{64}#\d+$/).describe("Position reference, txHash#index"), payout: payoutArg }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    async ({ ref }) => {
+    async ({ ref, payout }) => {
+      if (client.keeper && !payout) return { ...text({ error: ASK_PAYOUT }), isError: true };
       const s = await client.state();
       const target = rank(s.positions, s.markets).find((r) => r.ref === ref);
       if (!target) return { ...text({ error: "That trade is no longer open." }), isError: true };
       if (target.liquidatable && !target.marketOpen) return { ...text({ error: `${target.market} is closed right now (no fresh price). Try again when it opens.` }), isError: true };
       if (!target.liquidatable) return { ...text({ error: "Not liquidatable yet.", health: target.health, liquidationPrice: target.liquidationPrice, mark: target.mark }), isError: true };
-      const txHash = await client.liquidate(ref);
-      return text({ liquidated: ref, market: target.market, expectedFeeTusd: target.feeTusd, txHash, explorer: explorer(txHash) });
+      const txHash = await client.liquidate(ref, payout);
+      return text({ liquidated: ref, market: target.market, expectedFeeTusd: target.feeTusd, paidTo: payout ?? "your wallet", txHash, explorer: explorer(txHash) });
     },
   );
 
@@ -156,17 +181,18 @@ export function createServer(client: PraetorClient): McpServer {
       title: "Liquidate everything that qualifies",
       description:
         "One liquidation sweep: liquidates every trade that qualifies right now, one after another (each waits for the previous to confirm, about 20 s), up to `max`. Skips markets that are closed. Safe to call on a schedule; does nothing when no trade qualifies.",
-      inputSchema: z.object({ max: z.number().int().min(1).max(10).default(3).describe("Most liquidations in this sweep") }),
+      inputSchema: z.object({ max: z.number().int().min(1).max(10).default(3).describe("Most liquidations in this sweep"), payout: payoutArg }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    async ({ max }) => {
+    async ({ max, payout }) => {
+      if (client.keeper && !payout) return { ...text({ error: ASK_PAYOUT }), isError: true };
       const done: { ref: string; market: string; expectedFeeTusd: number; txHash?: string; error?: string }[] = [];
       for (let i = 0; i < max; i++) {
         const s = await client.state();
         const next: Assessment | undefined = rank(s.positions, s.markets).find((r) => r.liquidatable && r.marketOpen && !done.some((d) => d.ref === r.ref));
         if (!next) break;
         try {
-          const txHash = await client.liquidate(next.ref);
+          const txHash = await client.liquidate(next.ref, payout);
           done.push({ ref: next.ref, market: next.market, expectedFeeTusd: next.feeTusd, txHash });
           // the next liquidation spends the pool output this one creates: wait for it
           for (let t = 0; t < 30 && !(await client.confirmed(txHash).catch(() => false)); t++) await sleep(4_000);
