@@ -13,20 +13,31 @@ import { useApp } from "../provider";
 import { money } from "../shared";
 
 const KEEPER = "just -f off-chain/Justfile keeper 30";
+const PROMPT = "Run as a Praetor liquidator: check every minute and liquidate what qualifies.";
+
+function Copyable(props: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    navigator.clipboard?.writeText(props.value).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  return (
+    <div className="copyable">
+      <span className="k">{props.label}</span>
+      <div className="mcp-url">
+        <code>{props.value}</code>
+        <button className="btn primary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+      </div>
+    </div>
+  );
+}
 
 /** The liquidator's view: every open trade, closest to liquidation first, with the fee it pays. */
 export default function Liquidate() {
   const { state, wallet, locked, loadError, run } = useApp();
   const [origin, setOrigin] = useState("https://praetor-fi.vercel.app");
-  const [copied, setCopied] = useState(false);
   useEffect(() => setOrigin(location.origin), []);
-  const mcpUrl = `${origin}/mcp?payout=${state?.wallet?.address ?? "addr_test1..."}`;
-  const copy = () => {
-    navigator.clipboard?.writeText(mcpUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  };
 
   const rows = useMemo(() => {
     if (!state) return [];
@@ -114,13 +125,13 @@ export default function Liquidate() {
         <div>
           <h2>Let an AI agent do it</h2>
           <p className="muted">
-            Add this server to Claude, Cursor or any MCP agent and ask it to run as a Praetor liquidator. It learns how Praetor works, watches every trade around the clock and liquidates what qualifies. Praetor pays the network fee; the fee you earn lands in {state?.wallet ? "your connected wallet" : "the address after payout= (connect a wallet to fill it in)"}.
+            Add the server to Claude, Cursor or any MCP agent, then send it the prompt. It learns how Praetor works, asks for the wallet address that should receive your fees, and keeps watch around the clock. Praetor pays the network fee.
           </p>
           <p className="muted small">Rather run a plain bot? <code>{KEEPER}</code></p>
         </div>
-        <div className="mcp-url">
-          <code>{mcpUrl}</code>
-          <button className="btn primary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+        <div className="copy-list">
+          <Copyable label="1. MCP server" value={`${origin}/mcp`} />
+          <Copyable label="2. Prompt" value={PROMPT} />
         </div>
       </section>
     </div>

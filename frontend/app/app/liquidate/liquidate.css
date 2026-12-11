@@ -16,11 +16,13 @@
 .liq-list > li.ready { background: linear-gradient(90deg, rgba(220, 60, 61, 0.06), transparent 60%); margin: 0 -24px; padding-left: 24px; padding-right: 24px; }
 .mine { color: var(--muted); font-weight: 500; font-size: 13px; }
 
-.keeper { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.keeper { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 24px; align-items: center; }
 .keeper h2 { margin-bottom: 6px; }
 .keeper p { margin: 0; }
 .keeper p + p { margin-top: 10px; }
-.mcp-url { display: flex; align-items: center; gap: 10px; max-width: 460px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #14284b; }
+.copy-list { display: grid; gap: 14px; }
+.copyable .k { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.mcp-url { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #14284b; }
 .mcp-url code { flex: 1; min-width: 0; color: #e6eef9; font-size: 13px; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {
