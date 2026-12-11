@@ -17,6 +17,9 @@ export type MarketInfo = {
   icon: string;
 };
 
+/** Painted scene for a market (public/art), named like its logo. */
+export const artOf = (m: MarketInfo) => m.icon.replace("/markets/", "/art/").replace(".svg", ".webp");
+
 export const MARKETS: Record<number, MarketInfo> = {
   3967: { icon: "/markets/coffee.svg", name: "Coffee", group: "Food", unit: "US¢ per lb, arabica", hours: "Exchange hours", digits: 2, hedge: "Cafés and roasters" },
   3979: { icon: "/markets/wheat.svg", name: "Wheat", group: "Food", unit: "US¢ per bushel", hours: "Exchange hours", digits: 2, hedge: "Bakeries and noodle makers" },

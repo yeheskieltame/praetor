@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { GROUPS } from "@/lib/markets";
+import { artOf, GROUPS } from "@/lib/markets";
 
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
@@ -151,6 +151,11 @@ export default function TradeApp() {
         <aside className="card ticket" aria-label="Trade">
           {selected ? (
             <>
+              {selected.info && (
+                <div className="ticket-art" style={{ backgroundImage: `url(${artOf(selected.info)})` }}>
+                  <span><img className="ico" src={selected.info.icon} alt="" width={22} height={22} />{selected.info.name}</span>
+                </div>
+              )}
               <div className="sides" role="group" aria-label="Direction">
                 <button className="side long" aria-pressed={side === "long"} onClick={() => setSide("long")}>Long</button>
                 <button className="side short" aria-pressed={side === "short"} onClick={() => setSide("short")}>Short</button>
