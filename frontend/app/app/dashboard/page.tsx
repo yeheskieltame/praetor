@@ -10,7 +10,8 @@ import { Activity } from "./Activity";
 import { Liquidity } from "./Liquidity";
 import { Market } from "./Market";
 import { Portfolio } from "./Portfolio";
-import { Positions } from "./Positions";
+import { Positions, safety } from "./Positions";
+import { money } from "../shared";
 
 // Order: your money → your trades and liquidity → the market → the log.
 export default function Dashboard() {
@@ -27,7 +28,11 @@ export default function Dashboard() {
     const margin = rows.reduce((a, r) => a + r.margin, 0);
     const pnl = rows.reduce((a, r) => a + (r.pnl ?? 0), 0);
     const lpShares = state.wallet ? tusd(state.wallet.shares) : 0;
-    return { poolValue, sharePrice, mine, margin, pnl, lpShares, lpValue: lpShares * sharePrice };
+    // the open trade whose price is nearest its liquidation price
+    const risks = mine.map((p) => ({ p, r: safety(p, markets) })).filter(({ r }) => r.away !== null);
+    const near = risks.sort((a, b) => a.r.away! - b.r.away!)[0];
+    const nearest = near ? { name: `${near.r.market?.info?.name ?? "Trade"} ${near.p.side}`, away: near.r.away!, liq: money(near.r.liq, near.r.market?.info?.digits ?? 2) } : null;
+    return { poolValue, sharePrice, mine, margin, pnl, lpShares, lpValue: lpShares * sharePrice, nearest };
   }, [state, markets]);
 
   return (
@@ -56,7 +61,7 @@ export default function Dashboard() {
               pnl={view.pnl}
               margin={view.margin}
               count={view.mine.length}
-              ada={tusd(state.wallet.lovelace)}
+              nearest={view.nearest}
             />
             <Positions positions={view.mine} markets={markets} locked={locked} onClose={(ref) => run("Close", { action: "close", ref })} />
             <Liquidity shares={view.lpShares} value={view.lpValue} poolValue={view.poolValue} sharePrice={view.sharePrice} locked={locked} run={run} />
