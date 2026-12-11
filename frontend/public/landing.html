@@ -173,16 +173,21 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .badge.hours{background:#e6eef8;color:#3c6390}
 .badge.delayed{background:#f8ecd2;color:#8a6410}
 
-/* scroll cue: tells you there is more below and how far you are; gone at the end */
-.scroll-cue{position:fixed;left:50%;bottom:26px;z-index:40;width:56px;height:56px;margin-left:-28px;padding:0;border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px rgba(31,36,48,.14);opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s;pointer-events:none}
+/* scroll cue (after motionsites "Vaultra Hero"): an outlined mouse and double chevron under an arc of market
+   names that drifts along the curve; stays until the end of the page, a click goes one screen down */
+.scroll-cue{position:fixed;left:50%;bottom:20px;z-index:40;width:240px;height:68px;margin-left:-120px;padding:0;border:0;background:none;cursor:pointer;color:#1f2430;opacity:0;transform:translateY(10px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1);pointer-events:none;filter:drop-shadow(0 0 5px rgba(244,240,236,.95))}
 .scroll-cue.on{opacity:1;transform:none;pointer-events:auto}
-.scroll-cue svg{width:56px;height:56px;display:block;fill:none;stroke-linecap:round}
-.cue-bg{stroke:rgba(31,36,48,.1);stroke-width:2.5}
-.cue-bar{stroke:#2f7cf0;stroke-width:2.5;stroke-dasharray:0 100;transform:rotate(-90deg);transform-origin:center}
-.cue-arrow{stroke:#1f2430;stroke-width:2.4;stroke-linejoin:round;animation:cue-bob 1.8s ease-in-out infinite}
-.scroll-cue:hover{background:#fff}
-@keyframes cue-bob{0%,100%{transform:translateY(-3px);opacity:.55}50%{transform:translateY(3px);opacity:1}}
-@media (prefers-reduced-motion:reduce){.cue-arrow{animation:none}}
+.cue-arc{position:absolute;left:0;top:0;width:240px;height:50px;overflow:visible}
+.cue-arc text{font:600 10.5px/1 Inter,system-ui,sans-serif;letter-spacing:.16em;fill:rgba(31,36,48,.62)}
+.cue-mouse{position:absolute;left:111px;top:17px;width:18px;height:27px;fill:none;stroke:currentColor;stroke-width:1.2}
+.cue-wheel{stroke-linecap:round;animation:cue-wheel 1.9s cubic-bezier(.45,.05,.55,.95) infinite}
+.cue-chev{position:absolute;left:112.7px;top:52px;width:14.6px;height:9.3px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.cue-chev path{animation:cue-chev 1.9s ease-in-out infinite}
+.cue-chev path + path{animation-delay:.18s}
+.scroll-cue:hover .cue-mouse{stroke-width:1.6}
+@keyframes cue-wheel{0%{transform:translateY(0);opacity:1}70%{transform:translateY(6px);opacity:0}71%{transform:translateY(-2px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes cue-chev{0%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.cue-wheel,.cue-chev path{animation:none}}
 .bento{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;margin-top:56px}
 .bx{grid-column:span 4;display:flex;flex-direction:column;gap:18px;padding:26px;border-radius:24px;background:rgba(255,255,255,.6);box-shadow:0 12px 34px rgba(31,36,48,.06);overflow:hidden}
 .bx-text{display:grid;gap:6px}
@@ -194,17 +199,17 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .bx-wide{grid-column:span 8}
 .bx-dark{grid-column:span 4;background:var(--dark);color:#fff}
 .bx-dark .bx-text span{color:#9a9eab}
-.bx-agent{grid-column:span 8;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;align-items:center}
-.bx-url{justify-self:start;margin-top:8px;padding:8px 14px;border-radius:999px;background:#fff;box-shadow:0 4px 14px rgba(31,36,48,.08);font-size:13px;color:var(--ink,#1f2430)}
-.agent-shots{position:relative;min-height:300px}
-.agent-shots img{position:absolute;border-radius:16px}
-.agent-shots .s1{width:92%;top:0;left:0;transform:rotate(-2deg)}
-.agent-shots .s2{width:62%;right:0;bottom:0;box-shadow:0 24px 50px rgba(20,24,36,.35);transform:rotate(2deg)}
-.bx-safe{gap:10px}
-.bx-safe .count{font-size:88px;line-height:.9;font-weight:700;letter-spacing:-.05em;background:linear-gradient(180deg,#fff,#8fc1ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.safe-lead{font-size:15px;line-height:1.5;color:#c9cdd8}
-.safe-list{margin:14px 0 0;padding:0;list-style:none}
-.safe-list li{padding:11px 0;border-top:1px solid rgba(255,255,255,.1);font-size:14px;color:#e8ebf2}
+/* painted product cards (after motionsites "Interior Features"): full-bleed painting, soft scrim, badge + title + one line */
+.bx-paint{grid-column:span 6;position:relative;padding:0;aspect-ratio:5/4;justify-content:flex-end;isolation:isolate;box-shadow:0 36px 70px -34px rgba(28,18,8,.42),0 4px 14px -8px rgba(0,0,0,.18)}
+.bx-paint img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;border-radius:0;box-shadow:none;z-index:-2;transition:transform 2.4s cubic-bezier(.22,1,.36,1)}
+.bx-paint::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(26,20,14,.82) 0%,rgba(26,20,14,.5) 18%,rgba(26,20,14,.08) 40%,rgba(26,20,14,0) 55%)}
+.bx-paint:hover img{transform:scale(1.05)}
+.bp-url{position:absolute;top:18px;left:18px;padding:8px 14px;border-radius:999px;font-size:13px;color:#1f2430;background:rgba(255,255,255,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.bp-foot{display:flex;align-items:flex-start;gap:14px;padding:0 26px 24px;color:#fff}
+.bp-foot strong{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.bp-foot span:not(.bp-badge){display:block;margin-top:6px;font-size:15px;line-height:1.45;color:#ece5da;max-width:440px}
+.bp-badge{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--b);box-shadow:0 10px 24px -10px var(--b)}
+.bp-badge svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bx pre{margin-top:auto;padding:16px 18px;border-radius:14px;background:#1d2030;color:#cfd6e6;font-size:13px;line-height:1.6;overflow-x:auto}
 
 .roles{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
@@ -240,7 +245,7 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 @media (max-width:1100px){
   .mks{grid-template-columns:repeat(3,1fr)}
   .steps{grid-template-columns:repeat(2,1fr)}
-  .bx,.bx-dark{grid-column:span 6}.bx-wide,.bx-agent,.bx-safe{grid-column:span 12}.bx-ticket{grid-row:auto;grid-column:span 6}
+  .bx,.bx-dark{grid-column:span 6}.bx-wide{grid-column:span 12}.bx-ticket{grid-row:auto;grid-column:span 6}
 }
 @media (max-width:819px){
   .sec{padding:96px 20px 0}
@@ -249,8 +254,8 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   .mks{grid-template-columns:1fr 1fr;gap:20px 14px}
   .steps{grid-template-columns:1fr}
   .bento{grid-template-columns:1fr}
-  .bx,.bx-dark,.bx-wide,.bx-ticket,.bx-agent,.bx-safe{grid-column:auto;grid-row:auto}
-  .bx-agent{grid-template-columns:1fr}.agent-shots{min-height:250px}.bx-safe .count{font-size:72px}
+  .bx,.bx-dark,.bx-wide,.bx-ticket{grid-column:auto;grid-row:auto}
+  .bx-paint{aspect-ratio:4/5}
   .stats{gap:28px;margin-top:48px}
   #cta{margin-top:110px;padding:96px 20px 32px}
   .foot{margin-top:80px}
@@ -366,7 +371,7 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 </nav>
 
 <main>
-<button class="scroll-cue" id="cue" aria-label="Scroll down"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" class="cue-bg"/><circle cx="28" cy="28" r="25" class="cue-bar" pathLength="100"/><path class="cue-arrow" d="M21 25l7 7 7-7"/></svg></button>
+<button class="scroll-cue" id="cue" aria-label="Scroll down"><svg class="cue-arc" viewBox="0 0 240 50" aria-hidden="true"><defs><path id="cue-path" d="M -74.4 120.35 A 224.5 224.5 0 0 1 314.4 120.35"/><linearGradient id="cue-fade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="cue-mask"><rect x="-20" y="-20" width="280" height="90" fill="url(#cue-fade)"/></mask></defs><g mask="url(#cue-mask)"><text><textPath href="#cue-path" id="cue-text"></textPath></text></g></svg><svg class="cue-mouse" viewBox="0 0 18 27" aria-hidden="true"><rect x=".9" y=".9" width="16.2" height="25.2" rx="8.1"/><path class="cue-wheel" d="M9 5v4.6"/></svg><svg class="cue-chev" viewBox="0 0 14.6 9.3" aria-hidden="true"><path d="M2.4 1 7.3 4.3 12.2 1"/><path d="M2.4 4.8 7.3 8.1l4.9-3.3"/></svg></button>
 <section id="story">
   <header class="hero" id="top">
     <div class="hl" role="heading" aria-level="1" aria-label="Trade the World">
@@ -501,8 +506,8 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
       <article class="bx bx-ticket r"><div class="bx-text"><strong>Trade</strong><span>Pick a market, set your margin and leverage, and see where you&apos;d get liquidated, the most you can win and every fee before you sign.</span></div><img src="/landing/shot-ticket.webp" alt="The trade ticket for a cocoa short" loading="lazy"></article>
       <article class="bx bx-wide r" style="--i:1"><div class="bx-text"><strong>Dashboard</strong><span>Your money at a glance: where it sits, your open trades, and how close each one is to liquidation.</span></div><img src="/landing/shot-portfolio.webp" alt="Portfolio value and allocation" loading="lazy"><img src="/landing/shot-trades.webp" alt="An open cocoa trade with its liquidation meter" loading="lazy"></article>
       <article class="bx bx-wide r" style="--i:2"><div class="bx-text"><strong>Liquidate</strong><span>Every open trade, riskiest first, with the fee you&apos;d earn. Anyone can do it.</span></div><img src="/landing/shot-liquidate.webp" alt="The liquidation watch list" loading="lazy"></article>
-      <article class="bx bx-agent r"><div class="bx-text"><strong>Your AI agent, as a liquidator</strong><span>Add one URL to Claude or any MCP agent and sign in with your wallet. It learns how Praetor works, watches every trade around the clock and liquidates what qualifies. The fees go to you; Praetor pays the network fee.</span><code class="bx-url">praetor-fi.vercel.app/mcp</code></div><div class="agent-shots"><img class="s1" src="/landing/shot-signin.webp" alt="Signing in to Praetor with a Cardano wallet" loading="lazy"><img class="s2" src="/landing/shot-claude.webp" alt="Claude walking through the Praetor tools after sign-in" loading="lazy"></div></article>
-      <article class="bx bx-dark bx-safe r" style="--i:1"><strong class="count" data-to="55">55</strong><span class="safe-lead">attacks the validator must reject, out of 109 on-chain tests.</span><ul class="safe-list"><li>Leverage and size caps on every market</li><li>Only fresh, signed prices</li><li>Every payout reserved up front</li><li>Settings change only after a delay, through IOG&apos;s ContractsLibrary</li></ul></article>
+      <article class="bx bx-paint r"><img src="/landing/paint-agent.webp" alt="A brass robot with a lantern keeping watch over a pool of gold coins" loading="lazy"><code class="bp-url">praetor-fi.vercel.app/mcp</code><div class="bp-foot"><span class="bp-badge" style="--b:#12a37c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg></span><div><strong>Your AI agent, as a liquidator</strong><span>Add the server, sign in with your wallet, and it keeps watch day and night. The fees go to you.</span></div></div></article>
+      <article class="bx bx-paint r" style="--i:1"><img src="/landing/paint-vault.webp" alt="A sealed stone vault set into a hillside of wheat at sunrise" loading="lazy"><div class="bp-foot"><span class="bp-badge" style="--b:#2f7cf0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4"/></svg></span><div><strong>Rules that live on-chain</strong><span>Leverage caps, fresh prices and reserved payouts are checked by the validator, and market settings only change after a delay.</span></div></div></article>
     </div>
   </section>
 
@@ -793,12 +798,15 @@ function compensate() {
 }
 
 /* ================= scroll cue ================= */
-const cue = $('#cue'), cueBar = cue.querySelector('.cue-bar');
-let cueK = -1;
+const cue = $('#cue'), cueText = $('#cue-text');
+const CUE_WORDS = 'COFFEE \u00b7 COCOA \u00b7 WHEAT \u00b7 CATTLE \u00b7 GOLD \u00b7 OIL \u00b7 S&P 500 \u00b7 NASDAQ \u00b7 BITCOIN \u00b7 CARDANO \u00b7 ';
+cueText.textContent = CUE_WORDS.repeat(3);
+let cueLoop = 0;
 function cueStep(t) {
   const k = clamp(sy / Math.max(1, maxScroll()));
-  if (Math.abs(k - cueK) > .002) { cueBar.style.strokeDasharray = `${(k * 100).toFixed(1)} 100`; cueK = k; }
   cue.classList.toggle('on', t > 2 && k < .985);   // after the intro, until the very end
+  if (!cueLoop) cueLoop = cueText.getComputedTextLength() / 3 || 1;
+  if (!RM) cueText.setAttribute('startOffset', String(-((t * 16) % cueLoop)));   // names drift along the arc
 }
 cue.addEventListener('click', () => {
   const to = clamp(sy + innerHeight * .85, 0, maxScroll());
@@ -1082,7 +1090,7 @@ function countUp(el) {
   const step = now => { const k = Math.min(1, (now - t0) / 1600); el.textContent = pre + Math.round(to * ease3(k)) + suf; if (k < 1) requestAnimationFrame(step); };
   el.textContent = pre + '0' + suf; requestAnimationFrame(step);
 }
-$$('.vcard, .bx-safe').forEach(card => {
+$$('.vcard').forEach(card => {
   const io2 = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     const c = card.querySelector('.count'); if (c) countUp(c);
