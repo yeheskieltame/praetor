@@ -19,8 +19,15 @@ export class PraetorClient {
   private readonly mnemonic: string[];
   private wallet?: Promise<MeshWallet>;
 
-  constructor(api: string, mnemonic: string) {
+  /** Where liquidation fees go; unset means the signer's own change. */
+  readonly payTo?: string;
+  /** Set when the signer is a shared keeper: then liquidating needs a payTo. */
+  readonly needsPayTo: boolean;
+
+  constructor(api: string, mnemonic: string, opts: { payTo?: string; needsPayTo?: boolean } = {}) {
     this.api = api.replace(/\/+$/, "");
+    this.payTo = opts.payTo;
+    this.needsPayTo = !!opts.needsPayTo;
     this.mnemonic = mnemonic.trim() ? mnemonic.trim().split(/\s+/) : [];
   }
 
@@ -56,8 +63,9 @@ export class PraetorClient {
 
   /** Builds the liquidation (with a fresh oracle price) on the app, signs here, submits. */
   async liquidate(ref: string): Promise<string> {
+    if (this.needsPayTo && !this.payTo) throw new Error("Add ?payout=addr_test1... (your preprod address) to the MCP server URL so the fee has somewhere to go");
     const address = await this.address();
-    const { tx } = await this.call<{ tx: string }>("/api/tx", { action: "liquidate", ref, address });
+    const { tx } = await this.call<{ tx: string }>("/api/tx", { action: "liquidate", ref, address, payTo: this.payTo });
     const witness = await (await this.signer()).signTx(tx, true, false);
     const { txHash } = await this.call<{ txHash: string }>("/api/submit", { tx, witness });
     return txHash;
