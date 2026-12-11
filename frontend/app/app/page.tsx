@@ -33,17 +33,22 @@ export default function TradeApp() {
     if (m) setFeedId(m);
   }, []);
   // Food is what Praetor is about: start on a food market that is open right now
-  // (coffee first). With every food market shut (nights, weekends), start on any
-  // open market so the page is always tradable; the user's own pick always wins.
+  // (coffee first). With every food market shut (nights, weekends) stay on food
+  // anyway, coffee, shown as closed. The user's own pick always wins.
   const FOOD_FIRST = [3967, 3977, 3979, 3981];
   const opening = () =>
-    FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id)).find((m) => m && isOpen(m)) ??
-    markets.find((m) => isOpen(m)) ??
-    markets.find((m) => m.feedId === FOOD_FIRST[0]);
+    FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id)).find((m) => m && isOpen(m)) ?? markets.find((m) => m.feedId === FOOD_FIRST[0]);
   useEffect(() => {
     if (feedId === null && markets.length) setFeedId(opening()?.feedId ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markets.length, feedId]);
+  // A pick lands in the URL, so a refresh (or a shared link) keeps the same market.
+  const pick = (id: number) => {
+    setFeedId(id);
+    const url = new URL(location.href);
+    url.searchParams.set("m", String(id));
+    history.replaceState(null, "", url);
+  };
   const selected = markets.find((m) => m.feedId === feedId) ?? opening() ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
   const digits = selected?.info?.digits ?? 2;
@@ -92,7 +97,7 @@ export default function TradeApp() {
             <div className="chart-head">
               <div>
                 <div className="chart-title">
-                  <MarketPicker markets={markets} selected={selected} onPick={setFeedId} />
+                  <MarketPicker markets={markets} selected={selected} onPick={pick} />
                   <span className="tag">{selected.info?.group}</span>
                   <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "On testnet this market uses futures data that runs 10 to 20 minutes behind, until Pyth Lazer is connected" : undefined}>
                     {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : "Closed"}
