@@ -88,7 +88,7 @@ just -f off-chain/Justfile open 1 long 100 3        # CLI trading, see off-chain
 
 ## Preprod deployment
 
-See [`deployments/preprod.json`](deployments/preprod.json). First trades on preprod: open long BTC `de0909155190eae4511e2a16a1c8e34daba418b201f4c6fa46dd06410205bd35`, close `7f9a60a75c49a9397c532319b0dafda21957c4164a75a25d4b97ff97e5dc5f53`.
+See [`deployments/preprod.json`](deployments/preprod.json). First trades on preprod: open long BTC `de0909155190eae4511e2a16a1c8e34daba418b201f4c6fa46dd06410205bd35`, close `456be054b27ee218c48715e8b83ef743b38de8a19b1b8f169d81ee2b6a730ae3`.
 
 | Item | Value |
 |---|---|

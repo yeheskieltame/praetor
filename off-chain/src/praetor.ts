@@ -122,8 +122,10 @@ export class Praetor {
   private readonly provider: PraetorProvider;
   private readonly wallet: TxWallet;
   private readonly builder: TxBuilder;
+  private readonly network: NetworkInput;
 
   constructor(input: { provider: PraetorProvider; network: NetworkInput; wallet: TxWallet; deployment: Deployment }) {
+    this.network = input.network;
     this.provider = input.provider;
     this.wallet = input.wallet;
     this.deployment = input.deployment;
@@ -224,9 +226,14 @@ export class Praetor {
       : [];
   }
 
+  /**
+   * Validity window. Public networks get 10 minutes for the tx to propagate and
+   * land; a local devnet (a customNetwork object) has a short time horizon.
+   */
   private window() {
     const now = Date.now();
-    return validity({ from: now - 30_000, until: now + 90_000 });
+    const ttl = typeof this.network === "string" ? 10 * 60_000 : 90_000;
+    return validity({ from: now - 30_000, until: now + ttl });
   }
 
   // ---------------------------------------------------------------- LP
