@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
 import { BlockfrostProvider, customNetwork, MeshWallet, type NetworkInput, YaciProvider } from "@meshsdk/core";
+import { Address as CstAddress } from "@meshsdk/core-cst";
 
 export * from "./oracle.js";
 
@@ -89,4 +90,23 @@ export async function resolveNetwork(env: ChainEnv, provider: ChainProvider): Pr
   const time = Number(block?.time);
   if (!Number.isFinite(slot) || !Number.isFinite(time)) throw new Error("The devnet returned no latest block to derive its slot timing");
   return customNetwork({ name: "devnet", magic, systemStart: time * 1000 - slot * slotLengthMs, slotLengthMs, epochLength });
+}
+
+// ---------------------------------------------------------------- server-side dApp helpers
+
+export { addWitnesses } from "@meshsdk/core";
+
+/** bech32 address from the hex bytes a CIP-30 wallet returns. */
+export function bech32FromHex(hex: string): string {
+  return CstAddress.fromBytes(hex as never).toBech32();
+}
+
+/**
+ * A wallet that only knows an address: the payer of a transaction a browser
+ * wallet will sign. Builders read its UTxOs and change address; it never signs.
+ */
+export async function readOnlyWallet(address: string, provider: ChainProvider, networkId: 0 | 1 = 0): Promise<MeshWallet> {
+  const wallet = new MeshWallet({ networkId, fetcher: provider, submitter: provider, key: { type: "address", address } });
+  await wallet.init();
+  return wallet;
 }
