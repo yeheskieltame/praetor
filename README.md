@@ -88,14 +88,16 @@ just -f off-chain/Justfile open 1 long 100 3        # CLI trading, see off-chain
 
 ## Preprod deployment
 
-See [`deployments/preprod.json`](deployments/preprod.json).
+See [`deployments/preprod.json`](deployments/preprod.json). First trades on preprod: open long BTC `de0909155190eae4511e2a16a1c8e34daba418b201f4c6fa46dd06410205bd35`, close `7f9a60a75c49a9397c532319b0dafda21957c4164a75a25d4b97ff97e5dc5f53`.
 
 | Item | Value |
 |---|---|
-| Praetor script (pool + positions) | _filled after deployment_ |
-| Praetor policy id (POOL, PLP, position NFTs) | _filled after deployment_ |
-| Settings policy id | _filled after deployment_ |
-| Test stablecoin tUSD policy id | _filled after deployment_ |
+| Praetor script address (pool + positions) | `addr_test1wpzy0lhty60cqeskv2hgcmz64ffn3tlvtfdjd7jhj9mzv3g0tr4rf` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `4447feeb269f80661662ae8c6c5aaa5338afec5a5b26fa5791762645` |
+| ContractsLibrary Settings policy id | `d122caa5655580d7d423353752031438d32b4b09c3929996e38a45e7` (address `addr_test1wrgj9j49v42cp475yv6nw5srzsudx26tp8pe9xvkuw9ytecvl4k2l`) |
+| Test stablecoin tUSD policy id | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
+| Reference script UTxO (locked forever) | `cd7c959a11ecab07580dd5de80679d1f7474a601a031f97e35a23f559abdb1ab#0` |
+| Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Business model
 
@@ -124,4 +126,4 @@ deployments/ deployed addresses per network
 
 ## Team
 
-Praetor — _team members to be listed_.
+Team **Praetor**: [@yeheskieltame](https://github.com/yeheskieltame).
