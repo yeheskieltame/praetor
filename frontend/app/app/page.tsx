@@ -32,9 +32,19 @@ export default function TradeApp() {
     const m = Number(new URLSearchParams(window.location.search).get("m"));
     if (m) setFeedId(m);
   }, []);
-  // food is what Praetor is about: open on coffee unless the user picked another market
-  const COFFEE = 3967;
-  const selected = markets.find((m) => m.feedId === (feedId ?? COFFEE)) ?? markets[0];
+  // Food is what Praetor is about: start on a food market that is open right now
+  // (coffee first). With every food market shut (nights, weekends), start on any
+  // open market so the page is always tradable; the user's own pick always wins.
+  const FOOD_FIRST = [3967, 3977, 3979, 3981];
+  const opening = () =>
+    FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id)).find((m) => m && isOpen(m)) ??
+    markets.find((m) => isOpen(m)) ??
+    markets.find((m) => m.feedId === FOOD_FIRST[0]);
+  useEffect(() => {
+    if (feedId === null && markets.length) setFeedId(opening()?.feedId ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markets.length, feedId]);
+  const selected = markets.find((m) => m.feedId === feedId) ?? opening() ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
   const digits = selected?.info?.digits ?? 2;
   const selectedFeed = selected?.feedId;
