@@ -1,0 +1,17 @@
+# Praetor liquidator MCP server (stdio). See README.md for wiring it into an agent.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+build: _install
+    @npx tsc --noEmit
+
+test: _install
+    @npm run --silent test
+
+clean:
+    rm -rf node_modules
+
+# Run the server on stdio (reads PRAETOR_API_URL / PRAETOR_MNEMONIC from the env)
+dev: _install
+    npm start
