@@ -14,9 +14,11 @@ Praetor is a market where traders go long or short on commodities (coffee, cocoa
 live cattle, gold, oil) and US equity indices, margined in a stablecoin, priced by Pyth on-chain,
 with a stablecoin liquidity pool as counterparty (Ostium/GMX model — no order book, no DEX needed).
 
-Positioning: (1) food-input hedging for SEA small businesses that have no access to futures (a
-bakery hedges wheat + sugar, a coffee shop hedges arabica); (2) bear-market exposure to assets that
-are not crypto, for Cardano stablecoin holders who today earn nothing (audit gap 2.12).
+Positioning (revised 2026-12-12): (1) today, exposure to assets that are not crypto for Cardano
+traders and stablecoin holders who earn nothing (audit gap 2.12); (2) next, price hedging for
+producers' intermediaries: cooperatives and exporters go short a crop to lock in its selling price
+and offer farmers a fixed price. Individual small businesses and farmers lack the wallets, margin
+and scale to hedge directly, so they are not the direct users.
 
 Evidence of gap (Cardano DeFi ecosystem audit, Sept 2026): 2.14 derivatives — "one production
 perpetuals venue… no options market"; not possible today: "Hedging inventory on Cardano".
@@ -102,10 +104,11 @@ OI cap exceeded; double satisfaction with two outputs to the same trader.
 - **Liquidation keeper**: a script (`just keeper`) any judge can run; optional GitHub Actions cron.
 
 ## 6. Business
-Revenue: open/close fees (e.g. 0.1% notional) and liquidation fees, split between LPs and the
-treasury (`protocol_fee_share_bps`). LPs earn fees plus net trader losses. References: Ostium
+Revenue: 20% of open/close fees (`protocol_fee_share_bps`) to the treasury; the rest of those fees,
+the borrow fee and net trader losses go to LPs; liquidation fees go to liquidators. New markets are
+Settings entries; a partner can request one, pay a listing fee and seed the pool. References: Ostium
 (commodity/FX perps, oracle-priced pool), GMX. Market: Cardano stablecoins ($55M) with no yield;
-SEA food businesses with commodity input risk. Pitch PDF covers unit economics and mainnet path
+commodity cooperatives and exporters that sell at exchange prices. Pitch PDF covers unit economics and mainnet path
 (real USDCx/USDM, audited Pyth integration, batcher for concurrency).
 
 ## 7. Known limits (stated in README)
