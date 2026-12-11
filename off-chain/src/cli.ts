@@ -14,7 +14,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { isLiquidatable, pnl } from "./math.js";
 import { attestPrice, createProvider, createWallet, fetchPrice, loadEnv, resolveNetwork, signPrice, verificationKeyFromSeed } from "./node.js";
-import { DEFAULT_MARKETS, deploymentFromJson, deploymentToJson, Praetor } from "./praetor.js";
+import { TxBuilder } from "@meshsdk/core";
+
+import { DEFAULT_MARKETS, deploymentFromJson, deploymentToJson, Praetor, publishReference } from "./praetor.js";
 
 const TUSD = 1_000_000n;
 const toUnits = (s: string) => BigInt(Math.round(Number(s) * 1_000_000));
@@ -61,14 +63,25 @@ async function submit(built: { sign(): Promise<unknown>; submit(): Promise<unkno
   return built.txHash;
 }
 
-async function waitFor(provider: { fetchUTxOs(h: string): Promise<unknown[]> }, txHash: string) {
+/**
+ * Wait until `txHash` is on-chain AND the provider's address index shows its
+ * outputs at `address`: Blockfrost's address UTxO view lags the tx view, and
+ * building on a stale view selects inputs that are already spent.
+ */
+async function waitFor(
+  provider: { fetchUTxOs(h: string): Promise<unknown[]>; fetchAddressUTxOs(a: string): Promise<{ input: { txHash: string } }[]> },
+  txHash: string,
+  address?: string,
+) {
   for (let i = 0; i < 180; i++) {
     try {
-      if ((await provider.fetchUTxOs(txHash)).length > 0) return;
+      const onChain = (await provider.fetchUTxOs(txHash)).length > 0;
+      const indexed = !address || (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash);
+      if (onChain && indexed) return;
     } catch {
       // not yet indexed
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 3000));
   }
   throw new Error(`${txHash} not confirmed`);
 }
@@ -108,12 +121,24 @@ async function main() {
         applyDelayMs: 600_000,
         onTx: async (h) => {
           console.log(`  tx ${h}`);
-          await waitFor(s.provider, h);
+          await waitFor(s.provider, h, await s.wallet.getChangeAddress());
         },
       });
       mkdirSync("../deployments", { recursive: true });
       writeFileSync(s.file, deploymentToJson(deployment));
       console.log(`deployed → ${s.file}`);
+      return;
+    }
+    case "publish-ref": {
+      const { provider, network, wallet, file, praetor } = await load();
+      const built = await publishReference({ builder: new TxBuilder({ network, provider }), wallet, deployment: praetor.deployment });
+      const hash = await submit(built);
+      await waitFor(provider, hash);
+      const out = (await provider.fetchUTxOs(hash)).find((u) => u.output.scriptRef);
+      if (!out) throw new Error("reference output not found");
+      const next = { ...praetor.deployment, pool: { ...praetor.deployment.pool, refScript: { txHash: hash, outputIndex: out.input.outputIndex } } };
+      writeFileSync(file, deploymentToJson(next));
+      console.log(`reference script now at ${hash}#${out.input.outputIndex}`);
       return;
     }
     case "price": {
@@ -184,5 +209,8 @@ async function main() {
 
 main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
+  // Ledger / provider refusals carry the reason in `cause`.
+  const cause = e instanceof Error ? (e as Error & { cause?: unknown }).cause : undefined;
+  if (cause) console.error(String(typeof cause === "string" ? cause : JSON.stringify(cause)).replace(/\\+"/g, '"').slice(0, 2000));
   process.exit(1);
 });

@@ -18,6 +18,7 @@ import {
   output,
   pubKeyAddress,
   referenceInput,
+  resolveNativeScriptAddress,
   resolveNativeScriptHash,
   resolveScriptHash,
   serializeAddressObj,
@@ -432,7 +433,7 @@ export class Praetor {
     const policyId = resolveScriptHash(code, PLUTUS);
     const poolAddress = builder.scriptAddress({ code, version: PLUTUS });
     const refTx = await send(
-      await builder.build([output({ address: me, value: {}, scriptRef: { code, version: PLUTUS }, label: "ref" })], {
+      await builder.build([output({ address: refLockAddress(networkId), value: {}, scriptRef: { code, version: PLUTUS }, label: "ref" })], {
         payer: o.wallet,
         canSelect: (u) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex),
       }),
@@ -475,6 +476,23 @@ export class Praetor {
     );
     return deployment;
   }
+}
+
+/**
+ * Where the reference script lives: a native script that is only valid before
+ * slot 0, so nobody (not even the deployer) can ever spend the reference UTxO.
+ */
+export const REF_LOCK: NativeScript = { type: "before", slot: "0" };
+
+export function refLockAddress(networkId: 0 | 1 = 0): string {
+  return resolveNativeScriptAddress(REF_LOCK, networkId);
+}
+
+/** Publish the praetor reference script again (to the unspendable lock address). */
+export async function publishReference(o: { builder: TxBuilder; wallet: TxWallet; deployment: Deployment }) {
+  const code = praetorScriptCbor(o.deployment.pool.seed, o.deployment.settings.policyId, o.deployment.oracle);
+  if (resolveScriptHash(code, PLUTUS) !== o.deployment.pool.policyId) throw new Error("script does not match the deployment");
+  return o.builder.build([output({ address: refLockAddress(o.deployment.networkId), value: {}, scriptRef: { code, version: PLUTUS } })], { payer: o.wallet });
 }
 
 export function stableScript(keyHash: string): NativeScript {
