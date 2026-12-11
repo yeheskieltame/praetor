@@ -32,7 +32,9 @@ export default function TradeApp() {
     const m = Number(new URLSearchParams(window.location.search).get("m"));
     if (m) setFeedId(m);
   }, []);
-  const selected = markets.find((m) => m.feedId === feedId) ?? markets.find((m) => isOpen(m)) ?? markets[0];
+  // food is what Praetor is about: open on coffee unless the user picked another market
+  const COFFEE = 3967;
+  const selected = markets.find((m) => m.feedId === (feedId ?? COFFEE)) ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
   const digits = selected?.info?.digits ?? 2;
   const selectedFeed = selected?.feedId;
