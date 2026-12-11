@@ -141,12 +141,13 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
  * Oldest source price the fallback signer will sign. The validator then also
  * requires it to be fresh at the transaction's upper bound (the market's
  * staleness limit). Real-time feeds: 2 min. The futures feeds below only exist
- * as ~10 min delayed public data, so on testnet they are signed up to 15 min
- * old (their markets allow 20 min) and labelled delayed; Pyth Lazer replaces this.
+ * as delayed public data (CME ~10 min, ICE ~20 min), so on testnet they are
+ * signed up to 25 min old (their markets allow 30 min) and labelled delayed;
+ * Pyth Lazer replaces this.
  */
 export const MAX_SOURCE_AGE_MS = 120_000;
 export const DELAYED_FEEDS: ReadonlySet<number> = new Set([3063, 3967, 3979, 3977, 3981]);
-export const DELAYED_SOURCE_AGE_MS = 900_000;
+export const DELAYED_SOURCE_AGE_MS = 1_500_000;
 export const maxSourceAgeMs = (feedId: number) => (DELAYED_FEEDS.has(feedId) ? DELAYED_SOURCE_AGE_MS : MAX_SOURCE_AGE_MS);
 
 /**

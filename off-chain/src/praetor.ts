@@ -95,20 +95,20 @@ export const LP_METADATA = {
 /** BTC and ADA trade 24/7 so the app is tryable on weekends; commodity and index feeds trade in exchange hours. */
 /**
  * Default markets. Borrow fee: 5 bps/day (crypto, gold, indices), 8 bps/day
- * (oil and food). Oil and food quote delayed (~10 min) public futures data on
- * testnet until Pyth Lazer, so their staleness limit is 20 min.
+ * (oil and food). Oil and food quote delayed (10–20 min) public futures data on
+ * testnet until Pyth Lazer, so their staleness limit is 30 min.
  */
 export const DEFAULT_MARKETS: Market[] = [
   { feedId: 1, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
   { feedId: 16, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
   { feedId: 3153, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
-  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 1_200_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3063, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
   { feedId: 3290, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
   { feedId: 3291, maxLeverage: 10, maintMarginBps: 500, openFeeBps: 10, closeFeeBps: 10, liqFeeBps: 100, maxGainBps: 5000, maxOi: 1_000_000_000_000n, maxStalenessMs: 300_000, borrowBpsPerDay: 5, enabled: true },
-  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_200_000, borrowBpsPerDay: 8, enabled: true },
-  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_200_000, borrowBpsPerDay: 8, enabled: true },
-  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_200_000, borrowBpsPerDay: 8, enabled: true },
-  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_200_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3967, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3979, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3977, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
+  { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
 ];
 
 export type Deployment = {
