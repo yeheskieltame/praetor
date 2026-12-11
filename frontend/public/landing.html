@@ -254,7 +254,22 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .vtxt strong{font-size:clamp(52px,5.4vw,80px);font-weight:500;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}
 .vtxt span{font-size:16px;font-weight:400;line-height:1.5;color:var(--sub);max-width:30ch}
 
-/* markets: cards tilt under the pointer and open into a large detail panel */
+
+/* markets: a slowly turning 3D ring of cards (motionsites "Card Ring"), drag to spin, tap to open */
+.ring-stage{--cardw:190px;position:relative;height:calc(var(--cardw)*2.25);margin-top:30px;perspective:calc(var(--cardw)*11);perspective-origin:50% 25%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.ring-stage.dragging{cursor:grabbing}
+.ring-stage.r.in{filter:none}
+.ring-tilt{position:absolute;left:50%;top:42%;transform-style:preserve-3d;transform:rotateX(-11deg)}
+.ring{transform-style:preserve-3d;will-change:transform}
+.ring .mk-card{position:absolute;left:calc(var(--cardw)*-.5);top:calc(var(--cardw)*-.67);width:var(--cardw);display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ring .mk-art{margin:0;aspect-ratio:3/4;border-radius:18px;box-shadow:0 18px 40px rgba(31,36,48,.18);transition:transform .45s var(--eo3),box-shadow .45s var(--eo3)}
+.ring .mk-card:hover .mk-art,.ring .mk-card:focus-visible .mk-art{transform:translateY(-10px) scale(1.04);box-shadow:0 30px 60px rgba(31,36,48,.26)}
+.ring .mk-art img{left:12px;top:12px;bottom:auto;width:30px;height:30px}
+.ring .mk-art::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;border-radius:0 0 18px 18px;background:linear-gradient(180deg,rgba(18,20,27,0),rgba(18,20,27,.55))}
+.ring .mk-name{position:absolute;left:14px;right:14px;bottom:12px;z-index:1;display:block;color:#fff;font-size:18px;font-weight:600;letter-spacing:-.015em;text-shadow:0 1px 6px rgba(0,0,0,.3)}
+.mks-hint{text-align:center;margin-top:8px}
+@media (max-width:819px){.ring-stage{height:calc(var(--cardw)*2.2);margin-top:10px}.ring .mk-name{font-size:15px}}
+/* markets: detail panel */
 .mks{perspective:1200px}
 .mk-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;width:100%;cursor:pointer;border-radius:20px;transform-style:preserve-3d;transition:transform .5s var(--eo3)}
 .mk-card:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
@@ -418,70 +433,42 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   <!-- ================= markets ================= -->
   <section class="sec" id="markets">
     <h2 class="h2 r" style="--i:1">Ten markets, <span class="g">from the field to the index.</span></h2>
-    <p class="lead r" style="--i:2">Every price comes from a real market. Food and oil use delayed public futures data on testnet until Pyth Lazer is connected, and are labelled as such in the app.</p>
-    <ul class="mks">
-        <li class="mk r" style="--i:0"><button class="mk-card" type="button" data-k="coffee" aria-haspopup="dialog" aria-label="Coffee: details">
-          <span class="mk-art" style="background-image:url(/art/coffee.webp)"><img src="/markets/coffee.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Coffee<span class="mk-group">Food</span></span>
-          <span class="mk-desc">Arabica, the most traded coffee. US¢ per lb.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
-        </button></li>
-        <li class="mk r" style="--i:1"><button class="mk-card" type="button" data-k="cocoa" aria-haspopup="dialog" aria-label="Cocoa: details">
-          <span class="mk-art" style="background-image:url(/art/cocoa.webp)"><img src="/markets/cocoa.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Cocoa<span class="mk-group">Food</span></span>
-          <span class="mk-desc">The bean behind chocolate, grown in West Africa and Indonesia. US$ per tonne.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
-        </button></li>
-        <li class="mk r" style="--i:2"><button class="mk-card" type="button" data-k="wheat" aria-haspopup="dialog" aria-label="Wheat: details">
-          <span class="mk-art" style="background-image:url(/art/wheat.webp)"><img src="/markets/wheat.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Wheat<span class="mk-group">Food</span></span>
-          <span class="mk-desc">The staple grain behind bread and noodles. US¢ per bushel.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
-        </button></li>
-        <li class="mk r" style="--i:3"><button class="mk-card" type="button" data-k="cattle" aria-haspopup="dialog" aria-label="Live cattle: details">
-          <span class="mk-art" style="background-image:url(/art/cattle.webp)"><img src="/markets/cattle.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Live cattle<span class="mk-group">Food</span></span>
-          <span class="mk-desc">Beef cattle ready for market. US¢ per lb.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge delayed">Delayed · testnet</span></span>
-        </button></li>
-        <li class="mk r" style="--i:4"><button class="mk-card" type="button" data-k="oil" aria-haspopup="dialog" aria-label="Crude oil: details">
-          <span class="mk-art" style="background-image:url(/art/oil.webp)"><img src="/markets/oil.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Crude oil<span class="mk-group">Energy</span></span>
-          <span class="mk-desc">WTI crude, the benchmark for energy prices. US$ per barrel.</span>
-          <span class="mk-meta"><span>Up to 10×</span><span class="badge delayed">Delayed · testnet</span></span>
-        </button></li>
-        <li class="mk r" style="--i:0"><button class="mk-card" type="button" data-k="gold" aria-haspopup="dialog" aria-label="Gold: details">
-          <span class="mk-art" style="background-image:url(/art/gold.webp)"><img src="/markets/gold.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Gold<span class="mk-group">Metals</span></span>
-          <span class="mk-desc">The oldest store of value. US$ per troy ounce.</span>
-          <span class="mk-meta"><span>Up to 10×</span><span class="badge live">Live 24/7</span></span>
-        </button></li>
-        <li class="mk r" style="--i:1"><button class="mk-card" type="button" data-k="sp500" aria-haspopup="dialog" aria-label="S&P 500: details">
-          <span class="mk-art" style="background-image:url(/art/sp500.webp)"><img src="/markets/sp500.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">S&amp;P 500<span class="mk-group">Index</span></span>
-          <span class="mk-desc">Five hundred of the largest US companies.</span>
-          <span class="mk-meta"><span>Up to 10×</span><span class="badge hours">US market hours</span></span>
-        </button></li>
-        <li class="mk r" style="--i:2"><button class="mk-card" type="button" data-k="nasdaq100" aria-haspopup="dialog" aria-label="Nasdaq 100: details">
-          <span class="mk-art" style="background-image:url(/art/nasdaq100.webp)"><img src="/markets/nasdaq100.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Nasdaq 100<span class="mk-group">Index</span></span>
-          <span class="mk-desc">The hundred largest non-financial Nasdaq companies.</span>
-          <span class="mk-meta"><span>Up to 10×</span><span class="badge hours">US market hours</span></span>
-        </button></li>
-        <li class="mk r" style="--i:3"><button class="mk-card" type="button" data-k="btc" aria-haspopup="dialog" aria-label="Bitcoin: details">
-          <span class="mk-art" style="background-image:url(/art/btc.webp)"><img src="/markets/btc.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Bitcoin<span class="mk-group">Crypto</span></span>
-          <span class="mk-desc">The first and largest cryptocurrency.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge live">Live 24/7</span></span>
-        </button></li>
-        <li class="mk r" style="--i:4"><button class="mk-card" type="button" data-k="ada" aria-haspopup="dialog" aria-label="Cardano: details">
-          <span class="mk-art" style="background-image:url(/art/ada.webp)"><img src="/markets/ada.svg" alt="" width="34" height="34"></span>
-          <span class="mk-name">Cardano<span class="mk-group">Crypto</span></span>
-          <span class="mk-desc">The native token of the chain Praetor settles on.</span>
-          <span class="mk-meta"><span>Up to 5×</span><span class="badge live">Live 24/7</span></span>
-        </button></li>
-    </ul>
-    <p class="mks-hint r">Tap a market for its details.</p>
+    <p class="lead r" style="--i:2">Every price comes from a real market. Tap one to see how it trades.</p>
+    <div class="ring-stage r" style="--i:3">
+      <div class="ring-tilt"><div class="ring">
+          <button class="mk-card" type="button" data-k="coffee" aria-haspopup="dialog" aria-label="Coffee: details">
+            <span class="mk-art" style="background-image:url(/art/coffee.webp)"><img src="/markets/coffee.svg" alt="" width="30" height="30"><span class="mk-name">Coffee</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="cocoa" aria-haspopup="dialog" aria-label="Cocoa: details">
+            <span class="mk-art" style="background-image:url(/art/cocoa.webp)"><img src="/markets/cocoa.svg" alt="" width="30" height="30"><span class="mk-name">Cocoa</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="wheat" aria-haspopup="dialog" aria-label="Wheat: details">
+            <span class="mk-art" style="background-image:url(/art/wheat.webp)"><img src="/markets/wheat.svg" alt="" width="30" height="30"><span class="mk-name">Wheat</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="cattle" aria-haspopup="dialog" aria-label="Live cattle: details">
+            <span class="mk-art" style="background-image:url(/art/cattle.webp)"><img src="/markets/cattle.svg" alt="" width="30" height="30"><span class="mk-name">Live cattle</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="oil" aria-haspopup="dialog" aria-label="Crude oil: details">
+            <span class="mk-art" style="background-image:url(/art/oil.webp)"><img src="/markets/oil.svg" alt="" width="30" height="30"><span class="mk-name">Crude oil</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="gold" aria-haspopup="dialog" aria-label="Gold: details">
+            <span class="mk-art" style="background-image:url(/art/gold.webp)"><img src="/markets/gold.svg" alt="" width="30" height="30"><span class="mk-name">Gold</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="sp500" aria-haspopup="dialog" aria-label="S&P 500: details">
+            <span class="mk-art" style="background-image:url(/art/sp500.webp)"><img src="/markets/sp500.svg" alt="" width="30" height="30"><span class="mk-name">S&amp;P 500</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="nasdaq100" aria-haspopup="dialog" aria-label="Nasdaq 100: details">
+            <span class="mk-art" style="background-image:url(/art/nasdaq100.webp)"><img src="/markets/nasdaq100.svg" alt="" width="30" height="30"><span class="mk-name">Nasdaq 100</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="btc" aria-haspopup="dialog" aria-label="Bitcoin: details">
+            <span class="mk-art" style="background-image:url(/art/btc.webp)"><img src="/markets/btc.svg" alt="" width="30" height="30"><span class="mk-name">Bitcoin</span></span>
+          </button>
+          <button class="mk-card" type="button" data-k="ada" aria-haspopup="dialog" aria-label="Cardano: details">
+            <span class="mk-art" style="background-image:url(/art/ada.webp)"><img src="/markets/ada.svg" alt="" width="30" height="30"><span class="mk-name">Cardano</span></span>
+          </button>
+      </div></div>
+    </div>
+    <p class="mks-hint">Drag to spin · tap a market for its details</p>
   </section>
 
   <!-- ================= product ================= -->
@@ -505,10 +492,10 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   <section class="sec" id="roles">
     <h2 class="h2 r" style="--i:1">Four ways to take part.</h2>
     <ul class="roles">
-      <li class="role r"><span class="role-art" style="background-image:url(/landing/cargo.webp)"></span><strong>Traders</strong><span>Long or short commodities, indices and crypto with stablecoin margin.</span><em>Today</em></li>
-      <li class="role r" style="--i:1"><span class="role-art" style="background-image:url(/landing/drying.webp)"></span><strong>Cooperatives &amp; exporters</strong><span>Go short a crop to lock in its selling price, and offer farmers a fixed price.</span><em>Next</em></li>
-      <li class="role r" style="--i:2"><span class="role-art" style="background-image:url(/landing/silos.webp)"></span><strong>Liquidity providers</strong><span>Back every trade and earn trading fees, borrow fees and traders' losses.</span><em>Today</em></li>
-      <li class="role r" style="--i:3"><span class="role-art" style="background-image:url(/art/fields.webp)"></span><strong>Liquidators</strong><span>Keep the pool safe and earn the liquidation fee, by hand, by bot or by AI agent.</span><em>Today</em></li>
+      <li class="role r"><span class="role-art" style="background-image:url(/landing/role-trader.webp)"></span><strong>Traders</strong><span>Long or short commodities, indices and crypto with stablecoin margin.</span><em>Today</em></li>
+      <li class="role r" style="--i:1"><span class="role-art" style="background-image:url(/landing/role-coop.webp)"></span><strong>Cooperatives &amp; exporters</strong><span>Go short a crop to lock in its selling price, and offer farmers a fixed price.</span><em>Next</em></li>
+      <li class="role r" style="--i:2"><span class="role-art" style="background-image:url(/landing/role-lp.webp)"></span><strong>Liquidity providers</strong><span>Back every trade and earn trading fees, borrow fees and traders' losses.</span><em>Today</em></li>
+      <li class="role r" style="--i:3"><span class="role-art" style="background-image:url(/landing/role-liquidator.webp)"></span><strong>Liquidators</strong><span>Keep the pool safe and earn the liquidation fee, by hand, by bot or by AI agent.</span><em>Today</em></li>
     </ul>
   </section>
 
@@ -1073,17 +1060,51 @@ $$('.vcard').forEach(card => {
   if (io2) io2.observe(card);
 });
 
-/* ================= markets: tilt, then open into a detail panel ================= */
+
+/* ================= markets ring ================= */
+const ringStage = $('.ring-stage'), ringEl = $('.ring'), RCARDS = $$('.ring .mk-card');
+const STEP = 360 / RCARDS.length;
+let ringRot = 0, ringSpeed = 1, ringTarget = 1, ringPaused = false, ringSeen = false, ringMoved = 0, ringLast = performance.now();
+let dragFrom = null;
+function ringLayout() {
+  const w = innerWidth, cw = w < 820 ? Math.min(w * .34, 150) : Math.max(180, Math.min(w * .16, 250));
+  ringStage.style.setProperty('--cardw', cw + 'px');
+  const R = cw * 1.92;
+  RCARDS.forEach((c, i) => { c.style.transform = `rotateY(${i * STEP}deg) translateZ(${R}px)`; });
+}
+function ringFrame(now) {
+  const dt = Math.min(50, now - ringLast); ringLast = now;
+  if (ringSeen && !ringPaused) {
+    ringSpeed += (ringTarget - ringSpeed) * Math.min(1, dt / 350);
+    if (!dragFrom && !RM) ringRot += dt * .0078 * ringSpeed; // one turn in ~46 s
+    ringEl.style.transform = `rotateY(${(-ringRot).toFixed(3)}deg)`;
+    RCARDS.forEach((c, i) => {
+      const z = Math.cos((i * STEP - ringRot) * Math.PI / 180);
+      c.style.opacity = (.32 + .68 * Math.max(0, (z + .25) / 1.25)).toFixed(3);
+      c.style.pointerEvents = z > -.1 ? 'auto' : 'none';
+    });
+  }
+  requestAnimationFrame(ringFrame);
+}
+ringLayout(); addEventListener('resize', ringLayout);
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { ringSeen = es[0].isIntersecting; }, { rootMargin: '100px' }).observe(ringStage);
+else ringSeen = true;
+ringStage.addEventListener('mouseenter', () => { ringTarget = .12; });
+ringStage.addEventListener('mouseleave', () => { ringTarget = 1; });
+ringStage.addEventListener('pointerdown', e => { dragFrom = { x: e.clientX, rot: ringRot }; ringMoved = 0; });
+addEventListener('pointermove', e => {
+  if (!dragFrom) return;
+  const dx = e.clientX - dragFrom.x; ringMoved = Math.max(ringMoved, Math.abs(dx));
+  if (ringMoved > 6) ringStage.classList.add('dragging');
+  ringRot = dragFrom.rot - dx * .28;
+});
+addEventListener('pointerup', () => { if (!dragFrom) return; dragFrom = null; ringStage.classList.remove('dragging'); setTimeout(() => { ringMoved = 0; }, 0); });
+requestAnimationFrame(ringFrame);
+
+/* ================= markets: open into a detail panel ================= */
 const MK = {"coffee": {"feed": 3967, "name": "Coffee", "group": "Food", "long": "Arabica coffee futures, the global benchmark for high-grade coffee. Growers from Brazil to Indonesia sell against this price.", "badge": ["delayed", "Delayed · testnet"], "lev": "5×", "fee": "0.15%", "borrow": "0.08% a day", "maint": "8%", "src": "ICE coffee futures, ~20 min delayed on testnet", "hours": "Exchange hours", "hedge": "Coffee cooperatives and exporters go short to lock in a selling price."}, "cocoa": {"feed": 3977, "name": "Cocoa", "group": "Food", "long": "Cocoa futures, the price behind every chocolate bar. Most cocoa comes from West Africa, with Indonesia among the larger growers in Asia.", "badge": ["delayed", "Delayed · testnet"], "lev": "5×", "fee": "0.15%", "borrow": "0.08% a day", "maint": "8%", "src": "ICE cocoa futures, ~20 min delayed on testnet", "hours": "Exchange hours", "hedge": "Cocoa cooperatives and exporters go short to lock in a selling price."}, "wheat": {"feed": 3979, "name": "Wheat", "group": "Food", "long": "Chicago wheat futures, the reference price for the grain behind bread, noodles and animal feed.", "badge": ["delayed", "Delayed · testnet"], "lev": "5×", "fee": "0.15%", "borrow": "0.08% a day", "maint": "8%", "src": "CBOT wheat futures, ~10 min delayed on testnet", "hours": "Exchange hours", "hedge": "Grain growers and cooperatives go short to lock in a selling price."}, "cattle": {"feed": 3981, "name": "Live cattle", "group": "Food", "long": "Live cattle futures: beef cattle ready for market, priced in US cents per pound.", "badge": ["delayed", "Delayed · testnet"], "lev": "5×", "fee": "0.15%", "borrow": "0.08% a day", "maint": "8%", "src": "CME live cattle futures, ~10 min delayed on testnet", "hours": "Exchange hours", "hedge": "Cattle ranchers go short to lock in a selling price."}, "oil": {"feed": 3063, "name": "Crude oil", "group": "Energy", "long": "WTI crude oil futures, the benchmark that moves fuel and transport costs everywhere.", "badge": ["delayed", "Delayed · testnet"], "lev": "10×", "fee": "0.10%", "borrow": "0.08% a day", "maint": "5%", "src": "NYMEX WTI futures, ~10 min delayed on testnet", "hours": "Exchange hours", "hedge": ""}, "gold": {"feed": 3153, "name": "Gold", "group": "Metals", "long": "Gold in US dollars per troy ounce. On testnet it is priced from PAXG, a token backed by one ounce of gold, so it trades around the clock.", "badge": ["live", "Live 24/7"], "lev": "10×", "fee": "0.10%", "borrow": "0.05% a day", "maint": "5%", "src": "PAXG real-time trades", "hours": "24/7", "hedge": ""}, "sp500": {"feed": 3290, "name": "S&P 500", "group": "Index", "long": "The S&P 500 index: five hundred of the largest US companies in a single number.", "badge": ["hours", "US market hours"], "lev": "10×", "fee": "0.10%", "borrow": "0.05% a day", "maint": "5%", "src": "Real-time index level", "hours": "US market hours", "hedge": ""}, "nasdaq100": {"feed": 3291, "name": "Nasdaq 100", "group": "Index", "long": "The Nasdaq 100 index: the hundred largest non-financial companies on Nasdaq, led by technology.", "badge": ["hours", "US market hours"], "lev": "10×", "fee": "0.10%", "borrow": "0.05% a day", "maint": "5%", "src": "Real-time index level", "hours": "US market hours", "hedge": ""}, "btc": {"feed": 1, "name": "Bitcoin", "group": "Crypto", "long": "Bitcoin, the first and largest cryptocurrency, trading around the clock.", "badge": ["live", "Live 24/7"], "lev": "5×", "fee": "0.10%", "borrow": "0.05% a day", "maint": "8%", "src": "Real-time public trades", "hours": "24/7", "hedge": ""}, "ada": {"feed": 16, "name": "Cardano", "group": "Crypto", "long": "ADA, the native token of Cardano, the chain every Praetor trade settles on.", "badge": ["live", "Live 24/7"], "lev": "5×", "fee": "0.10%", "borrow": "0.05% a day", "maint": "8%", "src": "Real-time public trades", "hours": "24/7", "hedge": ""}};
 const mkx = $('#mkx'), mkxArt = $('.mkx-art'), mkxPanel = $('.mkx-panel');
 let mkOpenCard = null;
-if (matchMedia('(pointer: fine)').matches && !RM) $$('.mk-card').forEach(c => {
-  c.addEventListener('mousemove', e => {
-    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    c.style.transform = `rotateY(${(x * 10).toFixed(2)}deg) rotateX(${(-y * 8).toFixed(2)}deg) translateZ(6px)`;
-  });
-  c.addEventListener('mouseleave', () => { c.style.transform = ''; });
-});
 function fillPanel(m, k) {
   mkxArt.style.backgroundImage = `url(/art/${k}.webp)`;
   $('.mkx-ico').src = `/markets/${k}.svg`;
@@ -1110,7 +1131,7 @@ function openMarket(card) {
   mkOpenCard = card; fillPanel(m, k);
   mkx.hidden = false; mkxArt.style.visibility = 'hidden';
   const art = card.querySelector('.mk-art'), from = art.getBoundingClientRect(), to = mkxArt.getBoundingClientRect();
-  card.style.transform = ''; art.style.visibility = 'hidden';
+  art.style.visibility = 'hidden'; ringPaused = true;
   requestAnimationFrame(() => mkx.classList.add('open'));
   document.documentElement.style.overflow = 'hidden';
   const done = () => { mkxArt.style.visibility = ''; $('.mkx-close').focus(); };
@@ -1122,11 +1143,11 @@ function closeMarket() {
   const card = mkOpenCard, art = card.querySelector('.mk-art'), k = card.dataset.k;
   const from = mkxArt.getBoundingClientRect(), to = art.getBoundingClientRect();
   mkx.classList.remove('open'); mkxArt.style.visibility = 'hidden';
-  const done = () => { mkx.hidden = true; art.style.visibility = ''; document.documentElement.style.overflow = ''; card.focus({ preventScroll: true }); mkOpenCard = null; };
+  const done = () => { mkx.hidden = true; art.style.visibility = ''; document.documentElement.style.overflow = ''; card.focus({ preventScroll: true }); mkOpenCard = null; ringPaused = false; };
   if (RM) return done();
   flyArt(from, to, `url(/art/${k}.webp)`, true).then(g => { done(); g.remove(); });
 }
-$$('.mk-card').forEach(c => c.addEventListener('click', () => openMarket(c)));
+$$('.mk-card').forEach(c => c.addEventListener('click', e => { if (ringMoved > 6) { e.preventDefault(); return; } openMarket(c); }));
 $$('#mkx [data-close]').forEach(b => b.addEventListener('click', closeMarket));
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMarket(); });
 if (SMOOTH) mkx.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
