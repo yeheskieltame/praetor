@@ -41,7 +41,7 @@ function Spark(props: { values: number[]; up: boolean }) {
 
 
 export default function TradeApp() {
-  const { state, loadError, busy, confirming, locked, notice, run } = useApp();
+  const { state, loadError, busy, confirming, locked, run } = useApp();
   const [feedId, setFeedId] = useState<number | null>(null);
   const [side, setSide] = useState<"long" | "short">("long");
   const [margin, setMargin] = useState("100");
@@ -112,12 +112,6 @@ export default function TradeApp() {
       </div>
 
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
-      {notice && (
-        <p className={`notice ${notice.kind}`} role="status">
-          {confirming && <span className="spinner" aria-hidden />}
-          {notice.text}
-        </p>
-      )}
 
       <main className="layout" id="trade">
         <section className="card chart-card" aria-label="Price chart">

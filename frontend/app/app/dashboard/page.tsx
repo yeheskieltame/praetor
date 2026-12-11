@@ -14,7 +14,7 @@ import { Positions } from "./Positions";
 
 // Order: your money → your trades and liquidity → the market → the log.
 export default function Dashboard() {
-  const { state, wallet, locked, notice, loadError, run, confirming } = useApp();
+  const { state, wallet, locked, loadError, run } = useApp();
   const markets = useMemo(() => state?.markets ?? [], [state]);
 
   const view = useMemo(() => {
@@ -33,12 +33,6 @@ export default function Dashboard() {
   return (
     <>
       {loadError && <p className="notice error">Could not load the market: {loadError}</p>}
-      {notice && (
-        <p className={`notice ${notice.kind}`} role="status">
-          {confirming && <span className="spinner" aria-hidden />}
-          {notice.text}
-        </p>
-      )}
 
       <div className="dash">
         {!wallet && (

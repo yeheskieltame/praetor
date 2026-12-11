@@ -7,10 +7,11 @@ import Link from "next/link";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { api, money, type State, tusd, WalletIcon } from "./shared";
+import { type Toast, TxToast } from "./TxToast";
 
 type Cip30 = { signTx(tx: string, partial?: boolean): Promise<string>; getChangeAddress(): Promise<string> };
 type WalletEntry = { key: string; name: string; icon?: string; enable(): Promise<Cip30>; isEnabled?(): Promise<boolean> };
-type Notice = { kind: "ok" | "error"; text: string } | null;
+type Notice = Toast | null;
 
 type Ctx = {
   state: State | null;
@@ -97,7 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       remember(entry.key);
       setNotice(null);
     } catch (e) {
-      setNotice({ kind: "error", text: `Could not connect ${entry.name}: ${e instanceof Error ? e.message : e}` });
+      setNotice({ kind: "error", title: `Could not connect ${entry.name}`, text: e instanceof Error ? e.message : String(e) });
     }
   }, []);
 
@@ -122,7 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { confirmed } = await api<{ confirmed: boolean }>(`/api/status?tx=${confirming.txHash}`);
         if (!confirmed) return;
         setConfirming(null);
-        setNotice({ kind: "ok", text: `${confirming.label} confirmed on-chain.` });
+        setNotice({ kind: "ok", title: `${confirming.label} confirmed`, text: "Settled on-chain. Balances are updated.", txHash: confirming.txHash });
         refresh();
       } catch {
         // keep polling
@@ -133,17 +134,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const run = useCallback(
     async (label: string, body: Record<string, unknown>) => {
-      if (!wallet) return setNotice({ kind: "error", text: "Connect a Cardano wallet set to preprod first." });
+      if (!wallet) return setNotice({ kind: "error", title: "No wallet connected", text: "Connect a Cardano wallet set to preprod first." });
       setBusy(label);
-      setNotice(null);
+      setNotice({ kind: "pending", title: label, text: "Preparing the transaction, then confirm it in your wallet…" });
       try {
         const { tx } = await api<{ tx: string }>("/api/tx", { ...body, address: wallet.address });
         const witness = await wallet.api.signTx(tx, true);
         const { txHash } = await api<{ txHash: string }>("/api/submit", { tx, witness });
         setConfirming({ label, txHash });
-        setNotice({ kind: "ok", text: `${label} submitted. Waiting for the block (about 20 s)…` });
+        setNotice({ kind: "pending", title: `${label} submitted`, text: "Waiting for the next block (about 20 s)…", txHash });
       } catch (e) {
-        setNotice({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+        setNotice({ kind: "error", title: `${label} failed`, text: e instanceof Error ? e.message : String(e) });
       } finally {
         setBusy("");
       }
@@ -152,19 +153,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   async function faucet() {
-    if (!wallet) return setNotice({ kind: "error", text: "Connect a wallet to receive test tUSD." });
+    if (!wallet) return setNotice({ kind: "error", title: "No wallet connected", text: "Connect a wallet to receive test tUSD." });
     setBusy("faucet");
+    setNotice({ kind: "pending", title: "Faucet", text: "Sending 1,000 test tUSD…" });
     try {
       const { txHash } = await api<{ txHash: string }>("/api/faucet", { address: wallet.address });
-      setConfirming({ label: "Faucet: 1,000 test tUSD", txHash });
-      setNotice({ kind: "ok", text: "1,000 test tUSD are on the way to your wallet (about 20 s)." });
+      setConfirming({ label: "1,000 test tUSD", txHash });
+      setNotice({ kind: "pending", title: "1,000 test tUSD on the way", text: "Waiting for the next block (about 20 s)…", txHash });
     } catch (e) {
-      setNotice({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setNotice({ kind: "error", title: "Faucet failed", text: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy("");
     }
   }
 
+  const dismiss = useCallback(() => setNotice(null), []);
   const locked = busy !== "" || confirming !== null;
   const ctx: Ctx = { state, loadError, wallet, busy, confirming, locked, notice, setNotice, refresh, run };
   const nav = [
@@ -226,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </div>
         </header>
         {children}
+        <TxToast toast={notice} onClose={dismiss} />
       </div>
     </AppCtx.Provider>
   );

@@ -111,6 +111,20 @@ export const DEFAULT_MARKETS: Market[] = [
   { feedId: 3981, maxLeverage: 5, maintMarginBps: 800, openFeeBps: 15, closeFeeBps: 15, liqFeeBps: 100, maxGainBps: 5000, maxOi: 500_000_000_000n, maxStalenessMs: 1_800_000, borrowBpsPerDay: 8, enabled: true },
 ];
 
+/**
+ * Validity bounds for a priced transaction at wall-clock `now` (POSIX ms).
+ * The validator requires both bounds, (upper − lower) ≤ the market's staleness
+ * limit, the price fresh at the upper bound, and the price at most 60 s after the
+ * lower bound. Bounds sit on whole seconds (slot starts), so the times the script
+ * sees equal these exactly (`opened_at`, the borrow fee); the lower bound keeps
+ * 5 s of slack so a price stamped within the current second still passes.
+ * Public networks: about 3 min for the tx to land; a devnet has a short horizon.
+ */
+export function validityBounds(now: number, publicNetwork: boolean) {
+  const s = Math.floor(now / 1000) * 1000;
+  return publicNetwork ? { from: s - 55_000, until: s + 180_000 } : { from: s - 25_000, until: s + 60_000 };
+}
+
 export type Deployment = {
   networkId: 0 | 1;
   stable: { policyId: string; assetName: string; keyHash: string };
@@ -309,13 +323,7 @@ export class Praetor {
    */
   /** Validity bounds the next open/close/liquidate is built with. */
   bounds() {
-    // The validator requires both bounds and (upper − lower) ≤ the market's
-    // staleness limit, and checks the price against the upper bound. Public
-    // networks: 4 min for the tx to land; a local devnet has a short horizon.
-    // Bounds sit on whole seconds (slot starts), so the times the script sees
-    // equal these exactly: `opened_at` and the borrow fee depend on them.
-    const now = Math.floor(this.clock() / 1000) * 1000;
-    return typeof this.network === "string" ? { from: now - 60_000, until: now + 180_000 } : { from: now - 30_000, until: now + 60_000 };
+    return validityBounds(this.clock(), typeof this.network === "string");
   }
 
   // ---------------------------------------------------------------- LP
