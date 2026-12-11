@@ -207,8 +207,8 @@ export default function TradeApp() {
                   {mine.length} open position{mine.length > 1 ? "s" : ""} · manage in Dashboard →
                 </Link>
               )}
-              {selected.info?.hedge && side === "long" && (
-                <p className="hedge">{selected.info.hedge} go long to lock in today&apos;s price: if it rises, the gain offsets their higher supply bill.</p>
+              {selected.info?.hedge && side === "short" && (
+                <p className="hedge">{selected.info.hedge} go short to lock in today&apos;s selling price: if the price falls, the gain on the short makes up for what they lose on the harvest.</p>
               )}
             </>
           ) : (

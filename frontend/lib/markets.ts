@@ -11,7 +11,7 @@ export type MarketInfo = {
   hours: "24/7" | "Exchange hours";
   /** Decimals shown for the price */
   digits: number;
-  /** Who uses it as a hedge (food markets only) */
+  /** Producers who sell it and can hedge by going short (food markets only) */
   hedge?: string;
   /** Round market logo (TradingView symbol logos, self-hosted under /markets) */
   icon: string;
@@ -21,10 +21,10 @@ export type MarketInfo = {
 export const artOf = (m: MarketInfo) => m.icon.replace("/markets/", "/art/").replace(".svg", ".webp");
 
 export const MARKETS: Record<number, MarketInfo> = {
-  3967: { icon: "/markets/coffee.svg", name: "Coffee", group: "Food", unit: "US¢ per lb, arabica", hours: "Exchange hours", digits: 2, hedge: "Cafés and roasters" },
-  3979: { icon: "/markets/wheat.svg", name: "Wheat", group: "Food", unit: "US¢ per bushel", hours: "Exchange hours", digits: 2, hedge: "Bakeries and noodle makers" },
-  3977: { icon: "/markets/cocoa.svg", name: "Cocoa", group: "Food", unit: "US$ per tonne", hours: "Exchange hours", digits: 0, hedge: "Chocolate and snack makers" },
-  3981: { icon: "/markets/cattle.svg", name: "Live cattle", group: "Food", unit: "US¢ per lb", hours: "Exchange hours", digits: 2, hedge: "Restaurants and butchers" },
+  3967: { icon: "/markets/coffee.svg", name: "Coffee", group: "Food", unit: "US¢ per lb, arabica", hours: "Exchange hours", digits: 2, hedge: "Coffee cooperatives and exporters" },
+  3979: { icon: "/markets/wheat.svg", name: "Wheat", group: "Food", unit: "US¢ per bushel", hours: "Exchange hours", digits: 2, hedge: "Grain growers and cooperatives" },
+  3977: { icon: "/markets/cocoa.svg", name: "Cocoa", group: "Food", unit: "US$ per tonne", hours: "Exchange hours", digits: 0, hedge: "Cocoa cooperatives and exporters" },
+  3981: { icon: "/markets/cattle.svg", name: "Live cattle", group: "Food", unit: "US¢ per lb", hours: "Exchange hours", digits: 2, hedge: "Cattle ranchers" },
   3153: { icon: "/markets/gold.svg", name: "Gold", group: "Energy & metals", unit: "US$ per troy oz", hours: "24/7", digits: 2 },
   3063: { icon: "/markets/oil.svg", name: "Crude oil", group: "Energy & metals", unit: "US$ per barrel", hours: "Exchange hours", digits: 2 },
   3290: { icon: "/markets/sp500.svg", name: "S&P 500", group: "Indices", unit: "index points", hours: "Exchange hours", digits: 2 },
