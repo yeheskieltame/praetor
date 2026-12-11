@@ -52,7 +52,7 @@ export default function TradeApp() {
   const [candles, setCandles] = useState<Candle[]>([]);
 
   const markets = state?.markets ?? [];
-  const selected = markets.find((m) => m.feedId === feedId) ?? markets.find((m) => isOpen(m.quote)) ?? markets[0];
+  const selected = markets.find((m) => m.feedId === feedId) ?? markets.find((m) => isOpen(m)) ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
   const digits = selected?.info?.digits ?? 2;
   const selectedFeed = selected?.feedId;
@@ -77,6 +77,7 @@ export default function TradeApp() {
     return {
       notional,
       fee: (notional * selected.openFeeBps) / 10_000,
+      borrowPerDay: (notional * selected.borrowBpsPerDay) / 10_000,
       maxGain: (notional * selected.maxGainBps) / 10_000,
       liq: side === "long" ? livePrice * (1 - lossToLiq) : livePrice * (1 + lossToLiq),
     };
@@ -97,7 +98,7 @@ export default function TradeApp() {
           const p = m.quote.price ? priceOf(m.quote.price) : null;
           return (
             <button key={m.feedId} role="tab" aria-selected={selected?.feedId === m.feedId} className="tick" onClick={() => setFeedId(m.feedId)}>
-              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m.quote) && <span className="lamp on" title="Market open" />}</span>
+              <span className="tick-name"><img className="ico" src={m.info?.icon} alt="" width={22} height={22} />{m.info?.name}{isOpen(m) && <span className={`lamp on ${m.delayed ? "delayed" : ""}`} title={m.delayed ? "Open · ~10 min delayed data (testnet)" : "Market open"} />}</span>
               <span className="tick-price">{p === null ? "—" : money(p, m.info?.digits ?? 2)}</span>
               <span className="tick-foot">
                 <span className={`tick-chg ${(m.change24h ?? 0) >= 0 ? "up" : "down"}`}>{pct(m.change24h)}</span>
@@ -127,7 +128,9 @@ export default function TradeApp() {
                   <img className="ico lg" src={selected.info?.icon} alt="" width={36} height={36} />
                   {selected.info?.name}
                   <span className="tag">{selected.info?.group}</span>
-                  <span className={`tag ${isOpen(selected.quote) ? "live" : ""}`}>{isOpen(selected.quote) ? "Live" : "Closed"}</span>
+                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "Testnet quotes ~10 min delayed public futures data until Pyth Lazer" : undefined}>
+                    {isOpen(selected) ? (selected.delayed ? "Delayed ~10 min" : "Live") : "Closed"}
+                  </span>
                 </div>
                 <div className="chart-price">
                   {livePrice === null ? "—" : money(livePrice, digits)}
@@ -189,18 +192,19 @@ export default function TradeApp() {
                   <dt>Liquidation near</dt><dd>{money(preview.liq, digits)}</dd>
                   <dt>Max payout</dt><dd>{money(preview.maxGain)} tUSD</dd>
                   <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD</dd>
+                  <dt>Borrow fee</dt><dd>{money(preview.borrowPerDay)} tUSD / day</dd>
                 </dl>
               )}
               <button
-                className={`btn cta ${side} ${isOpen(selected.quote) ? "" : "closed"}`}
-                disabled={locked || !isOpen(selected.quote) || !selected.enabled}
+                className={`btn cta ${side} ${isOpen(selected) ? "" : "closed"}`}
+                disabled={locked || !isOpen(selected) || !selected.enabled}
                 onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: Math.min(leverage, selected.maxLeverage) })}
               >
                 {busy.startsWith("Open")
                   ? "Waiting for your wallet…"
                   : confirming
                     ? "Confirming…"
-                    : !isOpen(selected.quote)
+                    : !isOpen(selected)
                       ? "Market closed"
                       : `${side === "long" ? "Long" : "Short"} ${selected.info?.name ?? ""}`}
               </button>
@@ -223,7 +227,7 @@ export default function TradeApp() {
       <footer className="appfoot">
         {state?.oracle === "pyth"
           ? "Prices from Pyth Lazer, verified on-chain."
-          : "Prices: public market data signed by the Praetor oracle key (Pyth Lazer pending). Bitcoin, Cardano and gold are real-time; delayed feeds show as closed."}
+          : "Prices: public market data signed by the Praetor fallback oracle key until Pyth Lazer. Bitcoin, Cardano and gold are real-time around the clock, S&P 500 and Nasdaq 100 during US market hours; oil and food quote ~10 min delayed futures data on testnet."}
         {state && <> · Pool script <code>{state.poolAddress.slice(0, 18)}…</code></>}
       </footer>
     </>
