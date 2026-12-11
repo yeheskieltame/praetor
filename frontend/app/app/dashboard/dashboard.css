@@ -74,7 +74,6 @@
 .tone-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); flex: none; }
 .tone-dot.warn { background: var(--warn); }
 .tone-dot.risk { background: var(--risk); }
-.pos-list.compact > li { grid-template-columns: minmax(140px, 1fr) auto auto auto; padding: 10px 0; }
 
 .empty-art { display: flex; align-items: center; gap: 18px; padding: 10px 0 6px; }
 .empty-thumb { width: 84px; height: 84px; border-radius: 20px; background-size: cover; background-position: center; flex: none; box-shadow: 0 6px 18px rgba(20, 40, 75, 0.14); }
@@ -108,7 +107,7 @@
 .sentiment-list .num { text-align: right; }
 .sentiment-list .u { font-size: 11px; }
 .liq-queue { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.liq-queue h3 { margin-bottom: 8px; }
+.liq-queue .section-head { margin-bottom: 4px; }
 .liq-queue p { margin: 6px 0 0; }
 
 /* --- activity ----------------------------------------------------------------- */

@@ -76,10 +76,7 @@ export default function Dashboard() {
             sharePrice={view.sharePrice}
             oi={state.pool.oi}
             positions={state.positions}
-            owner={state.wallet?.owner}
             markets={markets}
-            locked={locked}
-            onLiquidate={(ref) => run("Liquidation", { action: "liquidate", ref })}
             oracle={state.oracle}
             feeShareBps={state.protocolFeeShareBps}
           />

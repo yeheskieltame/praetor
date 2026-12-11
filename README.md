@@ -6,7 +6,21 @@
 
 Built for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken + MeshJS + Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library).
 
-## Why
+## What is Praetor
+
+Praetor lets anyone take a long or short position on the price of real-world goods (coffee, wheat, cocoa, cattle, gold, oil), US stock indices and BTC/ADA, using a stablecoin and without ever holding the goods. Prices come from an oracle; every trade is settled on Cardano against a shared liquidity pool, so there is no order book and no counterparty to find.
+
+It is built for two kinds of people: **businesses that want to hedge** what they buy (a café going long coffee, a bakery going long wheat) and **traders** who want exposure to markets that do not exist on Cardano today.
+
+## Three roles
+
+| Role | What they do | What they earn | Where |
+|---|---|---|---|
+| **Trader / hedger** | Opens a long or short with tUSD margin and up to the market's leverage cap | Price gains, capped at the reserve locked for the trade | **Trade** page |
+| **Liquidity provider** | Deposits tUSD into the pool and gets PLP | Trading fees and traders' losses; pays traders' gains | **Dashboard** → Liquidity |
+| **Liquidator** | Closes trades whose equity fell to their maintenance margin | The market's liquidation fee | **Liquidate** page, or the keeper bot `just -f off-chain/Justfile keeper` |
+
+## Why commodities
 
 - Cardano has **no synthetic or derivative exposure to commodities or equities**: Indigo lists only iUSD/iBTC/iETH/iSOL, and the September 2026 Cardano DeFi ecosystem audit records one perpetuals venue, no options, and "hedging inventory on Cardano" as not possible (gap 2.14).
 - Elsewhere this is where crypto volume went in the bear market: stocks and commodities are ~69% of Hyperliquid's non-BTC/ETH volume (Delphi, Nov 2026); Ostium traded $843M of oil in two weeks.

@@ -170,6 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nav = [
     { href: "/app", label: "Trade" },
     { href: "/app/dashboard", label: "Dashboard" },
+    { href: "/app/liquidate", label: "Liquidate" },
   ];
 
   return (
