@@ -27,6 +27,11 @@ test("the fee is capped by what is left of the margin", () => {
   assert.equal(a.feeTusd, 2.5);
 });
 
+test("the close fee is paid before the liquidator", () => {
+  const a = assess({ ...pos("long"), closeFeeBps: 10 }, [market(675)]); // equity 2.5, close fee 0.3
+  assert.equal(a.feeTusd, 2.2);
+});
+
 test("a short loses when the price rises", () => {
   const a = assess(pos("short"), [market(1300)]);
   assert.equal(a.liquidatable, true);

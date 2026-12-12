@@ -46,7 +46,9 @@ export default function Liquidate() {
         const s = safety(p, state.markets);
         const fee = (s.notional * (s.market?.liqFeeBps ?? 0)) / 10_000;
         const equity = Math.max(0, s.margin + (s.pnl ?? 0));
-        return { p, s, reward: Math.min(fee, equity), mine: p.owner === state.wallet?.owner };
+        // the trader's close fee comes out of equity before the liquidator is paid
+        const left = equity - Math.min((s.notional * p.closeFeeBps) / 10_000, equity);
+        return { p, s, reward: Math.min(fee, left), mine: p.owner === state.wallet?.owner };
       })
       .sort((a, b) => a.s.health - b.s.health);
   }, [state]);
