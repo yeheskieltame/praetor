@@ -2,6 +2,8 @@
 
 # Praetor
 
+<p align="center"><img src="assets/readme/hero.webp" width="100%" alt="Praetor: trade the world from Cardano"></p>
+
 **Trade the price of coffee, cocoa, wheat, gold, oil and the S&P 500 on Cardano, using a stablecoin.**
 
 You don't buy the coffee. You take a side on where its price goes next. If you're right, you get paid in stablecoin; if you're wrong, you pay. Every trade settles in a Cardano smart contract against one shared pool, so there's no order book and nobody on the other side to wait for.
@@ -31,15 +33,7 @@ We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://gi
 
 ## How it works
 
-```
- LP ──deposit tUSD──▶ ┌──────────────┐ ──reserve──▶ ┌─────────────────────┐ ◀── trader margin
-                      │  POOL UTxO   │              │  POSITION UTxO      │
- LP ◀──withdraw────── │  (POOL NFT)  │ ◀──settle─── │ margin + reserve    │ ──payout──▶ trader
-                      └──────────────┘              │ + position NFT      │
-        reads (reference input)                     └─────────────────────┘
-   ContractsLibrary Settings UTxO: markets, leverage caps, fees (changes are delayed)
-   Oracle: Pyth Lazer (verified on-chain) or the fallback signer key
-```
+<p align="center"><img src="assets/readme/money-flow.svg" width="100%" alt="How the money moves: 1 LPs fill the pool, 2 a trader who wins is paid by the pool, 3 a trader who loses leaves it in the pool, 4 a liquidator closes a trade that loses too much and earns a fee, 5 LPs earn the fees and losses"></p>
 
 1. **The pool is the other side of every trade**, the same idea as GMX and Ostium. LPs earn when traders lose and pay when traders win.
 2. **Each trade lives in its own UTxO.** It holds the trader's margin plus a reserve the pool sets aside for the biggest possible win, so a winner always gets paid in full.
@@ -47,9 +41,13 @@ We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://gi
 4. **Anyone can liquidate** a trade once its equity drops to the maintenance margin, and they keep a fee for doing it.
 5. **The risk settings live in a ContractsLibrary Settings UTxO.** Any change has to wait out a delay before it applies, so nobody gets surprised. Every trade also keeps the settings it opened with, so a later change can't hurt it.
 
+<p align="center"><img src="assets/readme/architecture.svg" width="100%" alt="On-chain layout: one Position UTxO per trade settles with the shared Pool UTxO, which reads ContractsLibrary Settings and gets a fresh signed price from the oracle"></p>
+
 The **Pool** page in the app walks through one coffee trade step by step, with coins moving between the LP, the pool, the trader and the liquidator, using the real market numbers.
 
 ### Why one pool for every market
+
+<p align="center"><img src="assets/readme/one-pool.svg" width="100%" alt="One pool of tUSD in the middle, connected to coffee, cocoa, wheat, live cattle, gold, crude oil, the S&amp;P 500 and Bitcoin"></p>
 
 There's no "USD/coffee pool" because nobody hands over coffee. The markets are synthetic: traders put up tUSD margin and bet on a price the oracle reports. So the pool only ever holds tUSD, and it can back every market at once.
 
@@ -95,6 +93,13 @@ Every price comes from a real market. Until Pyth Lazer is connected, oil and foo
 6. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it, plus the URL and prompt to hand the job to an AI agent.
 
 Each transaction shows a status card with a Cardanoscan link until it confirms.
+
+<table>
+<tr>
+<td width="32%" valign="top"><img src="assets/readme/screen-trade.webp" alt="Trade ticket for a wheat short: margin, leverage, liquidation price, max payout and fees"><br><b>Trade.</b> Everything before you sign.</td>
+<td valign="top"><img src="assets/readme/screen-pool.webp" alt="The Pool page plays one coffee trade through LPs, the pool, a trader and a liquidator"><br><b>Pool.</b> One trade, step by step, with real numbers.<br><br><img src="assets/readme/screen-dashboard.webp" alt="Dashboard: portfolio value, where the money sits, nearest liquidation"><br><b>Dashboard.</b> Your money and your risk.<br><br><img src="assets/readme/screen-liquidate.webp" alt="Liquidate: open trades sorted by risk with the fee to earn"><br><b>Liquidate.</b> Riskiest trades first, with the fee you'd earn.<br><br><img src="assets/readme/screen-signin.webp" alt="Sign-in page an AI agent opens: connect your wallet so its fees go to you"><br><b>AI agent sign-in.</b> Your agent liquidates, your wallet earns.</td>
+</tr>
+</table>
 
 ## Run it locally
 
