@@ -10,7 +10,7 @@ import { artOf } from "@/lib/markets";
 import { safety } from "../dashboard/Positions";
 import { Meter } from "../dashboard/viz";
 import { useApp } from "../provider";
-import { money } from "../shared";
+import { isOpen, money } from "../shared";
 
 const KEEPER = "just -f off-chain/Justfile keeper 30";
 const PROMPT = "Run as a Praetor liquidator: check every minute and liquidate what qualifies.";
@@ -113,9 +113,26 @@ export default function Liquidate() {
                     <span className="k">{s.liquidatable ? "Your fee" : "Fee if liquidated"}</span>
                     <strong>{money(reward)} tUSD</strong>
                   </div>
-                  <button className="btn primary sm" disabled={locked || !wallet || !s.liquidatable} onClick={() => run("Liquidation", { action: "liquidate", ref: p.ref })}>
-                    Liquidate
-                  </button>
+                  {(() => {
+                    const name = info?.name ?? "This market";
+                    // why the button is off, in words the user can act on (shown on hover, focus or tap)
+                    const why = !s.liquidatable
+                      ? `Still safe: ${(s.health * 100).toFixed(0)}% of its margin is left. It can be liquidated once ${name} ${p.side === "long" ? "falls" : "rises"} to ${money(s.liq, d)}.`
+                      : s.market && !isOpen(s.market)
+                        ? `The ${name} market is closed right now. Liquidations wait for its next live price.`
+                        : !wallet
+                          ? "Connect a wallet to liquidate."
+                          : locked
+                            ? "Wait for your last transaction to confirm first."
+                            : null;
+                    return (
+                      <span className={`btn-tip${why ? " off" : ""}`} data-tip={why ?? undefined} tabIndex={why ? 0 : undefined} aria-label={why ?? undefined}>
+                        <button className="btn primary sm" disabled={!!why} onClick={() => run("Liquidation", { action: "liquidate", ref: p.ref })}>
+                          Liquidate
+                        </button>
+                      </span>
+                    );
+                  })()}
                 </li>
               );
             })}
