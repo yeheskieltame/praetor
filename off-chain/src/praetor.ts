@@ -258,13 +258,25 @@ export class Praetor {
   async positions(owner?: string): Promise<PositionState[]> {
     const out: PositionState[] = [];
     for (const u of await this.scriptUtxos()) {
-      if (!u.output.plutusData || quantity(u, this.poolUnit) === 1n) continue;
-      const json = deserializeDatum(u.output.plutusData);
-      if (datumKind(json) !== "position") continue;
-      const datum = positionDatumFromJson(json);
+      if (!u.output.plutusData || !this.holdsPositionNft(u)) continue;
+      // Anyone can send a UTxO to the script address; a bad datum must not break every read.
+      let datum: PositionDatum;
+      try {
+        const json = deserializeDatum(u.output.plutusData);
+        if (datumKind(json) !== "position") continue;
+        datum = positionDatumFromJson(json);
+      } catch {
+        continue;
+      }
       if (!owner || datum.owner === owner) out.push({ utxo: u, datum });
     }
     return out;
+  }
+
+  /** A real position holds exactly one token of the pool policy: its NFT, named by a 32-byte tx id. */
+  private holdsPositionNft(u: UTxO): boolean {
+    const own = u.output.amount.filter((a) => a.unit.startsWith(this.deployment.pool.policyId));
+    return own.length === 1 && own[0].quantity === "1" && own[0].unit.length === this.deployment.pool.policyId.length + 64;
   }
 
   private async settingsUtxo(): Promise<UTxO> {
@@ -431,7 +443,13 @@ export class Praetor {
       const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
       toPool = back;
       extra = [
-        ...this.stableOutput(ownerAddress, toTrader, tag, "owner"),
+        // the trader also gets back the min-ADA they locked in the position (the validator doesn't force this)
+        output({
+          address: ownerAddress,
+          value: { lovelace: quantity(position, "lovelace"), ...(toTrader > 0n ? { [this.stableUnit]: toTrader } : {}) },
+          datum: { type: "inline", data: outRefToData(tag) },
+          label: "owner",
+        }),
         // the liquidator's fee is unconstrained on chain: by default it lands in the change, or goes where asked
         ...(payTo ? this.stableOutput(payTo, toLiquidator, tag, "liquidator") : []),
       ];

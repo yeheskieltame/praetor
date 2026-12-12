@@ -232,4 +232,21 @@ describe("pending-input awareness (chained transactions)", () => {
     });
     await expect(praetor.livePool()).rejects.toThrow(/still settling/);
   });
+
+  it("skips junk sent to the script address instead of failing every read", async () => {
+    const junk = (txHash: string, amount: { unit: string; quantity: string }[], plutusData: string) => ({
+      input: { txHash, outputIndex: 0 },
+      output: { address: "addr_test1wpool", amount: [{ unit: "lovelace", quantity: "1200000" }, ...amount], plutusData },
+    });
+    const malformed = serializeData({ alternative: 1, fields: [] }, "Mesh");
+    const provider = {
+      fetchAddressUTxOs: async () => [
+        poolUtxo("aa".repeat(32)),
+        junk("bb".repeat(32), [], malformed), // no NFT
+        junk("cc".repeat(32), [{ unit: policy + "dd".repeat(32), quantity: "1" }], malformed), // NFT, bad datum
+      ],
+    };
+    const praetor = new Praetor({ provider: provider as never, network: "preprod", wallet: {} as never, deployment });
+    expect(await praetor.positions()).toEqual([]);
+  });
 });

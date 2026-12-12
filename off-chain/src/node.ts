@@ -98,6 +98,9 @@ export async function resolveNetwork(env: ChainEnv, provider: ChainProvider): Pr
 export { addWitnesses, checkSignature } from "@meshsdk/core";
 
 /** bech32 address from the hex bytes a CIP-30 wallet returns. */
+/** A wallet address from bech32 or CIP-30 hex, re-encoded so only a real address ever reaches a provider URL. */
+export const canonicalAddress = (s: string): string => (s.startsWith("addr") ? CstAddress.fromBech32(s).toBech32() : bech32FromHex(s));
+
 export function bech32FromHex(hex: string): string {
   return CstAddress.fromBytes(hex as never).toBech32();
 }

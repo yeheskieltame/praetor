@@ -188,7 +188,8 @@ async function main() {
       const { praetor } = await load();
       const every = Number(args[0] ?? 0);
       do {
-        for (const pos of await praetor.positions()) {
+        const open = await praetor.positions().catch((e) => (console.error(String(e)), []));
+        for (const pos of open) {
           const price = await fetchPrice(pos.datum.feedId).catch(() => null);
           if (!price) continue;
           const move = pnl(pos.datum.side, pos.datum.notional, pos.datum.entry, price);
