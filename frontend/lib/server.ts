@@ -121,23 +121,41 @@ export function quoteFor(feedId: number) {
 // ------------------------------------------------------------ faucet
 
 const lastDrip = new Map<string, number>();
+const hourly: number[] = [];
 export const FAUCET_AMOUNT = 1_000_000_000n; // 1,000 tUSD
 
-export async function drip(address: string): Promise<string> {
-  const last = lastDrip.get(address) ?? 0;
-  if (Date.now() - last < 10 * 60_000) throw new Error("This address got test tUSD less than 10 minutes ago");
-  const wallet = await createWallet(
-    { network: NETWORK, networkId: 0, provider: providerConfig(), mnemonic: env("FAUCET_MNEMONIC").split(/\s+/) },
-    chain(),
-  );
-  const praetor = new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment(), isPending });
-  const built = await praetor.faucet(FAUCET_AMOUNT, address);
-  rememberBuilt(built.txHash, built.inputs);
-  await built.sign();
-  await built.submit();
-  markSubmitted(built.txHash);
-  lastDrip.set(address, Date.now());
-  return built.txHash;
+// The faucet wallet also pays the keeper's network fees, so drips are limited per
+// address, per IP and per hour. ponytail: in-memory per instance; a shared store
+// (or splitting faucet and keeper wallets) if this ever guards more than test ADA.
+export async function drip(address: string, ip: string): Promise<string> {
+  const now = Date.now();
+  while (hourly.length && now - hourly[0] > 3_600_000) hourly.shift();
+  if (hourly.length >= 60) throw new Error("The faucet is busy. Try again in a few minutes.");
+  for (const k of [address, `ip:${ip}`]) {
+    if (now - (lastDrip.get(k) ?? 0) < 10 * 60_000) throw new Error("You got test tUSD less than 10 minutes ago");
+  }
+  // claimed before the await so parallel requests can't race past the limit; released if the drip fails
+  lastDrip.set(address, now);
+  lastDrip.set(`ip:${ip}`, now);
+  hourly.push(now);
+  try {
+    const wallet = await createWallet(
+      { network: NETWORK, networkId: 0, provider: providerConfig(), mnemonic: env("FAUCET_MNEMONIC").split(/\s+/) },
+      chain(),
+    );
+    const praetor = new Praetor({ provider: chain(), network: NETWORK, wallet, deployment: getDeployment(), isPending });
+    const built = await praetor.faucet(FAUCET_AMOUNT, address);
+    rememberBuilt(built.txHash, built.inputs);
+    await built.sign();
+    await built.submit();
+    markSubmitted(built.txHash);
+    return built.txHash;
+  } catch (e) {
+    lastDrip.delete(address);
+    lastDrip.delete(`ip:${ip}`);
+    hourly.splice(hourly.indexOf(now), 1);
+    throw e;
+  }
 }
 
 /** JSON with bigints as strings. */
