@@ -65,4 +65,5 @@ clean:
 # (see frontend/.env.example) and a deployment in deployments/preprod.json.
 frontend:
     cd off-chain && npm install --no-fund --no-audit --loglevel=error && npm run --silent build
+    cd mcp && npm install --no-fund --no-audit --loglevel=error
     cd frontend && npm install --no-fund --no-audit --loglevel=error && npm run dev
