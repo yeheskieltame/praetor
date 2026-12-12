@@ -47,6 +47,19 @@ We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://gi
 4. **Anyone can liquidate** a trade once its equity drops to the maintenance margin, and they keep a fee for doing it.
 5. **The risk settings live in a ContractsLibrary Settings UTxO.** Any change has to wait out a delay before it applies, so nobody gets surprised. Every trade also keeps the settings it opened with, so a later change can't hurt it.
 
+The **Pool** page in the app walks through one coffee trade step by step, with coins moving between the LP, the pool, the trader and the liquidator, using the real market numbers.
+
+### Why one pool for every market
+
+There's no "USD/coffee pool" because nobody hands over coffee. The markets are synthetic: traders put up tUSD margin and bet on a price the oracle reports. So the pool only ever holds tUSD, and it can back every market at once.
+
+- **LPs are the house.** They earn the fees, the borrow fee and whatever traders lose, and they pay what traders win. Their risk isn't the price of coffee, it's the traders' net result.
+- **One pool makes that risk smaller.** Longs and shorts cancel out, and coffee, gold and Bitcoin don't move together. A cooperative going short coffee to lock in its selling price and a speculator going long are matched through the pool, which only carries the difference.
+- **A new market is deep from day one.** It plugs into the same liquidity instead of starting with an empty pool of its own.
+- **The worst case is known.** Every trade sets aside its maximum payout when it opens, and open interest per market and side is capped. The most the pool can lose right now is the total set aside, and the Pool page shows it, along with the pool's side of each market.
+
+This is the same model as Ostium (one USDC vault for commodities, forex and indices), Gains Network and GMX's GLP.
+
 ## Fees and revenue
 
 | Fee | How much | Who pays | Where it goes |
@@ -77,8 +90,9 @@ Every price comes from a real market. Until Pyth Lazer is connected, oil and foo
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
 2. Open [the app](https://praetor-fi.vercel.app/app), connect your wallet and press **Get test tUSD** for 1,000 test dollars.
 3. On **Trade**, pick a market and go long or short. Before you sign, you'll see the size, where you'd get liquidated, the most you can win, and the open and borrow fees.
-4. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, the liquidity pool (deposit or withdraw), the market and your activity.
-5. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it.
+4. On **Pool**, follow one trade through the pool step by step, see what the pool is holding right now, and deposit or withdraw as an LP.
+5. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, your liquidity, the market and your activity.
+6. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it, plus the URL and prompt to hand the job to an AI agent.
 
 Each transaction shows a status card with a Cardanoscan link until it confirms.
 
@@ -159,7 +173,7 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a ref
 ## Tests
 
 - **109 Aiken checks**, and 55 of them are attacks that must fail: forged Settings, backdated validity windows, replayed prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, and more.
-- **Off-chain and MCP unit tests** that use the same settlement examples as the validator.
+- **Off-chain and MCP unit tests** that use the same settlement examples as the validator, including a devnet check that a keeper can sign a liquidation while the fee goes to someone else.
 - **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, and check the pool balance to the last unit, borrow fee included.
 
 ## Known limits and what's next
@@ -169,7 +183,8 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a ref
 - **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades' unrealised PnL. v2 will mark to market.
 - **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
 - **The gap between quote and inclusion:** a trader gets a short free option while their transaction is in flight (at most the staleness window). Pyth Lazer and a batcher shrink it.
-- **Keys:** on testnet the admin and the faucet share one key. On mainnet, Settings goes behind a multisig.
+- **One pool for everything:** LPs can't pick which markets they back, and a bad day in one market reaches every LP (bounded by the reserves and open-interest caps). The contract already allows more than one pool, since each deployment launches its own pool with its own market list in Settings, so themed pools (a Food pool, a Crypto pool) are a deployment away. We'd add them once there's enough liquidity to split.
+- **Keys:** on testnet the admin, the faucet and the hosted MCP keeper share one key. On mainnet, Settings goes behind a multisig and the keeper gets its own wallet with a spending limit.
 - **On the way to mainnet:** Pyth Lazer, a real stablecoin (USDCx or USDM), an audit, a batcher, and fee sweeps into a ContractsLibrary Smart Wallet.
 
 ## Repository
@@ -177,8 +192,8 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a ref
 ```
 on-chain/     Aiken: praetor validator, settlement math, oracle, vendored Pyth parser, tests
 off-chain/    MeshJS: transaction builders, datum codecs, oracle signer, CLI and keeper, devnet test
-frontend/     Next.js app: landing page, Trade, Dashboard, Liquidate
-mcp/          MCP server for AI-agent liquidators
+frontend/     Next.js app: landing page, Trade, Pool, Dashboard, Liquidate, the hosted MCP server (/mcp) and its wallet sign-in (OAuth)
+mcp/          MCP server for AI-agent liquidators (tools, guide, prompt; runs hosted or on stdio)
 devnet/       Yaci DevKit throwaway chain for integration tests
 docs/         design spec and implementation plan
 deployments/  deployed addresses per network
