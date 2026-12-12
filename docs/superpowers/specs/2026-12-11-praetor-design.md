@@ -157,3 +157,31 @@ liquidation caused by it), off-chain mirror vectors, and the devnet lifecycle.
 Testnet only: oil and food quote delayed public futures data (CME ~10 min, ICE ~20 min) until
 Pyth Lazer, so the signer accepts them up to 25 min old, those markets allow 30 min staleness (the
 validator ceiling) and the app labels them delayed.
+
+## 12. Liquidation by agents (added 2026-12-12)
+
+The validator leaves the liquidation fee unconstrained: it checks the trader's remainder and the
+pool's share, and whatever is left is the liquidator's. So the transaction builder can send that fee
+to any address (`liquidate(position, quote, payTo)`), tagged with the position's reference like
+every other payout. This allows a keeper to sign and pay the network fee while someone else earns.
+The devnet lifecycle test checks that a different address receives exactly the 1% fee.
+
+The MCP server (`mcp/`) gives an AI agent a guide, a `liquidator` prompt and five tools (markets,
+overview, watchlist, liquidate one, liquidate everything ready). It runs two ways:
+
+- **Hosted** at `/mcp` on the app. The user signs in with their wallet through standard MCP OAuth
+  (PKCE, dynamic client registration, CIP-8 signed login message, stateless HMAC-signed codes and
+  tokens). The keeper signs; every fee goes to the signed-in wallet. Without a token `/mcp` answers 401.
+- **Self-hosted** over stdio, signing with the user's own seed phrase, which never leaves that process.
+
+Testnet only: the hosted keeper is the faucet/deployer key. On mainnet it gets its own wallet and a
+spending limit.
+
+## 13. One pool for every market (added 2026-12-12)
+
+Markets are synthetic, so the pool only holds tUSD and backs every market at once. LPs carry the
+traders' net result, which shrinks as longs, shorts and uncorrelated markets offset. The worst case
+is bounded by the reserves set aside at open and the open-interest caps. Each deployment launches
+one pool with its own market list in Settings, so themed pools (Food, Crypto) need no contract
+change. The Pool page shows the money flow and the pool's live side of each market.
+
