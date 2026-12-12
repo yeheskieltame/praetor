@@ -1,18 +1,24 @@
-<p><img src="assets/praetor-mark.png" width="72" alt="Praetor"></p>
+<p align="center"><img src="assets/praetor-mark.png" width="96" alt="Praetor logo"></p>
 
-# Praetor
+<h1 align="center">Praetor</h1>
+
+<p align="center"><b>Trade the price of coffee, cocoa, wheat, gold, oil and the S&amp;P 500 on Cardano, using a stablecoin.</b></p>
+
+<p align="center">
+  <a href="https://praetor-fi.vercel.app"><img src="assets/readme/btn-app.svg" height="48" alt="Open the live app"></a>
+  <a href="pitch/praetor-pitch.pdf"><img src="assets/readme/btn-pitch.svg" height="48" alt="Read the pitch"></a>
+  <a href="mcp/README.md"><img src="assets/readme/btn-agent.svg" height="48" alt="Add the AI agent"></a>
+</p>
+
+<p align="center"><img src="assets/readme/built-with.svg" height="30" alt="Live on preprod · Aiken · MeshJS · Yaci DevKit · ContractsLibrary · CIP-68 tokens"></p>
 
 <p align="center"><img src="assets/readme/hero.webp" width="100%" alt="Praetor: trade the world from Cardano"></p>
 
-**Trade the price of coffee, cocoa, wheat, gold, oil and the S&P 500 on Cardano, using a stablecoin.**
+<p align="center">You don't buy the coffee. You take a side on where its price goes next.<br>If you're right, you get paid in stablecoin; if you're wrong, you pay.<br>Every trade settles in a Cardano smart contract against one shared pool,<br>so there's no order book and nobody on the other side to wait for.</p>
 
-You don't buy the coffee. You take a side on where its price goes next. If you're right, you get paid in stablecoin; if you're wrong, you pay. Every trade settles in a Cardano smart contract against one shared pool, so there's no order book and nobody on the other side to wait for.
+<p align="center"><sub>Built for the Cardano DevX Hackathon 2026 with <a href="https://github.com/input-output-hk/cardano-init"><code>cardano-init</code></a> (Aiken, MeshJS, Yaci DevKit) and IOG's <a href="https://github.com/input-output-hk/contracts-library">ContractsLibrary</a>.</sub></p>
 
-We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken, MeshJS, Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). It runs on **preprod** today.
-
-**Live app: [praetor-fi.vercel.app](https://praetor-fi.vercel.app)** · **Pitch: [pitch/praetor-pitch.pdf](pitch/praetor-pitch.pdf)**
-
-[Try it](#try-it-on-preprod) · [How it works](#how-it-works) · [Fees and revenue](#fees-and-revenue) · [Run it locally](#run-it-locally)
+<p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
 
 ---
 
