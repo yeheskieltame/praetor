@@ -8,7 +8,7 @@ You don't buy the coffee. You take a side on where its price goes next. If you'r
 
 We built it for the Cardano DevX Hackathon 2026 with [`cardano-init`](https://github.com/input-output-hk/cardano-init) (Aiken, MeshJS, Yaci DevKit) and IOG's [ContractsLibrary](https://github.com/input-output-hk/contracts-library). It runs on **preprod** today.
 
-**Live app: [praetor-fi.vercel.app](https://praetor-fi.vercel.app)**
+**Live app: [praetor-fi.vercel.app](https://praetor-fi.vercel.app)** · **Pitch: [pitch/praetor-pitch.pdf](pitch/praetor-pitch.pdf)**
 
 [Try it](#try-it-on-preprod) · [How it works](#how-it-works) · [Fees and revenue](#fees-and-revenue) · [Run it locally](#run-it-locally)
 
@@ -196,6 +196,7 @@ frontend/     Next.js app: landing page, Trade, Pool, Dashboard, Liquidate, the 
 mcp/          MCP server for AI-agent liquidators (tools, guide, prompt; runs hosted or on stdio)
 devnet/       Yaci DevKit throwaway chain for integration tests
 docs/         design spec and implementation plan
+pitch/        the pitch deck (PDF)
 deployments/  deployed addresses per network
 ```
 
