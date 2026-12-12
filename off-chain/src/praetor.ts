@@ -118,11 +118,12 @@ export const DEFAULT_MARKETS: Market[] = [
  * lower bound. Bounds sit on whole seconds (slot starts), so the times the script
  * sees equal these exactly (`opened_at`, the borrow fee); the lower bound keeps
  * 5 s of slack so a price stamped within the current second still passes.
- * Public networks: about 3 min for the tx to land; a devnet has a short horizon.
+ * Public networks: 100 s for the wallet to sign and the tx to land, inside the
+ * 2 min a signed quote stays valid (QUOTE_TTL_MS); a devnet has a short horizon.
  */
 export function validityBounds(now: number, publicNetwork: boolean) {
   const s = Math.floor(now / 1000) * 1000;
-  return publicNetwork ? { from: s - 55_000, until: s + 180_000 } : { from: s - 25_000, until: s + 60_000 };
+  return publicNetwork ? { from: s - 55_000, until: s + 100_000 } : { from: s - 25_000, until: s + 60_000 };
 }
 
 export type Deployment = {
@@ -425,8 +426,9 @@ export class Praetor {
     const price = await quote(ref(pool.utxo));
     if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
     const window = this.bounds();
-    // price PnL minus the borrow fee accrued up to the upper bound, as the validator counts it
-    const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo }) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
+    // price PnL capped at the reserve, minus the borrow fee accrued up to the upper bound, as the validator counts it
+    const gain = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
+    const move = (gain < ps.reserve ? gain : ps.reserve) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
     const tag = ref(position);
     const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
     let toPool: bigint;
@@ -440,7 +442,7 @@ export class Praetor {
         ...this.stableOutput(cfg.treasury, treasuryCut, tag, "treasury"),
       ];
     } else {
-      const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
+      const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.closeFeeBps), bps(ps.notional, ps.liqFeeBps));
       toPool = back;
       extra = [
         // the trader also gets back the min-ADA they locked in the position (the validator doesn't force this)

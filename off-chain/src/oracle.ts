@@ -12,28 +12,38 @@ export type SignedPrice = {
   mantissa: bigint;
   expo: number;
   timestampMs: bigint;
+  /** Last moment (POSIX ms) a transaction may use this quote: its upper bound must not pass it. */
+  validUntilMs: bigint;
   /** Ed25519 signature, hex */
   signature: string;
 };
 
-export type UnsignedPrice = Omit<SignedPrice, "signature">;
+export type UnsignedPrice = Omit<SignedPrice, "signature" | "validUntilMs">;
+
+/**
+ * How long a signed quote stays usable. Without it a trader could keep a quote for the
+ * whole staleness window (5 or 30 min) and use it only after the market moved their way.
+ * 2 min covers a wallet popup plus a ~20 s Cardano block.
+ */
+export const QUOTE_TTL_MS = 120_000;
 
 /** The pool input a price is signed for: makes every signature single-use. */
 export type Nonce = { txHash: string; outputIndex: number };
 
 /**
- * "PRAETOR2" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms)
- *   ‖ nonce tx id (32 bytes) ‖ u16(nonce output index)
+ * "PRAETOR3" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms)
+ *   ‖ u64(valid_until_ms) ‖ nonce tx id (32 bytes) ‖ u16(nonce output index)
  */
-export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint, nonce: Nonce): Uint8Array {
-  const buf = Buffer.alloc(63);
-  buf.write("PRAETOR2", 0, "ascii");
+export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint, validUntilMs: bigint, nonce: Nonce): Uint8Array {
+  const buf = Buffer.alloc(71);
+  buf.write("PRAETOR3", 0, "ascii");
   buf.writeUInt32BE(feedId, 8);
   buf.writeBigUInt64BE(mantissa + (1n << 63n), 12);
   buf.writeUInt8(expo + 128, 20);
   buf.writeBigUInt64BE(timestampMs, 21);
-  Buffer.from(nonce.txHash, "hex").copy(buf, 29);
-  buf.writeUInt16BE(nonce.outputIndex, 61);
+  buf.writeBigUInt64BE(validUntilMs, 29);
+  Buffer.from(nonce.txHash, "hex").copy(buf, 37);
+  buf.writeUInt16BE(nonce.outputIndex, 69);
   return buf;
 }
 
@@ -49,9 +59,9 @@ export function verificationKeyFromSeed(seedHex: string): string {
   return Buffer.from(der.subarray(-32)).toString("hex");
 }
 
-export function signPrice(seedHex: string, p: UnsignedPrice, nonce: Nonce): SignedPrice {
-  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs, nonce);
-  return { ...p, signature: sign(null, msg, privateKey(seedHex)).toString("hex") };
+export function signPrice(seedHex: string, p: UnsignedPrice, nonce: Nonce, validUntilMs = BigInt(Date.now() + QUOTE_TTL_MS)): SignedPrice {
+  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs, validUntilMs, nonce);
+  return { ...p, validUntilMs, signature: sign(null, msg, privateKey(seedHex)).toString("hex") };
 }
 
 // ------------------------------------------------------------ market data
