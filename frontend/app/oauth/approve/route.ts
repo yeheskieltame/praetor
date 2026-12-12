@@ -6,6 +6,9 @@ import { clientTag, json, loginMessage, open, seal } from "@/lib/oauth";
 // client, the redirect and the signature, then hands back the redirect with a code.
 export const dynamic = "force-dynamic";
 
+// Only Praetor's own sign-in page calls this, so no other site may read the code it returns.
+const sameOrigin = (res: Response) => (res.headers.delete("access-control-allow-origin"), res);
+
 export async function POST(request: Request) {
   try {
     const b = await request.json();
@@ -16,15 +19,15 @@ export async function POST(request: Request) {
     const address = String(b.address).startsWith("addr") ? String(b.address) : bech32FromHex(String(b.address));
     const issued = Date.parse(String(b.issuedAt));
     if (!(Math.abs(Date.now() - issued) < 10 * 60_000)) throw new Error("The signed message is too old. Sign again.");
-    const message = loginMessage({ client: client.n, address, issuedAt: String(b.issuedAt) });
+    const message = loginMessage({ client: client.n, address, issuedAt: String(b.issuedAt), returnsTo: new URL(b.redirect_uri).host, challenge: b.code_challenge });
     const ok = await checkSignature(Buffer.from(message).toString("hex"), { signature: String(b.signature), key: String(b.key) }, address);
     if (!ok) throw new Error("The signature does not match this wallet.");
     const code = seal("code", { a: address, c: clientTag(b.client_id), r: b.redirect_uri, ch: b.code_challenge }, 300);
     const to = new URL(b.redirect_uri);
     to.searchParams.set("code", code);
     if (b.state) to.searchParams.set("state", String(b.state));
-    return json({ redirect: to.toString(), address });
+    return sameOrigin(json({ redirect: to.toString(), address }));
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : String(e) }, 400);
+    return sameOrigin(json({ error: e instanceof Error ? e.message : String(e) }, 400));
   }
 }

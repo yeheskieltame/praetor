@@ -26,7 +26,14 @@ function Authorize() {
   const [step, setStep] = useState<"idle" | "signing" | "done">("idle");
   const [error, setError] = useState("");
   const name = useMemo(() => agentName(q.get("client_id")), [q]);
-  const valid = name !== null && q.get("redirect_uri") && q.get("code_challenge") && q.get("response_type") === "code";
+  const returnsTo = useMemo(() => {
+    try {
+      return new URL(String(q.get("redirect_uri"))).host;
+    } catch {
+      return null;
+    }
+  }, [q]);
+  const valid = name !== null && returnsTo && q.get("redirect_uri") && q.get("code_challenge") && q.get("response_type") === "code";
 
   async function signIn() {
     if (!wallet) return openWallets();
@@ -36,7 +43,7 @@ function Authorize() {
       const address = state?.wallet?.address;
       if (!address) throw new Error("Still reading your wallet, try again in a second.");
       const issuedAt = new Date().toISOString();
-      const message = loginMessage({ client: name ?? "Your AI agent", address, issuedAt });
+      const message = loginMessage({ client: name ?? "Your AI agent", address, issuedAt, returnsTo: returnsTo ?? "", challenge: q.get("code_challenge") ?? "" });
       const { signature, key } = await wallet.api.signData(wallet.address, hex(message));
       const res = await fetch("/oauth/approve", {
         method: "POST",
@@ -80,7 +87,7 @@ function Authorize() {
         <h1>
           {name} wants to liquidate on Praetor for you
         </h1>
-        <p className="muted">Sign in with your wallet so it knows where to send what it earns. You sign a short message, not a transaction.</p>
+        <p className="muted">Sign in with your wallet so it knows where to send what it earns. You sign a short message, not a transaction. Afterwards you go back to <b>{returnsTo}</b>.</p>
 
         <div className="auth-terms">
           <div>

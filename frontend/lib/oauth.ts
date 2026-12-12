@@ -9,7 +9,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // ponytail: stateless, so a code can be replayed until it expires (5 min, PKCE-bound);
 // a store of used codes would close that if this ever guards real money.
 
-const key = () => createHash("sha256").update(`praetor-oauth|${process.env.OAUTH_SECRET || process.env.FAUCET_MNEMONIC || ""}`).digest();
+const key = () => {
+  const secret = process.env.OAUTH_SECRET || process.env.FAUCET_MNEMONIC;
+  if (!secret) throw new Error("OAUTH_SECRET is not set"); // never sign with a public key
+  return createHash("sha256").update(`praetor-oauth|${secret}`).digest();
+};
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const mac = (body: string) => createHmac("sha256", key()).update(body).digest("base64url");
 
