@@ -17,7 +17,7 @@ use contracts_library/settings/types.{SettingsDatum} as settings
 use praetor/oracle.{Signed, SignedPrice}
 use praetor/pool.{
   PoolSpend, PositionSpend, lp_reference, lp_token, pool_nft, position_name,
-  settings_nft,
+  settings_nft, valid_market,
 }
 use praetor/types.{
   Asset, Close, Deposit, LaunchPool, Liquidate, Long, Market, Open, OpenInterest,
@@ -207,6 +207,14 @@ fn owner_out(amount: Int) -> Output {
   tagged(from_verification_key(owner), amount, pos_ref())
 }
 
+/// A liquidated owner's output: their remainder plus the position's 2 ADA.
+fn owner_back(amount: Int) -> Output {
+  Output {
+    ..owner_out(amount),
+    value: from_lovelace(2_000_000) |> merge(stable(amount)),
+  }
+}
+
 fn treasury_out(amount: Int, tag: OutputReference) -> Output {
   tagged(from_verification_key(treasury_vkh), amount, tag)
 }
@@ -218,6 +226,7 @@ fn signed(mantissa: Int, ts: Int, signature: ByteArray) -> Option<SignedPrice> {
       mantissa,
       expo: -2,
       timestamp_ms: ts,
+      valid_until_ms: ts + 120_000,
       signature,
     },
   )
@@ -227,7 +236,7 @@ fn p4000() -> Option<SignedPrice> {
   signed(
     400000,
     t0,
-    #"69633e7871d76c702d2b375ba3a06b39e440bd1799f2ab0049797f11b0f8453c1e4c91876afcddb2d323d241c7d9ab16946d8833194e70e0d5dd820873002d04",
+    #"92bdad7866be07432cf08cc5aa0921f9ef0e5ee5bfeadd54afd98a337f406927a1037d4b536734eb518aceb6a7d3c9fca22970ab4f1b54d609d4b0bfb4c0a601",
   )
 }
 
@@ -235,7 +244,7 @@ fn p4400() -> Option<SignedPrice> {
   signed(
     440000,
     t1,
-    #"4f6b9a3834ae47c38c0c5e101447390397e5c73c0159b23c0c30954594776cd11f566d9b0660fda943d07eecc1720464901ff346bf4741f8962a31871a89f006",
+    #"cdeb99c7a3f9d0f6ed60d3aec037346ff3cd92111401f5be23fd6822ad18a8e448f28b4ac92f346f1ededd5050c48eb61a83dca829277574e100508262474d0e",
   )
 }
 
@@ -243,7 +252,7 @@ fn p3400() -> Option<SignedPrice> {
   signed(
     340000,
     t1,
-    #"d54685c1751a3c9c8631b09415764d8157690e680e4bcf7e52246f92bda04b88c7388c84030f15e2da0b47018ea2da8cf29fd7ca1564703e8eeefdc84e28b80d",
+    #"094b632cfa22c6bad2307cd130655165b06d73b157a0c34a990dee5eec9a5a212314cdd93e3b85fcce5d8ca80b641088a53789594138c7241096f727e0486000",
   )
 }
 
@@ -251,7 +260,7 @@ fn p3600() -> Option<SignedPrice> {
   signed(
     360000,
     t1,
-    #"72ff1448dc1237dd77c618cb0a8dd6a2261025ad011b2a7fc6266c31889d1922a62fdc13f343b14ecf4a67cae9232714d219520925d93efd6aec51a92c746904",
+    #"9357113be8d9740906ee5647fd09f88640d651e57fd332108839eb9907ffab3e809aff132774a3a2104b03edf3f2d0c11a65abd1d4e229edf2d14c0855cff301",
   )
 }
 
@@ -259,7 +268,7 @@ fn p6400() -> Option<SignedPrice> {
   signed(
     640000,
     t1,
-    #"36e67758f3b015e32fcc3edf5edf62ff13ce407151db00e418b84a3bbd77f5ffd19755a904ca86f889b2f95991f9b8093a3bdf17d3b72ddfe55d95d652bc8002",
+    #"20b4f85fc7a020fe8280f35c44cd563e1b9211ccfe9293e71e205c3ab899fd2f01eb2fdca3db51a921857e4e73290635ac4e048e649e12ed803103e7b436ef09",
   )
 }
 
@@ -267,7 +276,7 @@ fn p2000() -> Option<SignedPrice> {
   signed(
     200000,
     t1,
-    #"5148eee860ac70bff8d068c2854fd9f26a36f86714109cff633938f9e9b1cd580b271929837053312919fce1c28e9253caacb2e68bd628c8d26432a01600a20c",
+    #"11131176f652a33521149e6b30acbee633a9de0e10ba5bd27c965ddf606d394a68b0229e319f54b251364b78b1006f9bc9662def34d62808c50f4e7ac8c00b00",
   )
 }
 
@@ -279,7 +288,8 @@ fn p4400_expo4() -> Option<SignedPrice> {
       mantissa: 44000000,
       expo: -4,
       timestamp_ms: t1,
-      signature: #"167f6bcef36e265f90fcaad860baea030f4b7c1aa84ebcd5b257258e0a608620d410ed564270c4a1eacbfe0693be44d11d31346cab82fac81c8093eca32c9008",
+      valid_until_ms: t1 + 120_000,
+      signature: #"47ed86844e260d39ccc3dfc190534ac557b4962bd71566c3b4cbad787a382f0a036999356e2c779cad90fe91f046ea9c2c1a338f6b71ae6646945131454e3209",
     },
   )
 }
@@ -761,11 +771,33 @@ test close_two_positions_fails() fail {
 }
 
 test liquidate_ok() {
+  // gold −15%: equity 25 ≤ maintenance 25. Close fee 0.5 to the pool, liquidator 5,
+  // the owner gets 19.5 and the position's 2 ADA back
   run_pool(
     open_pd(),
     Liquidate,
     p3400(),
-    settle_tx(1_075_400_000, [owner_out(20_000_000)], []),
+    settle_tx(1_075_900_000, [owner_back(19_500_000)], []),
+  )
+}
+
+test liquidate_skipping_close_fee_fails() fail {
+  // the v5 split: no close fee, so self-liquidating was cheaper than closing
+  run_pool(
+    open_pd(),
+    Liquidate,
+    p3400(),
+    settle_tx(1_075_400_000, [owner_back(20_000_000)], []),
+  )
+}
+
+test liquidate_keeping_position_ada_fails() fail {
+  // the liquidator pockets the 2 ADA the owner locked in the position
+  run_pool(
+    open_pd(),
+    Liquidate,
+    p3400(),
+    settle_tx(1_075_900_000, [owner_out(19_500_000)], []),
   )
 }
 
@@ -1129,6 +1161,37 @@ test close_pays_borrow_fee_to_pool() {
   )
 }
 
+test close_past_max_gain_pays_borrow_fee() {
+  // gold +60%: pnl 300 is capped at the reserve (250) before the borrow fee
+  // (210,070) comes off, so the pool still earns it
+  run_pool(
+    open_pd(),
+    Close,
+    p6400(),
+    settle_borrowing(
+      borrowing(100, t0),
+      751_010_070,
+      [owner_out(349_289_930), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test close_past_max_gain_skipping_borrow_fee_fails() fail {
+  // v5: the max-gain clamp swallowed the borrow fee
+  run_pool(
+    open_pd(),
+    Close,
+    p6400(),
+    settle_borrowing(
+      borrowing(100, t0),
+      750_800_000,
+      [owner_out(349_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
 test close_skipping_borrow_fee_fails() fail {
   run_pool(
     open_pd(),
@@ -1146,15 +1209,16 @@ test close_skipping_borrow_fee_fails() fail {
 test liquidate_when_borrow_eats_margin() {
   // gold −10% (pnl −50) is healthy alone, but 6 days at 1%/day adds
   // ceil(500e6 · 100 · 518,430,000 / 8.64e11) = 30,001,737 of borrow fee:
-  // equity 19,998,263 ≤ maintenance 25,000,000. Liquidator 5, trader the rest.
+  // equity 19,998,263 ≤ maintenance 25,000,000. Close fee 0.5 to the pool,
+  // liquidator 5, trader the rest.
   run_pool(
     open_pd(),
     Liquidate,
     p3600(),
     settle_borrowing(
       borrowing(100, t1 - 6 * 86_400_000),
-      1_080_401_737,
-      [owner_out(14_998_263)],
+      1_080_901_737,
+      [owner_back(14_498_263)],
       [],
     ),
   )
@@ -1173,4 +1237,15 @@ test liquidate_young_borrowing_position_fails() fail {
       [],
     ),
   )
+}
+
+// ------------------------------- MARKET BOUNDS --------------------------------
+
+test market_bounds_ok() {
+  valid_market(gold_market())
+}
+
+test market_liquidatable_at_open_rejected() {
+  // 20x with a 5% maintenance margin: a max-leverage position opens already liquidatable
+  !valid_market(Market { ..gold_market(), max_leverage: 20 })
 }
