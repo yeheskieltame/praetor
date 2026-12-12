@@ -11,7 +11,7 @@ import {
   settleLiquidation,
   sharesForDeposit,
 } from "./math.js";
-import { attestPrice, priceMessage, signPrice, verificationKeyFromSeed } from "./oracle.js";
+import { QUOTE_TTL_MS, attestPrice, priceMessage, signPrice, verificationKeyFromSeed } from "./oracle.js";
 import {
   poolDatumFromJson,
   poolDatumToData,
@@ -37,8 +37,9 @@ describe("settlement math mirrors the validator", () => {
     expect(settleClose(100n, 250n, 1000n, 1n)).toEqual([349n, 1n, 0n]);
     expect(settleClose(100n, 250n, -500n, 1n)).toEqual([0n, 0n, 350n]);
     expect(settleClose(100n, 250n, 50n, 2n)).toEqual([148n, 2n, 200n]);
-    expect(settleLiquidation(100n, 250n, -80n, 5n)).toEqual([15n, 5n, 330n]);
-    expect(settleLiquidation(100n, 250n, -200n, 5n)).toEqual([0n, 0n, 350n]);
+    expect(settleLiquidation(100n, 250n, -80n, 1n, 5n)).toEqual([14n, 5n, 331n]);
+    expect(settleLiquidation(100n, 250n, -200n, 1n, 5n)).toEqual([0n, 0n, 350n]);
+    expect(settleLiquidation(100n, 250n, -97n, 2n, 5n)).toEqual([0n, 1n, 349n]);
     expect(isLiquidatable(100n, -75n, 500n, 500)).toBe(true);
     expect(isLiquidatable(100n, -74n, 500n, 500)).toBe(false);
   });
@@ -56,8 +57,8 @@ describe("oracle signing matches the on-chain verifier", () => {
   const nonce = { txHash: "33".repeat(32), outputIndex: 0 };
 
   it("lays out the message exactly like praetor/oracle.price_message", () => {
-    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n, nonce)).toString("hex")).toBe(
-      "50524145544f523200000c518000000000064ab97e0000019b0a0a360033333333333333333333333333333333333333333333333333333333333333330000",
+    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n, 1_765_400_120_000n, nonce)).toString("hex")).toBe(
+      "50524145544f523300000c518000000000064ab97e0000019b0a0a36000000019b0a0c0ac033333333333333333333333333333333333333333333333333333333333333330000",
     );
   });
 
@@ -65,9 +66,9 @@ describe("oracle signing matches the on-chain verifier", () => {
     expect(verificationKeyFromSeed(seed)).toBe(
       "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     );
-    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n }, nonce);
+    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n }, nonce, 1_765_400_120_000n);
     expect(signed.signature).toBe(
-      "69633e7871d76c702d2b375ba3a06b39e440bd1799f2ab0049797f11b0f8453c1e4c91876afcddb2d323d241c7d9ab16946d8833194e70e0d5dd820873002d04",
+      "92bdad7866be07432cf08cc5aa0921f9ef0e5ee5bfeadd54afd98a337f406927a1037d4b536734eb518aceb6a7d3c9fca22970ab4f1b54d609d4b0bfb4c0a601",
     );
   });
 });
@@ -102,6 +103,7 @@ describe("validity bounds", () => {
         expect(b.until % 1000).toBe(0);
         expect(b.from + 60_000).toBeGreaterThan(now); // validator: price ts ≤ lower + 60 s
         expect(b.until - b.from).toBeLessThanOrEqual(300_000); // within the shortest staleness limit
+        expect(b.until - now).toBeLessThan(QUOTE_TTL_MS); // a quote signed just before stays valid to the upper bound
       }
     }
   });
@@ -231,5 +233,22 @@ describe("pending-input awareness (chained transactions)", () => {
       pendingTimeoutMs: 20,
     });
     await expect(praetor.livePool()).rejects.toThrow(/still settling/);
+  });
+
+  it("skips junk sent to the script address instead of failing every read", async () => {
+    const junk = (txHash: string, amount: { unit: string; quantity: string }[], plutusData: string) => ({
+      input: { txHash, outputIndex: 0 },
+      output: { address: "addr_test1wpool", amount: [{ unit: "lovelace", quantity: "1200000" }, ...amount], plutusData },
+    });
+    const malformed = serializeData({ alternative: 1, fields: [] }, "Mesh");
+    const provider = {
+      fetchAddressUTxOs: async () => [
+        poolUtxo("aa".repeat(32)),
+        junk("bb".repeat(32), [], malformed), // no NFT
+        junk("cc".repeat(32), [{ unit: policy + "dd".repeat(32), quantity: "1" }], malformed), // NFT, bad datum
+      ],
+    };
+    const praetor = new Praetor({ provider: provider as never, network: "preprod", wallet: {} as never, deployment });
+    expect(await praetor.positions()).toEqual([]);
   });
 });

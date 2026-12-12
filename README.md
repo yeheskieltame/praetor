@@ -18,7 +18,7 @@
 
 <p align="center"><sub>Built for the Cardano DevX Hackathon 2026 with <a href="https://github.com/input-output-hk/cardano-init"><code>cardano-init</code></a> (Aiken, MeshJS, Yaci DevKit) and IOG's <a href="https://github.com/input-output-hk/contracts-library">ContractsLibrary</a>.</sub></p>
 
-<p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
+<p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#security"><b>Security</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
 
 ---
 
@@ -142,14 +142,14 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 |---|---|
 | Deposit / Withdraw | LP shares are priced on the whole pool (free + reserved); only free money can leave |
 | Open | Market is enabled; 1 ≤ leverage ≤ the cap; margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
-| Close | The owner signs; PnL includes the borrow fee; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
-| Liquidate | Anyone can, but only when `margin + pnl ≤ notional × maintenance` (PnL includes the borrow fee); the liquidator gets the fee and the owner gets what's left |
+| Close | The owner signs; PnL is capped at the reserve, then the borrow fee comes off; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
+| Liquidate | Anyone can, but only when `margin + pnl ≤ notional × maintenance` (same PnL as a close); the close fee goes to the pool first, then the liquidator's fee, and the owner gets what's left plus the position's ADA |
 | Position spend | Only together with the pool UTxO, which runs all of the above |
 
 - **All the settlement math is whole numbers.** The validator (`math.ak`) and a TypeScript copy (`off-chain/src/math.ts`) are tested on the same examples.
 - **The borrow fee can't be dodged.** It counts from the open's lower bound (never later than the real time) to the close's upper bound (never earlier), and it rounds up.
 - **Payouts are tagged** with the UTxO they came from, which stops double satisfaction. Pool and position outputs must hold exactly the expected tokens and no reference script.
-- **Prices have to be fresh at the latest moment the transaction could land.** The validity window can't be longer than the market's staleness limit, and a signed price is tied to the pool input it's spent with, so it can only be used once.
+- **Prices have to be fresh at the latest moment the transaction could land.** The validity window can't be longer than the market's staleness limit, a signed price is tied to the pool input it's spent with, so it can only be used once, and it expires two minutes after it's signed, so nobody can sit on a quote and wait for the market to move.
 - **The admin's hands are tied.** The stablecoin is fixed in the validator, not in Settings, and every Settings value has on-chain limits (fee share 0 to 100%, fees 0 to 10%, maintenance margin above 0, leverage 1 to 100, staleness up to 30 min, borrow fee up to 10% a day). The admin can tune markets but can't touch the pool or anyone's money.
 
 ### Oracle
@@ -157,7 +157,7 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 `on-chain/lib/praetor/oracle.ak` reads prices from one of two sources, picked when the validator is deployed:
 
 - **Pyth Lazer** is where we're headed. Pyth's own withdraw script verifies the update in the same transaction, and Praetor checks the feed id and freshness. The parser comes from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
-- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR2" ‖ feed ‖ price ‖ expo ‖ source time ‖ pool input`, always with the source's own timestamp. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
+- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR3" ‖ feed ‖ price ‖ expo ‖ source time ‖ expiry ‖ pool input`, always with the source's own timestamp and an expiry two minutes after signing. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
 
 ### ContractsLibrary
 
@@ -168,22 +168,40 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 
 tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a reference NFT (label 100) with its name, ticker, 6 decimals and logo, so wallets like Lace show them properly.
 
+## Security
+
+<p align="center"><img src="assets/readme/audit.svg?v=1" width="100%" alt="Nine attacker agents found 14 issues: 12 fixed or mitigated, 2 kept as known testnet limits"></p>
+
+We attacked Praetor before shipping it. Nine AI attacker agents went through the validator and the app, each told to break one thing and bring a working transaction as proof.
+
+- **The validator** was audited with our Cardano port of [Pashov Audit Group's `solidity-auditor`](https://github.com/pashov/skills). Pashov's skill hunts Solidity bugs, so we kept its method (attacker agents, proof or it doesn't count, four judging gates) and rewrote the attacks for eUTxO: double satisfaction, validity windows, datum hijacking, token smuggling.
+- **The app, the API and the MCP sign-in** were audited with [Cloudflare's `security-audit`](https://github.com/cloudflare/security-audit-skill) method: one reviewer per part, following every input to where it's used.
+
+What they found, and what we did:
+
+- **The worst one:** a signed price stayed usable for up to 30 minutes, so a trader could hold it and only use it once the market had moved their way. Signed prices now expire two minutes after signing, enforced by the validator.
+- **Two more validator fixes:** the borrow fee can't vanish on a trade far in profit, and a liquidation charges the close fee and returns the trader's ADA, so liquidating yourself never beats closing.
+- **Seven app fixes,** the biggest being that one junk UTxO sent to the pool address could take the app down for everyone.
+- **Two known limits we kept** and wrote down: LP pricing at book value, and delayed oil and food data on testnet.
+
+All of it shipped as validator **v6**, redeployed on preprod, with a test for every fix that fails on the old code. Full report with each finding before and after: [`docs/security/AUDIT.md`](docs/security/AUDIT.md). It's an AI-assisted audit; a third-party one comes before mainnet.
+
 ## Preprod deployment
 
-[`deployments/preprod.json`](deployments/preprod.json) is v5 (borrow fee, delayed testnet feeds). Older versions are kept as `preprod-v1…v4-superseded.json`, and tUSD uses the same policy in all of them.
+[`deployments/preprod.json`](deployments/preprod.json) is v6 (the [security audit](docs/security/AUDIT.md) fixes: quotes that expire, the borrow fee capped right, the close fee on liquidations). Older versions are kept as `preprod-v1…v5-superseded.json`, and tUSD uses the same policy in all of them.
 
 | Item | Value |
 |---|---|
-| Praetor script address (pool + positions) | `addr_test1wr6etluc9kqtx58njuw97ueajqjvmy9vej9xwexffnxpgtst0dvau` |
-| Praetor script hash / policy id (POOL, PLP, position NFTs) | `f595ff982d80b350f3971c5f733d9024cd90accc8a6764c94ccc142e` |
-| ContractsLibrary Settings policy id | `843f82d4ddbd7ffc4cb42a1c694fde1818db1e38a85b8e77e847e3c2` (address `addr_test1wzzrlqk5mk7hllzvks4pc620mcvp3kc78z59hrnhapr78ssxxzu0p`) |
+| Praetor script address (pool + positions) | `addr_test1wqycnkqy0tu8a2hgwxesq0y3tv3ufyc3yw0wuq0vng9k8zsk8mrc3` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `0989d8047af87eaae871b3003c915b23c49311239eee01ec9a0b638a` |
+| ContractsLibrary Settings policy id | `8f8a2832d3d26ebfb7af32a440fe79485f1ceabf80a01e73270bb935` (address `addr_test1wz8c52pj60fxa0ah4ue2gs8709y97882h7q2q8nnyu9mjdgdwkp6s`) |
 | Test stablecoin tUSD policy id | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
-| Reference script UTxO | `98465b75fd96be5963573b53fb174e6701e4d05b2d8b1fac8b63a6c21fc889ff#0` |
+| Reference script UTxO | `edf39fe7af63612d63789da75635b5a4ce25c22a43c05ebe1a1c0c7db4802154#0` |
 | Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Tests
 
-- **109 Aiken checks**, and 55 of them are attacks that must fail: forged Settings, backdated validity windows, replayed prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, and more.
+- **119 Aiken checks**, and 61 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, and more.
 - **Off-chain and MCP unit tests** that use the same settlement examples as the validator, including a devnet check that a keeper can sign a liquidation while the fee goes to someone else.
 - **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, and check the pool balance to the last unit, borrow fee included.
 
@@ -191,12 +209,12 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a ref
 
 - **Oracle:** the fallback is one key you have to trust, and on testnet oil and food run on delayed data that someone with live prices could exploit. Pyth Lazer fixes both.
 - **Throughput:** with one pool UTxO, only one pool transaction fits in each block. Mainnet needs a batcher.
-- **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades' unrealised PnL. v2 will mark to market.
+- **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades, so someone can deposit just before a liquidation and withdraw right after. v2 will mark to market or delay LP exits.
 - **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
-- **The gap between quote and inclusion:** a trader gets a short free option while their transaction is in flight (at most the staleness window). Pyth Lazer and a batcher shrink it.
+- **The gap between quote and inclusion:** a signed quote lives for two minutes, so a trader still has a small free option while their transaction is in flight. Two-step orders with a batcher close it.
 - **One pool for everything:** LPs can't pick which markets they back, and a bad day in one market reaches every LP (bounded by the reserves and open-interest caps). The contract already allows more than one pool, since each deployment launches its own pool with its own market list in Settings, so themed pools (a Food pool, a Crypto pool) are a deployment away. We'd add them once there's enough liquidity to split.
 - **Keys:** on testnet the admin, the faucet and the hosted MCP keeper share one key. On mainnet, Settings goes behind a multisig and the keeper gets its own wallet with a spending limit.
-- **On the way to mainnet:** Pyth Lazer, a real stablecoin (USDCx or USDM), an audit, a batcher, and fee sweeps into a ContractsLibrary Smart Wallet.
+- **On the way to mainnet:** Pyth Lazer, a real stablecoin (USDCx or USDM), a third-party audit, a batcher, and fee sweeps into a ContractsLibrary Smart Wallet.
 
 ## Repository
 
@@ -206,7 +224,7 @@ off-chain/    MeshJS: transaction builders, datum codecs, oracle signer, CLI and
 frontend/     Next.js app: landing page, Trade, Pool, Dashboard, Liquidate, the hosted MCP server (/mcp) and its wallet sign-in (OAuth)
 mcp/          MCP server for AI-agent liquidators (tools, guide, prompt; runs hosted or on stdio)
 devnet/       Yaci DevKit throwaway chain for integration tests
-docs/         design spec and implementation plan
+docs/         design spec, implementation plan and the security audit
 pitch/        the pitch deck (PDF)
 deployments/  deployed addresses per network
 ```

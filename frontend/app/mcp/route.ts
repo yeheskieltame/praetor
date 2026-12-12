@@ -10,7 +10,9 @@ import { open, origin } from "@/lib/oauth";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // a sweep waits for each liquidation to confirm
 
-const handler = httpHandler((request, address) => new PraetorClient(new URL(request.url).origin, process.env.FAUCET_MNEMONIC ?? "", { keeper: true, payout: address }));
+// The keeper signs what this API builds, so its address is fixed here, never taken from the request's Host.
+const api = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://127.0.0.1:${process.env.PORT ?? 3000}`;
+const handler = httpHandler((_request, address) => new PraetorClient(api, process.env.FAUCET_MNEMONIC ?? "", { keeper: true, payout: address }));
 
 async function serve(request: Request) {
   const header = request.headers.get("authorization") ?? "";

@@ -119,7 +119,7 @@ export const oracleToData = (o: OracleSource): Data =>
   o.kind === "pyth" ? mConStr0([o.policy]) : mConStr1([o.vk]);
 
 const signedPriceToData = (p: SignedPrice): Data =>
-  mConStr0([p.feedId, p.mantissa, p.expo, p.timestampMs, p.signature]);
+  mConStr0([p.feedId, p.mantissa, p.expo, p.timestampMs, p.validUntilMs, p.signature]);
 
 const actionToData = (a: PoolAction): Data => {
   switch (a.kind) {

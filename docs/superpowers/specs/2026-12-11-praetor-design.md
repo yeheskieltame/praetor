@@ -75,8 +75,8 @@ open_interest: List<(feed_id, long, short)> }`. Mint policy = LP share token and
 | `Deposit(n)` | Pool stable +n; mint `n × shares / nav` shares (first deposit 1:1). `nav = free_balance + reserved`. |
 | `Withdraw(s)` | Burn s shares; pay `s × nav / shares`, limited to free balance (reserved funds stay locked). |
 | `Open` | Trader pays margin `m`; `notional = m × L`, `L ≤ max_leverage`; open fee to pool/treasury split; pool moves `reserve r = notional × max_gain_bps / 10000` into a new **position UTxO** (holding `m + r` + a freshly minted position NFT, datum `Position { owner, feed_id, side, entry_price, notional, margin, reserve, …snapshotted fees, borrow_bps_per_day, opened_at }`, where `opened_at` = the tx's validity lower bound); `reserved += r`; OI updated and `≤ max_oi`; entry price from oracle. |
-| `Close` | Owner signs. Spends pool + position; `pnl = side × notional × (p − p0) / p0 − borrow`, with `borrow = ⌈notional × borrow_bps_per_day × (upper − opened_at) / (10000 × 86 400 000)⌉` (upper = the tx's validity upper bound, never earlier than inclusion, so the fee is never under-counted); trader gets `clamp(m + pnl − close_fee, 0, m + r)`; remainder returns to pool; position NFT burned; `reserved −= r`; OI updated. |
-| `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000` (pnl net of the borrow fee, so a position held long enough is liquidated even at a flat price); liquidator gets `liq_fee`, trader gets any remainder, pool the rest; NFT burned. |
+| `Close` | Owner signs. Spends pool + position; `pnl = min(side × notional × (p − p0) / p0, r) − borrow` (capped at the reserve before the fee, so a position past its max gain still pays it), with `borrow = ⌈notional × borrow_bps_per_day × (upper − opened_at) / (10000 × 86 400 000)⌉` (upper = the tx's validity upper bound, never earlier than inclusion, so the fee is never under-counted); trader gets `clamp(m + pnl − close_fee, 0, m + r)`; remainder returns to pool; position NFT burned; `reserved −= r`; OI updated. |
+| `Liquidate` | Anyone. Allowed iff `m + pnl ≤ notional × maint_margin_bps / 10000` (pnl as in Close, net of the borrow fee, so a position held long enough is liquidated even at a flat price). From the equity `clamp(m + pnl, 0, m + r)` the close fee goes to the pool first (so self-liquidating never beats closing), then the liquidator gets up to `liq_fee`, the trader the rest, in an output that also returns the position's ADA; NFT burned. |
 
 Position spend validator: only spendable together with the pool (checks pool thread NFT in
 inputs), so all settlement logic lives in one place. Payouts to trader/liquidator carry the
@@ -113,7 +113,9 @@ commodity cooperatives and exporters that sell at exchange prices. Pitch PDF cov
 
 ## 7. Known limits (stated in README)
 - Single pool UTxO → one open/close per block; v2 batcher.
-- LP NAV is book value (ignores unrealised PnL) → withdrawal timing can be gamed; v2 marks to market.
+- LP NAV is book value (ignores unrealised PnL and the margin in open positions) → deposit and
+  withdrawal timing can be gamed, including depositing just before a liquidation and withdrawing
+  right after (audit 2026-12-12); v2 marks to market or delays LP exits.
 - Pyth agricultural feeds only update in exchange hours → opening/closing disabled when stale.
 - Fallback signed oracle is trusted (one key); disclosed, used only if Pyth access is unavailable.
 
@@ -185,3 +187,20 @@ is bounded by the reserves set aside at open and the open-interest caps. Each de
 one pool with its own market list in Settings, so themed pools (Food, Crypto) need no contract
 change. The Pool page shows the money flow and the pool's live side of each market.
 
+
+## 14. Security audit fixes, v6 (added 2026-12-12)
+
+An audit (see `docs/security/AUDIT.md`) found three validator issues; v6 fixes them:
+
+- **Signed quotes expire.** `SignedPrice` carries `valid_until_ms`, set by the signer to signing time
+  + 2 min and covered by the signature (message prefix `PRAETOR3`). The transaction's upper bound
+  may not pass it. Before, a quote stayed usable for the whole staleness window (5 or 30 min), so a
+  trader could hold one and open only after the market moved their way. The builder's window is
+  now 155 s (55 s back, 100 s ahead), inside the quote's life.
+- **PnL is capped at the reserve before the borrow fee.** Before, a position far past its max gain
+  had its borrow fee swallowed by the payout clamp.
+- **Liquidation charges the close fee first and returns the position's ADA to its owner.** Before,
+  a trader could liquidate their own position to skip the close fee, and a liquidator kept the
+  min-ADA the trader locked at open.
+- `valid_market` also requires `max_leverage × maint_margin_bps < 10000`, so a max-leverage
+  position never opens already liquidatable.

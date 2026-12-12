@@ -33,6 +33,7 @@ export async function POST(request: Request) {
       case "open": {
         const feedId = Number(body.feedId);
         const side = body.side === "short" ? "short" : "long";
+        if (!Number.isInteger(Number(body.leverage)) || Number(body.leverage) < 1) throw new Error("Leverage must be a whole number from 1");
         built = await praetor.open({ feedId, side, margin: units(body.margin), leverage: Number(body.leverage), quote: quoteFor(feedId) });
         break;
       }

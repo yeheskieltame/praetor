@@ -1,4 +1,4 @@
-import { bech32FromHex } from "praetor-off-chain/node";
+import { canonicalAddress } from "praetor-off-chain/node";
 
 import { chain, errorJson, getDeployment, json } from "@/lib/server";
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   try {
     const raw = new URL(request.url).searchParams.get("address") ?? "";
     if (!raw) throw new Error("Connect a wallet");
-    const address = raw.startsWith("addr") ? raw : bech32FromHex(raw);
+    const address = canonicalAddress(raw);
     const page = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get("page")) || 1));
     const key = `${address}:${page}`;
     const hit = pages.get(key);

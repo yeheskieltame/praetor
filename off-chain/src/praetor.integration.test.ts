@@ -123,8 +123,9 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     expect(earned).toBe(tusd(5));
     const liqBorrow = borrowFee(short.datum.notional, short.datum.borrowBpsPerDay, short.datum.openedAt, liqUntil);
     const afterLiq = await praetor.readPool();
-    // −250 reserve + 0.4 fee at open, then + 350 − (25 − borrow) equity returned to the pool.
-    expect(afterLiq.stable).toBe(afterClose.stable + 75_400_000n + liqBorrow);
+    // −250 reserve + 0.4 fee at open, then + 350 − (25 − borrow) equity returned to the pool,
+    // plus the 0.5 close fee a liquidation now pays too.
+    expect(afterLiq.stable).toBe(afterClose.stable + 75_900_000n + liqBorrow);
     expect(await praetor.positions()).toHaveLength(0);
   }, 600_000);
 });

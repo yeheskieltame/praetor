@@ -51,11 +51,13 @@ export function isLiquidatable(margin: bigint, pnl: bigint, notional: bigint, ma
 }
 
 /** `[toTrader, toLiquidator, toPool]` */
-export function settleLiquidation(margin: bigint, reserve: bigint, pnl: bigint, liqFee: bigint): [bigint, bigint, bigint] {
+/** The close fee comes first and stays in the pool, so self-liquidating never beats closing. */
+export function settleLiquidation(margin: bigint, reserve: bigint, pnl: bigint, closeFee: bigint, liqFee: bigint): [bigint, bigint, bigint] {
   const locked = margin + reserve;
   const equity = clamp(margin + pnl, 0n, locked);
-  const toLiquidator = min(liqFee, equity);
-  return [equity - toLiquidator, toLiquidator, locked - equity];
+  const feeTaken = min(closeFee, equity);
+  const toLiquidator = min(liqFee, equity - feeTaken);
+  return [equity - feeTaken - toLiquidator, toLiquidator, locked - equity + feeTaken];
 }
 
 export function sharesForDeposit(amount: bigint, shares: bigint, nav: bigint): bigint {

@@ -32,6 +32,7 @@ export type Position = {
   margin: string;
   reserve: string;
   maintMarginBps: number;
+  closeFeeBps: number;
   borrowBpsPerDay: number;
   /** POSIX ms */
   openedAt: string;
@@ -71,7 +72,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-/** Mark-to-market PnL net of the borrow fee so far, capped like the validator ([-margin, reserve]). */
+/** Mark-to-market PnL net of the borrow fee so far, like the validator: price PnL capped at the reserve, then the fee. */
 export function positionPnl(p: Position, markets: Market[]) {
   const m = markets.find((x) => x.feedId === p.feedId);
   const entry = priceOf(p.entry);
@@ -80,8 +81,8 @@ export function positionPnl(p: Position, markets: Market[]) {
   const margin = tusd(p.margin);
   const borrow = borrowSoFar(p);
   if (now === null) return { market: m, entry, now, notional, margin, borrow, pnl: null as number | null, liquidatable: false };
-  const raw = ((p.side === "long" ? now - entry : entry - now) / entry) * notional - borrow;
-  const pnl = Math.max(-margin, Math.min(raw, tusd(p.reserve)));
+  const raw = Math.min(((p.side === "long" ? now - entry : entry - now) / entry) * notional, tusd(p.reserve)) - borrow;
+  const pnl = Math.max(-margin, raw);
   return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: margin + raw <= (notional * p.maintMarginBps) / 10_000 };
 }
 

@@ -118,11 +118,12 @@ export const DEFAULT_MARKETS: Market[] = [
  * lower bound. Bounds sit on whole seconds (slot starts), so the times the script
  * sees equal these exactly (`opened_at`, the borrow fee); the lower bound keeps
  * 5 s of slack so a price stamped within the current second still passes.
- * Public networks: about 3 min for the tx to land; a devnet has a short horizon.
+ * Public networks: 100 s for the wallet to sign and the tx to land, inside the
+ * 2 min a signed quote stays valid (QUOTE_TTL_MS); a devnet has a short horizon.
  */
 export function validityBounds(now: number, publicNetwork: boolean) {
   const s = Math.floor(now / 1000) * 1000;
-  return publicNetwork ? { from: s - 55_000, until: s + 180_000 } : { from: s - 25_000, until: s + 60_000 };
+  return publicNetwork ? { from: s - 55_000, until: s + 100_000 } : { from: s - 25_000, until: s + 60_000 };
 }
 
 export type Deployment = {
@@ -258,13 +259,25 @@ export class Praetor {
   async positions(owner?: string): Promise<PositionState[]> {
     const out: PositionState[] = [];
     for (const u of await this.scriptUtxos()) {
-      if (!u.output.plutusData || quantity(u, this.poolUnit) === 1n) continue;
-      const json = deserializeDatum(u.output.plutusData);
-      if (datumKind(json) !== "position") continue;
-      const datum = positionDatumFromJson(json);
+      if (!u.output.plutusData || !this.holdsPositionNft(u)) continue;
+      // Anyone can send a UTxO to the script address; a bad datum must not break every read.
+      let datum: PositionDatum;
+      try {
+        const json = deserializeDatum(u.output.plutusData);
+        if (datumKind(json) !== "position") continue;
+        datum = positionDatumFromJson(json);
+      } catch {
+        continue;
+      }
       if (!owner || datum.owner === owner) out.push({ utxo: u, datum });
     }
     return out;
+  }
+
+  /** A real position holds exactly one token of the pool policy: its NFT, named by a 32-byte tx id. */
+  private holdsPositionNft(u: UTxO): boolean {
+    const own = u.output.amount.filter((a) => a.unit.startsWith(this.deployment.pool.policyId));
+    return own.length === 1 && own[0].quantity === "1" && own[0].unit.length === this.deployment.pool.policyId.length + 64;
   }
 
   private async settingsUtxo(): Promise<UTxO> {
@@ -413,8 +426,9 @@ export class Praetor {
     const price = await quote(ref(pool.utxo));
     if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
     const window = this.bounds();
-    // price PnL minus the borrow fee accrued up to the upper bound, as the validator counts it
-    const move = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo }) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
+    // price PnL capped at the reserve, minus the borrow fee accrued up to the upper bound, as the validator counts it
+    const gain = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
+    const move = (gain < ps.reserve ? gain : ps.reserve) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
     const tag = ref(position);
     const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
     let toPool: bigint;
@@ -428,10 +442,16 @@ export class Praetor {
         ...this.stableOutput(cfg.treasury, treasuryCut, tag, "treasury"),
       ];
     } else {
-      const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.liqFeeBps));
+      const [toTrader, toLiquidator, back] = settleLiquidation(ps.margin, ps.reserve, move, bps(ps.notional, ps.closeFeeBps), bps(ps.notional, ps.liqFeeBps));
       toPool = back;
       extra = [
-        ...this.stableOutput(ownerAddress, toTrader, tag, "owner"),
+        // the trader also gets back the min-ADA they locked in the position (the validator doesn't force this)
+        output({
+          address: ownerAddress,
+          value: { lovelace: quantity(position, "lovelace"), ...(toTrader > 0n ? { [this.stableUnit]: toTrader } : {}) },
+          datum: { type: "inline", data: outRefToData(tag) },
+          label: "owner",
+        }),
         // the liquidator's fee is unconstrained on chain: by default it lands in the change, or goes where asked
         ...(payTo ? this.stableOutput(payTo, toLiquidator, tag, "liquidator") : []),
       ];

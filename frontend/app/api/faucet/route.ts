@@ -1,4 +1,4 @@
-import { bech32FromHex } from "praetor-off-chain/node";
+import { canonicalAddress } from "praetor-off-chain/node";
 
 import { drip, errorJson, FAUCET_AMOUNT, json } from "@/lib/server";
 
@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const { address } = await request.json();
-    const bech = String(address).startsWith("addr") ? String(address) : bech32FromHex(String(address));
-    return json({ txHash: await drip(bech), amount: FAUCET_AMOUNT });
+    const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
+    return json({ txHash: await drip(canonicalAddress(String(address)), ip.trim()), amount: FAUCET_AMOUNT });
   } catch (e) {
     return errorJson(e);
   }

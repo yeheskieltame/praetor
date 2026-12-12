@@ -9,6 +9,7 @@
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
+use aiken/math.{min} as num
 use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets.{
   AssetName, Assets, PolicyId, from_asset, lovelace_of, merge, quantity_of,
@@ -99,6 +100,8 @@ pub fn valid_market(m: Market) -> Bool {
     // 30 min ceiling: room for delayed (~10 min) public feeds on testnet;
     // Pyth Lazer markets use seconds.
     m.max_staleness_ms <= 1_800_000,
+    // a position at max leverage must start above its maintenance margin
+    m.max_leverage * m.maint_margin_bps < 10_000,
     m.borrow_bps_per_day >= 0,
     m.borrow_bps_per_day <= 1_000,
   }
@@ -387,6 +390,7 @@ pub fn spend(
             ps.margin,
             ps.reserve,
             pnl,
+            math.bps(ps.notional, ps.close_fee_bps),
             math.bps(ps.notional, ps.liq_fee_bps),
           )
           and {
@@ -399,12 +403,17 @@ pub fn spend(
             pool_out_is(free_in + to_pool),
             pd_out == settled(pd, ps),
             minted(tx, own) == from_asset(own, name, -1),
-            paid_to_key_tagged(
-              stable_asset,
-              tx,
-              ps.owner,
-              to_trader,
-              pos_input.output_reference,
+            // the owner gets their remainder and the min-ADA they locked in the position
+            list.any(
+              tx.outputs,
+              fn(o) {
+                and {
+                  o.address.payment_credential == VerificationKey(ps.owner),
+                  o.datum == InlineDatum(pos_input.output_reference),
+                  stable_of(stable_asset, o.value) >= to_trader,
+                  lovelace_of(o.value) >= lovelace_of(pos_input.output.value),
+                }
+              },
             ),
           }
         }
@@ -413,11 +422,13 @@ pub fn spend(
   }
 }
 
-/// Price PnL minus the borrow fee accrued from `opened_at` to the transaction's
-/// upper bound, which is never earlier than the moment it is included.
+/// Price PnL, capped at the reserve (the most a trader can win), minus the
+/// borrow fee accrued from `opened_at` to the transaction's upper bound, which
+/// is never earlier than the moment it is included. Capping first means a
+/// position far past its max gain still pays its borrow fee.
 fn net_pnl(ps: PositionDatum, exit: Price, tx: Transaction) -> Int {
   let (_, upper) = window(tx)
-  math.pnl(ps.side, ps.notional, ps.entry, exit) - math.borrow_fee(
+  min(math.pnl(ps.side, ps.notional, ps.entry, exit), ps.reserve) - math.borrow_fee(
     ps.notional,
     ps.borrow_bps_per_day,
     ps.opened_at,

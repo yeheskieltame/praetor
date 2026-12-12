@@ -212,6 +212,41 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .bp-badge svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bx pre{margin-top:auto;padding:16px 18px;border-radius:14px;background:#1d2030;color:#cfd6e6;font-size:13px;line-height:1.6;overflow-x:auto}
 
+/* security: the attack painting, 14 findings that turn green (fixed) or gold (kept limit), and the quote clock */
+.audit-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;margin-top:56px;align-items:center}
+.hits{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;max-width:500px}
+.hit{aspect-ratio:1;border-radius:50%;background:#D9776A;display:grid;place-items:center;box-shadow:0 10px 22px -12px rgba(31,36,48,.45);transition:background .45s var(--eo3) calc(.4s + var(--k)*.11s),transform .45s var(--back) calc(.4s + var(--k)*.11s)}
+.hit svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.hit path{transition:opacity .25s ease calc(.5s + var(--k)*.11s)}
+.hit .v{opacity:0}
+.audit.in .hit{transform:scale(1.04)}
+.audit.in .hit.ok{background:#12a37c}
+.audit.in .hit.lim{background:#C99A4B}
+.audit.in .hit .v{opacity:1}
+.audit.in .hit .x{opacity:0}
+.audit-key{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.ak{display:inline-flex;align-items:center;gap:8px;padding:8px 16px 8px 12px;border-radius:999px;background:rgba(255,255,255,.75);font-size:15px;font-weight:500;color:var(--ink);box-shadow:0 8px 20px -14px rgba(31,36,48,.4)}
+.ak::before{content:"";width:10px;height:10px;border-radius:50%;background:#12a37c}
+.ak.lim::before{background:#C99A4B}
+.ak b{font-weight:700}
+.clocks{display:grid;grid-template-columns:auto auto 1fr;gap:18px;align-items:center;margin-top:34px}
+.clock{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.clock svg{width:74px;height:74px;transform:rotate(-90deg)}
+.clock .trk{fill:none;stroke:rgba(31,36,48,.08);stroke-width:9}
+.clock .arc{fill:none;stroke-width:9;stroke-linecap:round;stroke-dasharray:163.36;stroke-dashoffset:163.36;transition:stroke-dashoffset 1.4s var(--eo3) .6s}
+.clock .was{stroke:#D9776A}
+.clock .now{stroke:#12a37c;transition-delay:1.4s}
+.audit.in .clock .arc{stroke-dashoffset:var(--to)}
+.clock figcaption{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--muted);line-height:1.2}
+.clock figcaption b{font-size:16px;font-weight:600;color:var(--ink)}
+.clocks p{font-size:15px;line-height:1.5;color:var(--sub);margin:0;max-width:34ch}
+.audit-how{font-size:15px;line-height:1.55;color:var(--sub);margin-top:26px;max-width:52ch}
+@media (max-width:819px){
+  .audit-grid{grid-template-columns:1fr;gap:34px}
+  .clocks{grid-template-columns:auto auto;justify-content:start}
+  .clocks p{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){.hit,.hit path,.clock .arc{transition:none}}
 .roles{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
 .role{display:flex;flex-direction:column;gap:8px}
 .role-art{display:block;aspect-ratio:4/3;border-radius:20px;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(31,36,48,.14);margin-bottom:8px}
@@ -522,6 +557,28 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
     </ul>
   </section>
 
+  <!-- ================= security ================= -->
+  <section class="sec" id="security">
+    <h2 class="h2 r" style="--i:1">We attacked it first. <span class="g">Then we fixed what broke.</span></h2>
+    <div class="audit-grid">
+      <figure class="paint r" style="--i:1">
+        <span class="paint-frame"><span class="paint-img" style="background-image:url(/landing/paint-attacks.webp)"></span></span>
+        <span class="paint-tag">9 attacker agents</span>
+        <figcaption>Each agent had one job: break the contract or the app, and prove it with a real transaction.</figcaption>
+      </figure>
+      <div class="audit r" style="--i:2">
+        <div class="hits" role="img" aria-label="14 issues found: 12 fixed or mitigated, 2 known testnet limits"><span class="hit ok" style="--k:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:2"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:3"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:4"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:5"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:6"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:7"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:8"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:9"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:10"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit ok" style="--k:11"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M6 12.5l4 4 8-9"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit lim" style="--k:12"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M7 12h10"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span><span class="hit lim" style="--k:13"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="v" d="M7 12h10"/><path class="x" d="M12 6v7M12 17.5v.01"/></svg></span></div>
+        <p class="audit-key"><span class="ak ok"><b>12</b> fixed or mitigated</span><span class="ak lim"><b>2</b> known testnet limits</span></p>
+        <div class="clocks">
+          <figure class="clock"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="arc was" cx="32" cy="32" r="26" style="--to:0"/></svg><figcaption><b>up to 30 min</b>before</figcaption></figure>
+          <figure class="clock"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="arc now" cx="32" cy="32" r="26" style="--to:152.5"/></svg><figcaption><b>2 min</b>now</figcaption></figure>
+          <p>How long a signed price stayed usable. A trader could hold one and use it only once the market moved their way. That was the worst hole, and the contract now rejects a price after 2 minutes.</p>
+        </div>
+        <p class="audit-how">The contract was checked with Pashov Audit Group&apos;s method, rebuilt for Cardano, and the app with Cloudflare&apos;s. Every fix ships with a test that fails on the old code, and the contract is live as v6.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= call to action + footer ================= -->
   <section id="cta">
     <div class="cta-in">
@@ -536,8 +593,8 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
       <div class="foot-brand"><img src="/praetor-mark.png" alt="" width="36" height="36"><div><strong>Praetor</strong><span>Trade real-world prices with a stablecoin, on Cardano.</span></div></div>
       <nav class="foot-cols" aria-label="Footer">
         <div><span>App</span><a href="/app">Trade</a><a href="/app/dashboard">Dashboard</a><a href="/app/liquidate">Liquidate</a></div>
-        <div><span>Learn</span><a href="#problem" data-go="problem">The problem</a><a href="#how" data-go="how">How it works</a><a href="#markets" data-go="markets">Markets</a></div>
-        <div><span>On-chain</span><a href="https://preprod.cardanoscan.io/address/addr_test1wr6etluc9kqtx58njuw97ueajqjvmy9vej9xwexffnxpgtst0dvau" target="_blank" rel="noreferrer">Pool on Cardanoscan</a><a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">Test ADA faucet</a></div>
+        <div><span>Learn</span><a href="#problem" data-go="problem">The problem</a><a href="#how" data-go="how">How it works</a><a href="#markets" data-go="markets">Markets</a><a href="#security" data-go="security">Security</a></div>
+        <div><span>On-chain</span><a href="https://preprod.cardanoscan.io/address/addr_test1wqycnkqy0tu8a2hgwxesq0y3tv3ufyc3yw0wuq0vng9k8zsk8mrc3" target="_blank" rel="noreferrer">Pool on Cardanoscan</a><a href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">Test ADA faucet</a></div>
       </nav>
       <p class="foot-note">Built for the Cardano DevX Hackathon 2026 with cardano-init and IOG's ContractsLibrary. This is the preprod testnet: test tokens only, and prices are signed by a fallback oracle key until Pyth Lazer is connected.</p>
     </footer>

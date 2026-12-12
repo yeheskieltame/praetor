@@ -67,16 +67,24 @@ pub fn is_liquidatable(
 }
 
 /// Split of a liquidation: `(to_trader, to_liquidator, to_pool)`.
+/// The close fee is taken first and stays in the pool, exactly as in a close,
+/// so liquidating your own position never costs less than closing it.
 pub fn settle_liquidation(
   margin: Int,
   reserve: Int,
   pnl: Int,
+  close_fee: Int,
   liq_fee: Int,
 ) -> (Int, Int, Int) {
   let locked = margin + reserve
   let equity = math.clamp(margin + pnl, 0, locked)
-  let to_liquidator = math.min(liq_fee, equity)
-  (equity - to_liquidator, to_liquidator, locked - equity)
+  let fee_taken = math.min(close_fee, equity)
+  let to_liquidator = math.min(liq_fee, equity - fee_taken)
+  (
+    equity - fee_taken - to_liquidator,
+    to_liquidator,
+    locked - equity + fee_taken,
+  )
 }
 
 /// LP shares minted for a deposit of `amount` into a pool worth `nav`.
@@ -153,12 +161,24 @@ test liq_threshold() {
 }
 
 test liquidation_split() {
-  // equity 20, liq fee 5 -> trader 15, liquidator 5, pool 330
-  settle_liquidation(100, 250, -80, 5) == (15, 5, 330)
+  // equity 20, close fee 1, liq fee 5 -> trader 14, liquidator 5, pool 331
+  settle_liquidation(100, 250, -80, 1, 5) == (14, 5, 331)
 }
 
 test liquidation_underwater() {
-  settle_liquidation(100, 250, -200, 5) == (0, 0, 350)
+  settle_liquidation(100, 250, -200, 1, 5) == (0, 0, 350)
+}
+
+test liquidation_fee_first() {
+  // equity 3: the close fee (2) comes before the liquidator (gets the last 1)
+  settle_liquidation(100, 250, -97, 2, 5) == (0, 1, 349)
+}
+
+test self_liquidation_pays_like_close() {
+  // a trader liquidating their own position keeps what a close would pay them
+  let (to_trader, to_liquidator, _) = settle_liquidation(100, 250, -80, 1, 5)
+  let (close_trader, _, _) = settle_close(100, 250, -80, 1)
+  to_trader + to_liquidator == close_trader
 }
 
 test shares_first_deposit() {

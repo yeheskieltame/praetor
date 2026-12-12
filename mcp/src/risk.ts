@@ -1,11 +1,12 @@
 // Liquidation math over the Praetor app's /api/state, mirroring the validator:
-//   pnl           = price PnL − borrow fee (notional × borrow_bps_per_day × days since opened_at)
+//   pnl           = min(price PnL, reserve) − borrow fee (notional × borrow_bps_per_day × days since opened_at)
 //   liquidatable  ⇔ margin + pnl ≤ notional × maint_bps
-//   liquidator fee = min(notional × liq_fee_bps, clamp(margin + pnl, 0, margin + reserve))
+//   equity        = clamp(margin + pnl, 0, margin + reserve)
+//   liquidator fee = min(notional × liq_fee_bps, equity − min(notional × close_fee_bps, equity))
 // (on-chain/lib/praetor/math.ak: is_liquidatable, settle_liquidation)
 
 type Price = { mantissa: string; expo: number };
-export type ApiPosition = { ref: string; owner: string; feedId: number; side: "long" | "short"; entry: Price; notional: string; margin: string; reserve: string; maintMarginBps: number; borrowBpsPerDay: number; openedAt: string };
+export type ApiPosition = { ref: string; owner: string; feedId: number; side: "long" | "short"; entry: Price; notional: string; margin: string; reserve: string; maintMarginBps: number; closeFeeBps?: number; borrowBpsPerDay: number; openedAt: string };
 export type ApiMarket = { feedId: number; liqFeeBps: number; maxAgeMs?: number; info: { name: string; group?: string; hours?: string } | null; quote: { price: (Price & { timestampMs: string }) | null } };
 
 const TUSD = 1_000_000;
@@ -45,7 +46,7 @@ export function assess(p: ApiPosition, markets: ApiMarket[], now = Date.now()): 
   const mark = m?.quote.price ? priceOf(m.quote.price) : null;
   const maint = (notional * p.maintMarginBps) / 10_000;
   const borrow = (notional * p.borrowBpsPerDay * Math.max(0, now - Number(p.openedAt))) / 86_400_000 / 10_000;
-  const raw = mark === null ? null : ((p.side === "long" ? mark - entry : entry - mark) / entry) * notional - borrow;
+  const raw = mark === null ? null : Math.min(((p.side === "long" ? mark - entry : entry - mark) / entry) * notional, reserve) - borrow;
   const equity = raw === null ? null : Math.max(0, Math.min(margin + raw, margin + reserve));
   const room = (margin - borrow - maint) / notional;
   const liquidationPrice = p.side === "long" ? entry * (1 - room) : entry * (1 + room);
@@ -53,6 +54,8 @@ export function assess(p: ApiPosition, markets: ApiMarket[], now = Date.now()): 
   const health = equity === null ? 1 : Math.max(0, Math.min(1, (equity - maint) / (margin - maint)));
   const marketOpen = !!m?.quote.price && now - Number(m.quote.price.timestampMs) <= (m.maxAgeMs ?? Infinity);
   const fee = (notional * (m?.liqFeeBps ?? 0)) / 10_000;
+  // the trader's close fee comes out of equity before the liquidator is paid
+  const left = equity === null ? 0 : equity - Math.min((notional * (p.closeFeeBps ?? 0)) / 10_000, equity);
   return {
     ref: p.ref,
     market: m?.info?.name ?? `feed ${p.feedId}`,
@@ -69,7 +72,7 @@ export function assess(p: ApiPosition, markets: ApiMarket[], now = Date.now()): 
     distance: mark === null ? null : round(Math.abs(liquidationPrice - mark) / mark, 4),
     liquidatable,
     marketOpen,
-    feeTusd: round(equity === null ? 0 : Math.min(fee, equity)),
+    feeTusd: round(Math.min(fee, left)),
   };
 }
 
