@@ -174,8 +174,8 @@ tUSD and the LP token PLP are CIP-68 fungible tokens (label 333). Each has a ref
 
 We attacked Praetor before shipping it. Nine AI attacker agents went through the validator and the app, each told to break one thing and bring a working transaction as proof.
 
-- **The validator** was audited with our Cardano port of [Pashov Audit Group's `solidity-auditor`](https://github.com/pashov/skills). Pashov's skill hunts Solidity bugs, so we kept its method (attacker agents, proof or it doesn't count, four judging gates) and rewrote the attacks for eUTxO: double satisfaction, validity windows, datum hijacking, token smuggling.
-- **The app, the API and the MCP sign-in** were audited with [Cloudflare's `security-audit`](https://github.com/cloudflare/security-audit-skill) method: one reviewer per part, following every input to where it's used.
+- <img src="assets/readme/logo-pashov.webp" width="20" height="20" alt=""> **The validator** was audited with our Cardano port of [Pashov Audit Group's `solidity-auditor`](https://github.com/pashov/skills). Pashov's skill hunts Solidity bugs, so we kept its method (attacker agents, proof or it doesn't count, four judging gates) and rewrote the attacks for eUTxO: double satisfaction, validity windows, datum hijacking, token smuggling.
+- <img src="assets/readme/logo-cloudflare.webp" width="20" height="20" alt=""> **The app, the API and the MCP sign-in** were audited with [Cloudflare's `security-audit`](https://github.com/cloudflare/security-audit-skill) method: one reviewer per part, following every input to where it's used.
 
 What they found, and what we did:
 
@@ -228,6 +228,10 @@ docs/         design spec, implementation plan and the security audit
 pitch/        the pitch deck (PDF)
 deployments/  deployed addresses per network
 ```
+
+## License
+
+[Business Source License 1.1](LICENSE). You can read, copy and change the code, and run it on testnets, for research or for an audit. Running it on mainnet, or anywhere it handles real money, needs our permission until 13 December 2029, when it becomes GPL-2.0-or-later. Third-party code keeps its own license (the Pyth parser in `on-chain/lib/pyth_lazer` is Apache-2.0).
 
 ## Team
 
