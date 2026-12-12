@@ -250,6 +250,90 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
   .clocks p{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.hit,.hit path,.clock .arc{transition:none}}
+/* why cardano: four promises, each acted out by a small live scene */
+.whys{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:56px}
+.why{display:flex;flex-direction:column;gap:8px;padding:18px 18px 26px;border-radius:24px;background:rgba(255,255,255,.6);box-shadow:0 12px 34px rgba(31,36,48,.06)}
+.why>strong{font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:14px 8px 0}
+.why>span{font-size:15.5px;line-height:1.55;color:var(--sub);margin:0 8px;max-width:52ch}
+.wv{position:relative;height:230px;border-radius:18px;background:linear-gradient(160deg,#F7F1EC,#ECE4E2);overflow:hidden;display:grid;place-items:center}
+/* 1. locked payout */
+.utxo{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 26px 16px;border-radius:20px;background:#fff;box-shadow:0 18px 40px -20px rgba(31,36,48,.45)}
+.utxo-tag{font-size:12.5px;font-weight:600;color:var(--mgrey);letter-spacing:.01em}
+.stacks{display:flex;gap:26px;align-items:flex-end}
+.stack{display:flex;flex-direction:column;align-items:center;gap:4px}
+.stack b{font-size:18px;font-weight:700;color:var(--ink)}
+.stack em{font-style:normal;font-size:12px;color:var(--muted)}
+.coins{display:flex;flex-direction:column-reverse;align-items:center;height:78px;justify-content:flex-start}
+.coins i{display:block;width:46px;height:12px;margin-top:-3px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#FFE9A8,#E7B53C 60%,#A9761A);box-shadow:0 2px 0 #A9761A;opacity:0;transform:translateY(-40px)}
+.s-m .coins i{background:radial-gradient(circle at 40% 35%,#DCEBFF,#7DA3BB 60%,#4C6165);box-shadow:0 2px 0 #4C6165}
+.why.in .coins i{animation:coin .5s var(--back) both;animation-delay:calc(.4s + var(--c)*.12s)}
+.s-r .coins i{animation-delay:calc(.75s + var(--c)*.12s)!important}
+@keyframes coin{to{opacity:1;transform:none}}
+.seal{position:absolute;right:-14px;top:-14px;width:40px;height:40px;border-radius:50%;background:#12a37c;display:grid;place-items:center;box-shadow:0 10px 20px -8px rgba(18,163,124,.7);transform:scale(0)}
+.seal svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.why.in .seal{animation:pop .45s var(--back) 1.6s both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+/* 2. two trades race for one pool UTxO */
+.rpool{position:absolute;left:62%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 18px 40px -20px rgba(31,36,48,.45)}
+.rpool b{font-size:16px;font-weight:600;color:var(--ink)}
+.rpool em{position:relative;font-style:normal;font-size:14px;font-weight:600;color:var(--harbour);height:18px;width:40px;text-align:center}
+.rpool em span{position:absolute;inset:0}
+.rb{opacity:0}
+.rtx{position:absolute;left:6%;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 8px 18px -10px rgba(31,36,48,.5)}
+.rtx.other{top:24%;background:#fff;color:var(--mgrey)}
+.rtx.you{top:66%;background:var(--ink);color:#fff}
+.rtoast{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:7px 14px;border-radius:999px;background:#fff;color:var(--ink);font-size:13px;font-weight:500;white-space:nowrap;opacity:0;box-shadow:0 10px 22px -12px rgba(31,36,48,.5)}
+.rtoast::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#D9776A;vertical-align:1px}
+.why.in .rtx.other{animation:other 6s var(--eo3) infinite}
+.why.in .rtx.you{animation:you 6s var(--eo3) infinite}
+.why.in .ra{animation:ra 6s steps(1) infinite}
+.why.in .rb{animation:rb 6s steps(1) infinite}
+.why.in .rtoast{animation:toast 6s ease infinite}
+@keyframes other{0%{left:6%;top:24%;opacity:1}22%{left:40%;top:40%;opacity:1}30%,100%{left:40%;top:40%;opacity:0}}
+@keyframes you{0%,18%{left:6%;top:66%;background:var(--ink)}40%{left:36%;top:52%;background:var(--ink)}48%{left:37%;top:52%;background:#D9776A}62%,92%{left:6%;top:66%;background:#D9776A}100%{left:6%;top:66%;background:var(--ink)}}
+@keyframes ra{0%{opacity:1}26%,100%{opacity:0}}
+@keyframes rb{0%{opacity:0}26%,100%{opacity:1}}
+@keyframes toast{0%,46%{opacity:0;transform:translate(-50%,8px)}54%,88%{opacity:1;transform:translate(-50%,0)}96%,100%{opacity:0;transform:translate(-50%,8px)}}
+/* 3. a signed quote lives 2 minutes */
+.wv-time{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 34px;place-items:initial}
+.tq{display:flex;align-items:center;gap:10px;align-self:flex-start;padding:10px 14px;border-radius:14px;background:#fff;box-shadow:0 12px 26px -16px rgba(31,36,48,.5)}
+.tq-name{font-size:15px;font-weight:600;color:var(--ink)}
+.tq-px{font-size:13px;color:var(--muted)}
+.tq-st{position:relative;width:70px;height:22px}
+.tq-st span{position:absolute;inset:0;display:grid;place-items:center;border-radius:999px;font-size:12px;font-weight:600}
+.tq-st .ok{background:#DDF1E9;color:#12805F}
+.tq-st .dead{background:#F6DEDA;color:#B4483D;opacity:0}
+.tl{position:relative;height:16px;border-radius:999px;background:rgba(31,36,48,.07)}
+.tl-win{position:absolute;left:12%;width:56%;top:0;bottom:0;border-radius:999px;background:#BFE6D7}
+.tl-now{position:absolute;top:50%;left:12%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 5px rgba(31,36,48,.12)}
+.tl-lab{position:relative;height:14px;font-size:12px;color:var(--muted)}
+.tl-lab span{position:absolute;transform:translateX(-50%)}
+.tl-lab span:first-child{left:12%}
+.tl-lab span:last-child{left:68%}
+.why.in .tl-now{animation:now 6s linear infinite}
+.why.in .tq-st .ok{animation:okq 6s steps(1) infinite}
+.why.in .tq-st .dead{animation:deadq 6s steps(1) infinite}
+.why.in .tq{animation:grey 6s steps(1) infinite}
+@keyframes now{0%{left:12%}70%{left:68%}90%,100%{left:80%}}
+@keyframes okq{0%{opacity:1}70%,100%{opacity:0}}
+@keyframes deadq{0%{opacity:0}70%,100%{opacity:1}}
+@keyframes grey{0%{filter:none}70%,100%{filter:grayscale(1);opacity:.7}}
+/* 4. sign each transaction, no allowance */
+.wv-sign{gap:12px;align-content:center}
+.pop{display:flex;flex-direction:column;gap:8px;width:250px;padding:16px;border-radius:18px;background:#fff;box-shadow:0 18px 40px -20px rgba(31,36,48,.45)}
+.pop-h{font-size:12px;font-weight:600;color:var(--muted)}
+.pop-t{font-size:15px;font-weight:600;color:var(--ink)}
+.pop-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--sub)}
+.pop-row b{color:var(--ink);font-weight:600}
+.pop-btn{margin-top:4px;padding:8px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;text-align:center}
+.nope{position:relative;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.7);color:var(--muted);font-size:13px;font-weight:500}
+.nope::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:2px;background:#D9776A;transform:scaleX(0);transform-origin:left}
+.why.in .nope::after{animation:strike .5s var(--eo3) 1.2s both}
+.why.in .pop-btn{animation:press 3s ease 1.8s infinite}
+@keyframes strike{to{transform:scaleX(1)}}
+@keyframes press{0%,80%,100%{transform:none;background:var(--ink)}86%{transform:scale(.96);background:#12a37c}}
+@media (max-width:819px){.whys{grid-template-columns:1fr}.wv{height:210px}}
+@media (prefers-reduced-motion:reduce){.why .coins i{opacity:1;transform:none}.why .seal{transform:none}.why *{animation:none!important}}
 .roles{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:52px}
 .role{display:flex;flex-direction:column;gap:8px}
 .role-art{display:block;aspect-ratio:4/3;border-radius:20px;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(31,36,48,.14);margin-bottom:8px}
@@ -402,7 +486,7 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
     <a href="#top" data-go="top" class="cur">Home</a>
     <a href="#problem" data-go="problem">Problem</a>
     <a href="#how" data-go="how">How it works</a>
-    <a href="#markets" data-go="markets">Markets</a>
+    <a href="#why" data-go="why">Why Cardano</a><a href="#markets" data-go="markets">Markets</a>
     <a href="#features" data-go="features">Product</a>
   </div>
   <a class="btn" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
@@ -494,6 +578,60 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
       <li class="r" style="--i:1"><strong>Borrow fee</strong><span>0.05 to 0.08% of the trade, per day</span><em>100% to LPs</em></li>
       <li class="r" style="--i:2"><strong>Liquidation fee</strong><span>1% of size</span><em>100% to the liquidator</em></li>
     </ul>
+  </section>
+
+  <!-- ================= why cardano ================= -->
+  <section class="sec" id="why">
+    <h2 class="h2 r" style="--i:1">Why Cardano? <span class="g">Because the chain keeps our promises.</span></h2>
+    <p class="lead r" style="--i:2">Each promise below is enforced by Cardano itself, not by us being careful.</p>
+    <div class="whys">
+      <article class="why r">
+        <div class="wv wv-lock" aria-hidden="true">
+          <div class="utxo">
+            <span class="utxo-tag">Your trade, its own UTxO</span>
+            <div class="stacks">
+              <div class="stack s-m"><span class="coins"><i style="--c:0"></i><i style="--c:1"></i></span><b>100</b><em>your margin</em></div>
+              <div class="stack s-r"><span class="coins"><i style="--c:0"></i><i style="--c:1"></i><i style="--c:2"></i><i style="--c:3"></i><i style="--c:4"></i></span><b>250</b><em>most you can win</em></div>
+            </div>
+            <span class="seal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          </div>
+        </div>
+        <strong>A winner is always paid.</strong>
+        <span>Your trade is its own UTxO. Your margin and the most you can win are locked in it when you open, and only your trade can spend them.</span>
+      </article>
+      <article class="why r" style="--i:1">
+        <div class="wv wv-race" aria-hidden="true">
+          <span class="rpool"><b>Pool</b><em><span class="ra">#41</span><span class="rb">#42</span></em></span>
+          <span class="rtx other">Another trade</span>
+          <span class="rtx you">Your trade</span>
+          <span class="rtoast">Rejected. You pay nothing. Sign again.</span>
+        </div>
+        <strong>Your terms can&apos;t change after you sign.</strong>
+        <span>Your transaction names the exact pool, price and payouts. If the pool moved first, Cardano rejects it, it costs you nothing, and you sign again.</span>
+      </article>
+      <article class="why r" style="--i:2">
+        <div class="wv wv-time" aria-hidden="true">
+          <div class="tq"><span class="tq-name">Gold</span><span class="tq-px">signed price</span><span class="tq-st"><span class="ok">usable</span><span class="dead">expired</span></span></div>
+          <div class="tl"><span class="tl-win"></span><span class="tl-now"></span></div>
+          <div class="tl-lab"><span>signed</span><span>+2 min</span></div>
+        </div>
+        <strong>A price can&apos;t be old.</strong>
+        <span>Cardano only takes a transaction inside its time window. The contract checks the price against that window, and a signed quote dies after 2 minutes.</span>
+      </article>
+      <article class="why r" style="--i:3">
+        <div class="wv wv-sign" aria-hidden="true">
+          <div class="pop">
+            <span class="pop-h">Your wallet</span>
+            <span class="pop-t">Sign this transaction?</span>
+            <span class="pop-row"><span>Margin for your trade</span><b>100 tUSD</b></span>
+            <span class="pop-btn">Sign</span>
+          </div>
+          <span class="nope">Allow unlimited tUSD spending</span>
+        </div>
+        <strong>No approvals to drain.</strong>
+        <span>tUSD and your position are native Cardano tokens. Nothing moves them without your signature on that exact transaction. Not even your AI agent.</span>
+      </article>
+    </div>
   </section>
 
   <!-- ================= markets ================= -->
