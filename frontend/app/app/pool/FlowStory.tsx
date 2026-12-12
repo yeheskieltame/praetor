@@ -100,16 +100,17 @@ const NAME: Record<Node, string> = { lp: "Liquidity providers", pool: "The pool"
 /** A number that glides to its new value. */
 function Glide(props: { value: number; d?: number }) {
   const [shown, setShown] = useState(props.value);
-  const from = useRef(props.value);
+  // where the number is on screen right now, so a glide cut short by the next step starts from there
+  const at = useRef(props.value);
   useEffect(() => {
-    const a = from.current, b = props.value, t0 = performance.now();
+    const a = at.current, b = props.value, t0 = performance.now();
     if (a === b) return;
     let raf = 0;
     const tick = (now: number) => {
       const k = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - k, 3);
-      setShown(a + (b - a) * e);
+      at.current = a + (b - a) * e;
+      setShown(at.current);
       if (k < 1) raf = requestAnimationFrame(tick);
-      else from.current = b;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
