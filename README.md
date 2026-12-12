@@ -18,7 +18,7 @@
 
 <p align="center"><sub>Built for the Cardano DevX Hackathon 2026 with <a href="https://github.com/input-output-hk/cardano-init"><code>cardano-init</code></a> (Aiken, MeshJS, Yaci DevKit) and IOG's <a href="https://github.com/input-output-hk/contracts-library">ContractsLibrary</a>.</sub></p>
 
-<p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#security"><b>Security</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
+<p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#why-it-has-to-be-cardano"><b>Why Cardano</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#security"><b>Security</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
 
 ---
 
@@ -63,6 +63,18 @@ There's no "USD/coffee pool" because nobody hands over coffee. The markets are s
 - **The worst case is known.** Every trade sets aside its maximum payout when it opens, and open interest per market and side is capped. The most the pool can lose right now is the total set aside, and the Pool page shows it, along with the pool's side of each market.
 
 This is the same model as Ostium (one USDC vault for commodities, forex and indices), Gains Network and GMX's GLP.
+
+## Why it has to be Cardano
+
+Praetor makes five promises to the people who use it. Each one is kept by a feature of Cardano itself, not by our code being careful.
+
+1. **A winner is always paid in full.** Every trade is its own UTxO, holding the trader's margin plus the most the trade can win, set aside when it opens. Only that trade's close or liquidation can spend it. LPs withdrawing, other trades and even the admin can't touch it. On an account-based chain that money would be a number in one shared balance.
+2. **Your terms can't change after you sign.** A Cardano transaction names the exact pool UTxO it spends, the signed price and every output. If someone else's trade lands first, the ledger rejects yours, it costs you nothing, and you sign again at a fresh price. It never runs on different terms than the ones you saw, and the fee in your wallet is the fee you pay.
+3. **A price can't be old, and time can't be bent.** The ledger only includes a transaction inside its validity window. The validator reads that window to check the price is fresh, that the signed quote hasn't expired (2 minutes), and how much borrow fee a trade owes. There's no block timestamp for anyone to nudge.
+4. **Nothing can drain your wallet through an approval.** tUSD, the LP token PLP and every position NFT are native Cardano tokens (with CIP-68 metadata). There's no token contract and no allowance to abuse: each transfer needs your signature in that transaction. Your AI agent signs in with a message from your wallet (CIP-30 and CIP-8), never holds your key, and the validator decides where every payout goes.
+5. **The rules can't change overnight.** Market settings live in IOG's ContractsLibrary Settings and are read as a reference input (CIP-31): trades read them without spending them, so nobody can slip a change into the middle of a trade, and any change waits out a delay. Each trade also keeps the terms it opened with.
+
+And it's the right time: Cardano has no market for food, metals or stocks yet ("hedging inventory" is gap 2.14 in the September 2026 ecosystem audit), and the pieces Praetor needs on mainnet, Pyth Lazer prices and a dollar stablecoin such as USDM or USDCx, are coming to Cardano.
 
 ## Fees and revenue
 
