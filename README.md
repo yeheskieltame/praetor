@@ -5,12 +5,12 @@
 <p align="center"><b>Trade the price of coffee, cocoa, wheat, gold, oil and the S&amp;P 500 on Cardano, using a stablecoin.</b></p>
 
 <p align="center">
-  <a href="https://praetor-fi.vercel.app"><img src="assets/readme/btn-app.svg?v=2" height="48" alt="Open the live app"></a>
-  <a href="pitch/praetor-pitch.pdf"><img src="assets/readme/btn-pitch.svg?v=2" height="48" alt="Read the pitch"></a>
-  <a href="mcp/README.md"><img src="assets/readme/btn-agent.svg?v=2" height="48" alt="Add the AI agent"></a>
+  <a href="https://praetor-fi.vercel.app"><img src="assets/readme/btn-app.svg?v=3" height="48" alt="Open the live app"></a>
+  <a href="pitch/praetor-pitch.pdf"><img src="assets/readme/btn-pitch.svg?v=3" height="48" alt="Read the pitch"></a>
+  <a href="mcp/README.md"><img src="assets/readme/btn-agent.svg?v=3" height="48" alt="Add the AI agent"></a>
 </p>
 
-<p align="center"><img src="assets/readme/built-with.svg?v=2" height="30" alt="Live on preprod · Aiken · MeshJS · Yaci DevKit · ContractsLibrary · CIP-68 tokens"></p>
+<p align="center"><img src="assets/readme/built-with.svg?v=3" height="30" alt="Live on preprod · Aiken · MeshJS · Yaci DevKit · ContractsLibrary · CIP-68 tokens"></p>
 
 <p align="center"><img src="assets/readme/hero.webp" width="100%" alt="Praetor: trade the world from Cardano"></p>
 
