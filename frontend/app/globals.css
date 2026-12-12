@@ -93,9 +93,6 @@ code { font-size: 12px; }
 .spark { width: 64px; height: 24px; flex: none; }
 .ico { width: 22px; height: 22px; border-radius: 50%; flex: none; object-fit: cover; }
 .ico.lg { width: 36px; height: 36px; }
-.lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
-.lamp.on { background: var(--up); box-shadow: 0 0 0 3px var(--up-soft); }
-.lamp.on.delayed { background: #e0a106; box-shadow: 0 0 0 3px #fdf3d6; }
 .up { color: var(--up); }
 .down { color: var(--down); }
 
@@ -103,7 +100,6 @@ code { font-size: 12px; }
 .notice { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 12px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .notice.ok { border-color: #bfe6d8; background: var(--up-soft); }
 .notice.error { border-color: #f6c6c8; background: var(--down-soft); }
-.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* --- layout ---------------------------------------------------------------- */
@@ -161,30 +157,16 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
 .hedge { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
 
 /* --- positions ------------------------------------------------------------- */
-.tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); margin: -8px 0 8px; }
-.tabs button { background: none; border: 0; padding: 10px 14px 12px; font-weight: 700; font-size: 15px; color: var(--ink); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 12px 12px 0 0; }
-.tabs button[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); background: var(--blue-soft); }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: 11px; }
 .empty { color: var(--muted); padding: 24px 0; text-align: center; margin: 0; }
 .scroll { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.table th { text-align: left; font-weight: 600; color: var(--muted); padding: 10px 8px; font-size: 13px; }
-.table td { padding: 14px 8px; border-top: 1px solid var(--line); }
-.table .num { text-align: right; }
 .badge { font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
 .badge.long { color: var(--up); background: var(--up-soft); }
 .badge.short { color: var(--down); background: var(--down-soft); }
 
 /* --- pool ------------------------------------------------------------------ */
-.pool-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.pool-note { font-size: 12px; font-weight: 600; color: var(--blue); }
-.pool-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
-.pool-stats div { display: flex; flex-direction: column; }
 .stat { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
 .label { font-size: 11px; color: var(--muted); }
-.util { margin-top: 12px; }
-.util-bar { height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
-.util-bar span { display: block; height: 100%; background: linear-gradient(90deg, #4da3ff, #2f7cf0); border-radius: 999px; }
 
 .appfooter { margin-top: 48px; padding: 28px 28px 22px; border-radius: 24px; background: var(--canvas, #fff); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 24px 40px; }
 .appfooter-brand { display: flex; gap: 12px; align-items: flex-start; }
@@ -236,12 +218,7 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
   .facts { padding: 14px; margin: 14px 0; font-size: 13px; }
   .btn.cta { padding: 15px; }
 
-  .tabs button { padding: 9px 10px 11px; font-size: 14px; }
-  .table { font-size: 13px; }
-  .table th, .table td { padding: 10px 6px; white-space: nowrap; }
 
-  .pool-head { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .pool-stats { grid-template-columns: 1fr 1fr; }
   .stat { font-size: 20px; }
   .appfooter-links { grid-template-columns: 1fr 1fr; }
 }
@@ -361,3 +338,20 @@ body {
   .mp-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .mp-row .spark { display: none; }
 }
+
+/* a disabled button says why: wrap it in <span class="btn-tip off" data-tip="..." tabIndex={0}> (hover, focus or tap) */
+.btn-tip { position: relative; display: inline-flex; }
+.btn-tip.off { cursor: help; outline: none; }
+.btn-tip.off .btn { pointer-events: none; }
+.btn-tip.off::after {
+  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20;
+  width: max-content; max-width: 260px; padding: 10px 12px; border-radius: 12px;
+  background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 500; line-height: 1.45; text-align: left; white-space: normal;
+  box-shadow: 0 12px 30px rgba(20, 40, 75, 0.16), 0 0 0 1px var(--line);
+  opacity: 0; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease; pointer-events: none;
+}
+.btn-tip.off:hover::after, .btn-tip.off:focus::after, .btn-tip.off:focus-within::after { opacity: 1; transform: none; }
+@media (max-width: 900px) { .btn-tip.off::after { right: auto; left: 0; } }
+.btn-tip.start::after { right: auto; left: 0; }
+.btn-tip.block { display: flex; width: 100%; }
+.btn-tip.block > .btn { flex: 1; }

@@ -20,7 +20,7 @@ import {
   signPrice,
 } from "praetor-off-chain/node";
 
-export const NETWORK = "preprod" as const;
+const NETWORK = "preprod" as const;
 
 function env(name: string): string {
   const v = (process.env[name] ?? "").trim();
@@ -61,7 +61,7 @@ const PENDING_MS = 5 * 60_000;
 const pending = new Map<string, number>(); // "txHash#index" -> expiry
 const builtInputs = new Map<string, string[]>(); // built tx hash -> its inputs
 
-export function isPending(ref: string): boolean {
+function isPending(ref: string): boolean {
   const until = pending.get(ref);
   if (until === undefined) return false;
   if (Date.now() > until) {
@@ -167,7 +167,7 @@ export function json(data: unknown, init?: ResponseInit) {
 }
 
 /** Turn ledger / provider errors into one sentence a person can act on. */
-export function friendlyError(e: unknown): string {
+function friendlyError(e: unknown): string {
   const raw = e instanceof Error ? `${e.message} ${JSON.stringify((e as Error & { cause?: unknown }).cause ?? "")}` : String(e);
   if (/All inputs are spent|BadInputsUTxO|already been included/.test(raw)) {
     return "Your previous transaction is still being confirmed. Wait about 20 seconds and try again.";

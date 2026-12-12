@@ -7,7 +7,7 @@ import { GROUPS } from "@/lib/markets";
 import { isOpen, type Market, money, pct, priceOf } from "./shared";
 
 /** Tiny area sparkline of the last 24 h. */
-export function Spark(props: { values: number[]; up: boolean }) {
+function Spark(props: { values: number[]; up: boolean }) {
   const v = props.values;
   if (v.length < 2) return <svg className="spark" viewBox="0 0 64 24" aria-hidden />;
   const lo = Math.min(...v);

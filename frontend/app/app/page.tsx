@@ -9,7 +9,7 @@ import { artOf, GROUPS } from "@/lib/markets";
 import { MarketPicker } from "./MarketPicker";
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
-import { api, isOpen, money, pct, priceOf, tusd } from "./shared";
+import { api, isOpen, money, pct, priceOf, tusd, WAIT_WHY, Why } from "./shared";
 
 // The chart touches the DOM and canvas: client only.
 const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false, loading: () => <div className="chart-canvas" /> });
@@ -169,6 +169,20 @@ export default function TradeApp() {
                   <dt>Borrow fee</dt><dd>{money(preview.borrowPerDay)} tUSD / day</dd>
                 </dl>
               )}
+              <Why
+                block
+                why={
+                  !isOpen(selected)
+                    ? selected.info?.hours === "Exchange hours"
+                      ? `${selected.info?.name ?? "This market"} is closed right now. It trades in exchange hours, so you can open a trade when it reopens.`
+                      : `${selected.info?.name ?? "This market"} has no fresh price right now. Try again in a minute.`
+                    : !selected.enabled
+                      ? "This market is paused in Settings, so no new trades can open."
+                      : locked
+                        ? WAIT_WHY
+                        : null
+                }
+              >
               <button
                 className={`btn cta ${side} ${isOpen(selected) ? "" : "closed"}`}
                 disabled={locked || !isOpen(selected) || !selected.enabled}
@@ -182,6 +196,7 @@ export default function TradeApp() {
                       ? "Market closed"
                       : `${side === "long" ? "Long" : "Short"} ${selected.info?.name ?? ""}`}
               </button>
+              </Why>
               {mine.length > 0 && (
                 <Link className="open-link" href="/app/dashboard">
                   {mine.length} open position{mine.length > 1 ? "s" : ""} · manage in Dashboard →

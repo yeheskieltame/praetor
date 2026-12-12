@@ -17,7 +17,7 @@ const key = () => {
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const mac = (body: string) => createHmac("sha256", key()).update(body).digest("base64url");
 
-export type Kind = "client" | "code" | "access" | "refresh";
+type Kind = "client" | "code" | "access" | "refresh";
 
 export function seal(kind: Kind, payload: Record<string, unknown>, ttlSec: number): string {
   const body = b64(JSON.stringify({ ...payload, k: kind, exp: Math.floor(Date.now() / 1000) + ttlSec }));

@@ -17,7 +17,7 @@ const EXPLORER = "https://preprod.cardanoscan.io/transaction/";
 const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 
 /** Wallet and node errors, said the way a person would. */
-export function friendly(text = ""): string {
+function friendly(text = ""): string {
   const missing = text.match(/(\d+) lovelace are missing/);
   if (missing) return `Your wallet needs about ${(Number(missing[1]) / 1e6).toFixed(1)} more test ADA for this. Grab some from the Cardano faucet and try again.`;
   if (/declin|reject|cancel/i.test(text)) return "You cancelled it in your wallet. Nothing was sent.";

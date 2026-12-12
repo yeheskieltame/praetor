@@ -10,7 +10,7 @@ import { artOf } from "@/lib/markets";
 import { safety } from "../dashboard/Positions";
 import { Meter } from "../dashboard/viz";
 import { useApp } from "../provider";
-import { isOpen, money } from "../shared";
+import { isOpen, money, WAIT_WHY, Why } from "../shared";
 
 const KEEPER = "just -f off-chain/Justfile keeper 30";
 const PROMPT = "Run as a Praetor liquidator: check every minute and liquidate what qualifies.";
@@ -123,14 +123,14 @@ export default function Liquidate() {
                         : !wallet
                           ? "Connect a wallet to liquidate."
                           : locked
-                            ? "Wait for your last transaction to confirm first."
+                            ? WAIT_WHY
                             : null;
                     return (
-                      <span className={`btn-tip${why ? " off" : ""}`} data-tip={why ?? undefined} tabIndex={why ? 0 : undefined} aria-label={why ?? undefined}>
+                      <Why why={why}>
                         <button className="btn primary sm" disabled={!!why} onClick={() => run("Liquidation", { action: "liquidate", ref: p.ref })}>
                           Liquidate
                         </button>
-                      </span>
+                      </Why>
                     );
                   })()}
                 </li>
