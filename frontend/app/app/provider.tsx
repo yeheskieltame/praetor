@@ -254,7 +254,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
               <span>Project</span>
               <a href="/">Home</a>
               <a href="/#how">How it works</a>
+              <a href="/#why">Why Cardano</a>
               <a href="/#markets">Markets</a>
+              <a href="/#security">Security</a>
             </div>
             <div>
               <span>On-chain</span>
