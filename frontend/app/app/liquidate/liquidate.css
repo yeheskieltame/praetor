@@ -39,17 +39,3 @@
   .liq-stats > div { padding: 0 14px; }
   .liq-list > li.ready { margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
 }
-
-/* why a Liquidate button is off: a bubble on hover, keyboard focus or tap */
-.btn-tip { position: relative; display: inline-flex; }
-.btn-tip.off { cursor: help; outline: none; }
-.btn-tip.off .btn { pointer-events: none; }
-.btn-tip.off::after {
-  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20;
-  width: max-content; max-width: 260px; padding: 10px 12px; border-radius: 12px;
-  background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 500; line-height: 1.45; text-align: left; white-space: normal;
-  box-shadow: 0 12px 30px rgba(20, 40, 75, 0.16), 0 0 0 1px var(--line);
-  opacity: 0; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease; pointer-events: none;
-}
-.btn-tip.off:hover::after, .btn-tip.off:focus::after, .btn-tip.off:focus-within::after { opacity: 1; transform: none; }
-@media (max-width: 900px) { .btn-tip.off::after { right: auto; left: 0; } }

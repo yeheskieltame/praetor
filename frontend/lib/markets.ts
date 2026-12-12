@@ -1,6 +1,6 @@
 // What a person sees for each Pyth Lazer feed id listed in the Praetor config.
 
-export type Group = "Food" | "Energy & metals" | "Indices" | "Crypto";
+type Group = "Food" | "Energy & metals" | "Indices" | "Crypto";
 
 export type MarketInfo = {
   name: string;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { api } from "../shared";
+import { api, Why } from "../shared";
 import { signed } from "./Portfolio";
 
 type Item = { txHash: string; time: number; praetor: boolean; stable: number; ada: number };
@@ -39,9 +39,13 @@ export function Activity(props: { address: string }) {
       <div className="section-head">
         <h2>Activity</h2>
         <div className="pager">
-          <button className="btn ghost sm" disabled={page === 1} onClick={() => setPage((p) => p - 1)} aria-label="Newer">‹ Newer</button>
+          <Why start why={page === 1 ? "You're on the newest page." : null}>
+            <button className="btn ghost sm" disabled={page === 1} onClick={() => setPage((p) => p - 1)} aria-label="Newer">‹ Newer</button>
+          </Why>
           <span className="muted small">Page {page}</span>
-          <button className="btn ghost sm" disabled={!data?.more} onClick={() => setPage((p) => p + 1)} aria-label="Older">Older ›</button>
+          <Why why={!data?.more ? (data ? "There are no older transactions." : "Still loading your activity.") : null}>
+            <button className="btn ghost sm" disabled={!data?.more} onClick={() => setPage((p) => p + 1)} aria-label="Older">Older ›</button>
+          </Why>
         </div>
       </div>
       {data === null ? (

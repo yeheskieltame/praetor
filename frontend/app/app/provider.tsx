@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-import { api, money, type State, tusd, WalletIcon } from "./shared";
+import { api, money, type State, tusd, WAIT_WHY, WalletIcon, Why } from "./shared";
 import { type Toast, TxToast } from "./TxToast";
 
 type Cip30 = { signTx(tx: string, partial?: boolean): Promise<string>; getChangeAddress(): Promise<string>; signData(address: string, payload: string): Promise<{ signature: string; key: string }> };
@@ -196,10 +196,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           </nav>
           <div className="appbar-right">
             <span className="pill">Preprod</span>
-            <button className="btn ghost" onClick={faucet} disabled={locked}>
-              <span className="lg-only">Get test tUSD</span>
-              <span className="sm-only">Faucet</span>
-            </button>
+            <Why why={locked ? WAIT_WHY : null}>
+              <button className="btn ghost" onClick={faucet} disabled={locked}>
+                <span className="lg-only">Get test tUSD</span>
+                <span className="sm-only">Faucet</span>
+              </button>
+            </Why>
             {wallet ? (
               <span className="wallet-chip" title={wallet.address}>
                 <WalletIcon />

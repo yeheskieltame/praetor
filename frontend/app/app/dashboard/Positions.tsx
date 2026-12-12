@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { artOf } from "@/lib/markets";
 
-import { type Market, money, type Position, positionPnl } from "../shared";
+import { type Market, money, type Position, positionPnl, WAIT_WHY, Why } from "../shared";
 import { signed } from "./Portfolio";
 import { Meter, type Tone } from "./viz";
 
@@ -73,7 +73,9 @@ export function Positions(props: { positions: Position[]; markets: Market[]; loc
                   </span>
                   <Meter value={s.health} tone={s.tone} name={`${info?.name ?? "Position"} margin left before liquidation`} />
                 </div>
-                <button className="btn ghost sm" disabled={props.locked} onClick={() => props.onClose(p.ref)}>Close</button>
+                <Why why={props.locked ? WAIT_WHY : null}>
+                  <button className="btn ghost sm" disabled={props.locked} onClick={() => props.onClose(p.ref)}>Close</button>
+                </Why>
               </li>
             );
           })}

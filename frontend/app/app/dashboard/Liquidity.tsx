@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { money } from "../shared";
+import { money, WAIT_WHY, Why } from "../shared";
 import { signed } from "./Portfolio";
 import { Meter } from "./viz";
 
@@ -36,6 +36,7 @@ export function Liquidity(props: { shares: number; value: number; poolValue: num
           <input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={mode === "deposit" ? "tUSD to deposit" : "PLP to withdraw"} />
           <span className="unit">{mode === "deposit" ? "tUSD" : "PLP"}</span>
         </div>
+        <Why block why={props.locked ? WAIT_WHY : null}>
         <button
           className="btn primary block"
           disabled={props.locked}
@@ -43,6 +44,7 @@ export function Liquidity(props: { shares: number; value: number; poolValue: num
         >
           {mode === "deposit" ? "Deposit tUSD" : "Withdraw PLP"}
         </button>
+        </Why>
         <p className="muted small">The pool takes the other side of every trade: it earns fees and traders&apos; losses, and pays their gains.</p>
       </div>
     </section>

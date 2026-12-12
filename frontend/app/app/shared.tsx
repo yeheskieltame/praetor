@@ -1,4 +1,6 @@
 // Types, formatting helpers and components shared by the Trade and Dashboard pages.
+import type { ReactNode } from "react";
+
 import type { MarketInfo } from "@/lib/markets";
 
 // API shapes (bigints arrive as strings)
@@ -49,7 +51,7 @@ export type State = {
   wallet: { address: string; lovelace: string; stable: string; shares: string; owner: string } | null;
 };
 
-export const TUSD = 1_000_000;
+const TUSD = 1_000_000;
 export const tusd = (s: string | number) => Number(s) / TUSD;
 export const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
@@ -60,7 +62,7 @@ export function isOpen(m: Pick<Market, "quote" | "maxAgeMs">) {
 }
 
 /** Borrow fee accrued so far (tUSD), rounded up like the validator. */
-export function borrowSoFar(p: Position, now = Date.now()) {
+function borrowSoFar(p: Position, now = Date.now()) {
   const days = Math.max(0, now - Number(p.openedAt)) / 86_400_000;
   return (tusd(p.notional) * p.borrowBpsPerDay * days) / 10_000;
 }
@@ -94,48 +96,18 @@ export const WalletIcon = () => (
   </svg>
 );
 
-export function PositionsTable(props: { positions: Position[]; markets: Market[]; locked: boolean; mode: "own" | "others"; onAction: (ref: string) => void }) {
-  if (!props.positions.length) {
-    return <p className="empty">{props.mode === "own" ? "No open trades yet. Pick a market and open one." : "No other open positions."}</p>;
-  }
+
+export const WAIT_WHY = "Wait for your last transaction to confirm first.";
+
+/**
+ * Wraps a button that can be off. When `why` is set the button is disabled and the reason shows on
+ * hover, keyboard focus or tap, so nobody is left wondering why it won't click.
+ */
+export function Why(props: { why: string | null | undefined; children: ReactNode; block?: boolean; start?: boolean }) {
+  const off = !!props.why;
   return (
-    <div className="scroll">
-      <table className="table">
-        <thead>
-          <tr><th>Market</th><th>Side</th><th className="num">Size</th><th className="num">Entry</th><th className="num">Mark</th><th className="num">PnL</th><th /></tr>
-        </thead>
-        <tbody>
-          {props.positions.map((p) => {
-            const { market: m, entry, now, notional, margin, pnl, liquidatable } = positionPnl(p, props.markets);
-            const d = m?.info?.digits ?? 2;
-            return (
-              <tr key={p.ref}>
-                <td>
-                  <span className="cell-market">
-                    {m?.info && <img className="ico" src={m.info.icon} alt="" width={22} height={22} />}
-                    <strong>{m?.info?.name ?? p.feedId}</strong>
-                  </span>
-                </td>
-                <td><span className={`badge ${p.side}`}>{p.side === "long" ? "Long" : "Short"}</span></td>
-                <td className="num">{money(notional)}</td>
-                <td className="num">{money(entry, d)}</td>
-                <td className="num">{now === null ? "n/a" : money(now, d)}</td>
-                <td className={`num ${pnl !== null && pnl >= 0 ? "up" : "down"}`}>
-                  {pnl === null ? "n/a" : `${pnl >= 0 ? "+" : ""}${money(pnl)}`}
-                  {pnl !== null && <span className="muted small"> {((pnl / margin) * 100).toFixed(0)}%</span>}
-                </td>
-                <td className="num">
-                  {props.mode === "own" ? (
-                    <button className="btn ghost sm" disabled={props.locked} onClick={() => props.onAction(p.ref)}>Close</button>
-                  ) : liquidatable ? (
-                    <button className="btn ghost sm" disabled={props.locked} onClick={() => props.onAction(p.ref)}>Liquidate</button>
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <span className={`btn-tip${props.block ? " block" : ""}${props.start ? " start" : ""}${off ? " off" : ""}`} data-tip={props.why ?? undefined} tabIndex={off ? 0 : undefined}>
+      {props.children}
+    </span>
   );
 }

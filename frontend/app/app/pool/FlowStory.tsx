@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { money } from "../shared";
+import { money, Why } from "../shared";
 
 // One coffee trade, step by step: coins fly between the four roles and every balance
 // updates. Numbers follow the real coffee market (3x, 100 tUSD margin, 0.15% fees,
@@ -218,7 +218,9 @@ export function FlowStory() {
             </div>
           )}
           <div className="fs-nav">
-            <button className="btn ghost" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>Back</button>
+            <Why start why={i === 0 ? "This is the first step. Press Next to follow the coffee trade." : null}>
+              <button className="btn ghost" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>Back</button>
+            </Why>
             {i < steps.length - 1 ? (
               <button className="btn primary" onClick={() => setI(i + 1)}>Next</button>
             ) : (
