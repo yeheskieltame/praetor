@@ -240,7 +240,10 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
 .clock figcaption{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--muted);line-height:1.2}
 .clock figcaption b{font-size:16px;font-weight:600;color:var(--ink)}
 .clocks p{font-size:15px;line-height:1.5;color:var(--sub);margin:0;max-width:34ch}
-.audit-how{font-size:15px;line-height:1.55;color:var(--sub);margin-top:26px;max-width:52ch}
+.auditors{display:flex;flex-direction:column;gap:12px;margin-top:30px}
+.auditor{display:flex;align-items:center;gap:14px;margin:0;font-size:15px;line-height:1.4;color:var(--sub)}
+.auditor img{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#fff;border:3px solid #fff;box-shadow:0 10px 24px -12px rgba(31,36,48,.45);flex:none}
+.auditor b{display:block;font-size:16px;font-weight:600;color:var(--ink)}
 @media (max-width:819px){
   .audit-grid{grid-template-columns:1fr;gap:34px}
   .clocks{grid-template-columns:auto auto;justify-content:start}
@@ -574,7 +577,10 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
           <figure class="clock"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="trk" cx="32" cy="32" r="26"/><circle class="arc now" cx="32" cy="32" r="26" style="--to:152.5"/></svg><figcaption><b>2 min</b>now</figcaption></figure>
           <p>How long a signed price stayed usable. A trader could hold one and use it only once the market moved their way. That was the worst hole, and the contract now rejects a price after 2 minutes.</p>
         </div>
-        <p class="audit-how">The contract was checked with Pashov Audit Group&apos;s method, rebuilt for Cardano, and the app with Cloudflare&apos;s. Every fix ships with a test that fails on the old code, and the contract is live as v6.</p>
+        <div class="auditors">
+          <p class="auditor"><img src="/landing/logo-cloudflare.webp" alt="Cloudflare" width="52" height="52" loading="lazy"><span><b>Cloudflare</b> security-audit, on the app</span></p>
+          <p class="auditor"><img src="/landing/logo-pashov.webp" alt="Pashov Audit Group" width="52" height="52" loading="lazy"><span><b>Pashov Audit Group</b> auditor skills, rebuilt for Cardano, on the contract</span></p>
+        </div>
       </div>
     </div>
   </section>
