@@ -204,3 +204,50 @@ An audit (see `docs/security/AUDIT.md`) found three validator issues; v6 fixes t
   min-ADA the trader locked at open.
 - `valid_market` also requires `max_leverage × maint_margin_bps < 10000`, so a max-leverage
   position never opens already liquidatable.
+
+## 15. Markets never sleep: pricing after hours, v7 (added 2026-12-13)
+
+Food, oil and the indices trade on exchanges that close at night and on weekends. Before v7 a closed
+market froze: no opens, no closes. v7 keeps them open around the clock, borrowing the idea behind
+trade.xyz's internal pricing and discovery bounds: while the exchange is shut, the pool itself sets
+the price.
+
+- **The quote says when the exchange is closed.** `SignedPrice` gains `closed: Bool`, covered by the
+  signature (message prefix `PRAETOR4`, one byte after the expiry). The signer sets it when the
+  source's last price is older than the feed's live limit. A 24/7 feed (crypto, gold) never gets a
+  closed quote: if its source stalls, the signer refuses. A closed quote keeps the source's own
+  timestamp (the last close), so the validator skips the staleness check for it but still bounds the
+  validity window, the expiry and the single-use nonce.
+- **Price = last close moved by the pool's skew, measured from an anchor.** Each market's open
+  interest entry carries `anchor`: the skew (`long OI − short OI`) after the last trade on a live
+  price. Live opens, closes and liquidations reset it; after-hours trades leave it alone. With the
+  skew before the trade (`s0`) and after it (`s1`), `band = min(1 / max_leverage, 10%)` and
+  `D = 2 × max_oi`: `price = close × (1 + band × (s0 + s1 − 2 × anchor) / D)`. Buys (open long,
+  close short) round up, sells round down.
+- **The skew stays within `max_oi` of the anchor.** An after-hours trade that would take
+  `|s − anchor|` past `max_oi` is refused until the reopen. Without this the formula needed a clamp,
+  and a large trade across the clamp's edge was priced at the flat end for its whole size (found in
+  the second review). Inside the bound the curve is one straight line, and the price never leaves
+  `close × (1 ± band)`, the same bound trade.xyz uses for discovery.
+- **Why the anchor.** Without it, a long opened at the live close just before the exchange shuts
+  moves the skew for free, and closing it after hours pays it the premium it created (found in
+  review: 47,750 tUSD per close on a 500k coffee long). Measured from the anchor, that close sells
+  below the close instead: the position pays for its own impact.
+- **Safer limits while closed.** Leverage is capped at half the market's maximum (at least 1×). The
+  open and close fees are `max(2 × fee, band² / 3)`: 34 bps at the 10% band. PnL is measured on
+  notional, so the order of trades along the curve, mixed with closing them live at the reopen,
+  still leaves an edge. A random search over trade sequences (up to 20 legs, live and after-hours,
+  live fee 0) found profit up to 15 bps of the fee and none from about `band² / 4` per side; at a
+  20% band it needed over 70 bps, which is why the band stops at 10%. No new Settings fields: all
+  of it derives from the market.
+- **No liquidations while closed.** A trader is never liquidated on a price the real market did not
+  trade. Liquidations resume with the first live price, and then use it.
+- **The pool cannot owe more than it holds.** Payouts are still clamped to margin plus reserve, so a
+  gap at the reopen costs LPs at most what the reserve already set aside.
+
+Tests: Aiken positive cases (open and close priced by skew, a live-opened long paying its impact)
+and attacks (opening at the bare close, the single fee, full leverage, collecting your own skew,
+resetting or skipping the anchor, a skew past `max_oi` from the anchor, liquidating while closed,
+flipping the closed flag, an expired or unbounded closed quote). Mutation checks: dropping the
+anchor, the re-anchoring or the `max_oi` bound makes those tests fail. The TypeScript mirror is checked against the same numbers; the devnet run trades after hours
+and replays the anchor attack, which now loses money.

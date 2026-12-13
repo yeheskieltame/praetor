@@ -13,6 +13,8 @@ export type Market = {
   closeFeeBps: number;
   liqFeeBps: number;
   maxGainBps: number;
+  /** Open interest cap per side, base units. */
+  maxOi: string;
   borrowBpsPerDay: number;
   enabled: boolean;
   /** Quoted from ~10 min delayed public data until Pyth Lazer (testnet only). */
@@ -39,7 +41,7 @@ export type Position = {
   /** POSIX ms */
   openedAt: string;
 };
-export type OpenInterest = { feedId: number; long: string; short: string };
+export type OpenInterest = { feedId: number; long: string; short: string; anchor: string };
 export type State = {
   poolAddress: string;
   oracle: "signed" | "pyth";
@@ -57,8 +59,44 @@ export const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFr
 export const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
 export const pct = (x: number | null) => (x === null ? "n/a" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
 /** A market is open while its latest source price is young enough for the signer. */
-export function isOpen(m: Pick<Market, "quote" | "maxAgeMs">) {
-  return !!m.quote.price && Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000);
+/**
+ * live: a fresh price. closed: the exchange is shut (after hours, weekends): still tradable, priced on chain
+ * from the pool's long/short skew around the last close (spec §15). down: a 24/7 source stalled, not tradable.
+ */
+export function session(m: Pick<Market, "quote" | "maxAgeMs" | "info">): "live" | "closed" | "down" {
+  if (!m.quote.price) return "down";
+  if (Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000)) return "live";
+  return m.info?.hours === "Exchange hours" ? "closed" : "down";
+}
+/** A live price: what liquidations need. */
+export const isOpen = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) === "live";
+/** Open or after hours: a trade can open or close now. */
+export const isTradable = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) !== "down";
+
+const skewBand = (maxLeverage: number) => Math.min(1 / maxLeverage, 0.1);
+
+/** Fee while the exchange is closed: twice the market's, never under band^2 / 3 (math.closed_fee_bps). */
+export const closedFeeBps = (feeBps: number, maxLeverage: number) =>
+  Math.max(2 * feeBps, Math.ceil((skewBand(maxLeverage) * 10_000) ** 2 / 30_000));
+
+/** Leverage cap while the exchange is closed: half, at least 1x (as the validator checks). */
+export const closedLeverage = (maxLeverage: number) => Math.max(1, Math.floor(maxLeverage / 2));
+
+/**
+ * Price a trade gets while the exchange is closed: the last close moved by the pool's skew, averaged over the
+ * skew before and after this trade (preview of math.skew_price; the builder computes the exact figure).
+ */
+export function afterHoursPrice(m: Pick<Market, "feedId" | "maxLeverage" | "maxOi">, oi: OpenInterest[], close: number, side: "long" | "short", notional: number) {
+  const e = oi.find((x) => x.feedId === m.feedId);
+  const s0 = e ? tusd(e.long) - tusd(e.short) : 0;
+  const s1 = s0 + (side === "long" ? notional : -notional);
+  const anchor = e ? tusd(e.anchor) : 0;
+  const maxOi = tusd(m.maxOi);
+  const band = skewBand(m.maxLeverage);
+  const s = s0 + s1 - 2 * anchor;
+  // the validator refuses a trade that takes the skew more than max_oi from the anchor
+  const tooFar = Math.abs(s1 - anchor) > maxOi;
+  return { price: close * (1 + (band * s) / (2 * maxOi)), premium: (band * s) / (2 * maxOi), tooFar };
 }
 
 /** Borrow fee accrued so far (tUSD), rounded up like the validator. */
@@ -85,7 +123,9 @@ export function positionPnl(p: Position, markets: Market[]) {
   if (now === null) return { market: m, entry, now, notional, margin, borrow, pnl: null as number | null, liquidatable: false };
   const raw = Math.min(((p.side === "long" ? now - entry : entry - now) / entry) * notional, tusd(p.reserve)) - borrow;
   const pnl = Math.max(-margin, raw);
-  return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: margin + raw <= (notional * p.maintMarginBps) / 10_000 };
+  // after hours nobody is liquidated (the validator refuses), so only a live price can make a trade liquidatable
+  const live = !!m && session(m) === "live";
+  return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: live && margin + raw <= (notional * p.maintMarginBps) / 10_000 };
 }
 
 export const WalletIcon = () => (

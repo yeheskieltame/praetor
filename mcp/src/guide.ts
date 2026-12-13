@@ -27,7 +27,7 @@ Each trade has a margin, a size (margin times leverage) and a maintenance margin
 - **Indices and oil** (S&P 500, Nasdaq 100, crude oil) follow their exchange hours.
 - **Food** (coffee, cocoa, wheat, live cattle) uses exchange prices that arrive about 20 minutes late and are marked "Delayed". These markets close at night and over the weekend.
 
-A market is open only while its price is fresh. When a market is closed, nothing on it can be opened, closed or liquidated: the trade waits until the market opens again. \`praetor_watchlist\` marks this as \`marketOpen\`. Do not keep retrying a closed market.
+A market is open while its price is fresh. When its exchange is closed (nights, weekends), traders can still open and close: the price is the last close, moved by the pool's balance of longs and shorts. Liquidations are different: they wait for the next live price, so nobody is liquidated on a price the real market never traded. \`praetor_watchlist\` marks this as \`marketOpen\`. Do not keep retrying a liquidation on a closed market.
 
 ## How to work
 

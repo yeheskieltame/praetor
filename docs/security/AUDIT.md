@@ -128,6 +128,27 @@ With no secret configured, OAuth tokens were signed with a constant anyone could
 
 `/api/tx` rejects a leverage that isn't a whole number from 1 (the validator also enforces it), and the CLI keeper logs and carries on when one read fails instead of exiting.
 
+## v7 after-hours pricing
+
+v7 lets food, oil and the indices trade while their exchange is closed: the price is the last close moved by the pool's long/short skew (spec §15). Before it went to preprod, one attacker agent went at the new code in three rounds, each with scratch Aiken tests as proof.
+
+### V7-01 · A live open could cash in its own skew after hours (High) · fixed
+
+**Before:** the after-hours price counted all open interest, including positions opened at the plain live price. Open a 500k coffee long at the live close just before the exchange shuts, close it after hours, and the close sells at the close plus half the band: about 47,750 tUSD from LPs, every time the exchange closes.
+**After:** each market's open interest carries an `anchor`, the skew after the last live trade. After-hours prices move from the anchor, so that close now sells below the close and the long pays for its own impact. Tests: `closed_close_of_a_live_open_collecting_its_own_skew_fails`, `closed_close_of_a_live_open_pays_its_impact_ok`, `live_open_without_re_anchoring_fails`; removing the anchor makes them fail.
+
+### V7-02 · A big trade across the clamp edge got a mispriced fill (High) · fixed
+
+**Before:** with the anchor, the skew could move up to twice `max_oi` from it, and the formula clamped. A trade whose midpoint sat at the clamp edge was priced at the flat end for its whole size, worth about 4% of `max_oi` per closure.
+**After:** an after-hours trade that would take the skew more than `max_oi` from the anchor waits for the reopen, so the price is always one straight line. Tests: `skew_price_past_max_oi_from_the_anchor_fails`, `skew_price_start_past_max_oi_fails`; removing the bound makes them fail.
+
+### V7-03 · Trade order still left an edge at a 20% band (Medium) · fixed
+
+**Before:** PnL is measured on notional, so the order of trades along the curve can earn a little. With the band at 20%, a random search over trade sequences found it beating fees below about 70 bps per side.
+**After:** the band stops at 10% and the after-hours fee is at least `band² / 3` (34 bps). The same search finds no profitable sequence, and the reviewer's own estimate for the worst ordering came to 0.17% against 0.68% in fees.
+
+**Round three** found nothing exploitable. What it confirmed: a tiny live trade can't fake the anchor, a market with no entry starts at zero, the price never drops below 0.9× the close, rounding still goes against the trader, and the new bound only delays a trade to the reopen. Someone can pay about 5% impact plus fees to hold other closes until then, which we list as a known limit.
+
 ## Known limits we're keeping for now
 
 - **PR-06 · LP pricing at book value.** PLP is valued at free + reserved and ignores open trades. Someone can deposit just before liquidating a losing trade and withdraw right after, taking most of what the existing LPs earned from it. It's in the README's known limits. The fix is a mark-to-market NAV or a delay on LP exits, and both need more than one pool transaction per block, so they come with the batcher.

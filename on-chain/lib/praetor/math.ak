@@ -87,6 +87,54 @@ pub fn settle_liquidation(
   )
 }
 
+/// Price of a trade while the market's exchange is closed (spec §15). There is
+/// no live price, so the pool's own long/short skew moves the last close: the
+/// trade moves the skew from `s0` to `s1`, and pays the average of the two,
+/// measured from the skew at the last live trade (`anchor`). A skew `max_oi`
+/// from the anchor moves the price by the band (1/max leverage, at most 10%);
+/// a trade that would go past that waits for the exchange to reopen, so the
+/// curve stays a straight line. `buy` rounds up, a sale rounds down, never in
+/// the trader's favour. Four more decimals keep small prices exact.
+pub fn skew_price(
+  close: Price,
+  s0: Int,
+  s1: Int,
+  anchor: Int,
+  max_leverage: Int,
+  max_oi: Int,
+  buy: Bool,
+) -> Price {
+  expect and {
+      math.abs(s0 - anchor) <= max_oi,
+      math.abs(s1 - anchor) <= max_oi,
+    }
+  let band = skew_band(max_leverage)
+  let d = 2 * max_oi * 10_000
+  let num = close.mantissa * 10_000 * ( d + band * ( s0 + s1 - 2 * anchor ) )
+  let m =
+    if buy {
+      ( num + d - 1 ) / d
+    } else {
+      num / d
+    }
+  Price { mantissa: m, expo: close.expo - 4 }
+}
+
+/// How far the skew can move a closed market's price, in bps: one
+/// max-leverage step, at most 10%.
+pub fn skew_band(max_leverage: Int) -> Int {
+  math.min(10_000 / max_leverage, 1_000)
+}
+
+/// Open or close fee while the exchange is closed: twice the market's fee, and
+/// never under band^2 / 3. PnL is measured on notional, so the order of trades
+/// along the curve (and closing them live at the reopen) leaves an edge; in
+/// simulation it disappears at about band^2 / 4 per side (spec §15).
+pub fn closed_fee_bps(fee_bps: Int, max_leverage: Int) -> Int {
+  let band = skew_band(max_leverage)
+  math.max(2 * fee_bps, ( band * band + 29_999 ) / 30_000)
+}
+
 /// LP shares minted for a deposit of `amount` into a pool worth `nav`.
 pub fn shares_for_deposit(amount: Int, shares: Int, nav: Int) -> Int {
   if shares == 0 {
@@ -181,6 +229,49 @@ test self_liquidation_pays_like_close() {
   to_trader + to_liquidator == close_trader
 }
 
+test skew_price_flat_pool_is_the_close() {
+  skew_price(Price(400000, -2), 0, 0, 0, 10, 1_000, True) == Price(4_000_000_000, -6)
+}
+
+test skew_price_longs_pay_a_premium() {
+  // band 10% (10x); skew 0 -> 500 of max 1000: average 250, so +2.5%
+  skew_price(Price(400000, -2), 0, 500, 0, 10, 1_000, True) == Price(4_100_000_000, -6)
+}
+
+test skew_price_shorts_sell_at_a_discount() {
+  skew_price(Price(400000, -2), 0, -500, 0, 10, 1_000, False) == Price(3_900_000_000, -6)
+}
+
+test skew_price_round_trip_has_no_edge() {
+  // opening then closing the same size at the same moment: bought at 2.5% up,
+  // sold back at 2.5% up, so nothing is left but the fees
+  let opened = skew_price(Price(400000, -2), 0, 500, 0, 10, 1_000, True)
+  let closed = skew_price(Price(400000, -2), 500, 0, 0, 10, 1_000, False)
+  opened == closed
+}
+
+test skew_price_rounds_against_the_trader() {
+  // 3 x (1 + 0.1 x 1/14) = 3.0214285...: a buyer pays 3.0215, a seller gets 3.0214
+  let up = skew_price(Price(3, 0), 0, 1, 0, 10, 7, True)
+  let down = skew_price(Price(3, 0), 0, 1, 0, 10, 7, False)
+  up.mantissa == down.mantissa + 1
+}
+
+test skew_price_band_caps_at_10_percent() {
+  // 2x leverage would allow 50%; the band stops at 10%: 0 -> 1,000 of 1,000
+  // averages half the band, +5%
+  skew_price(Price(100, 0), 0, 1_000, 0, 2, 1_000, True) == Price(1_050_000, -4)
+}
+
+test skew_price_past_max_oi_from_the_anchor_fails() fail {
+  // past max_oi the line would bend into the clamp: such a trade waits
+  skew_price(Price(100, 0), 0, 1_001, 0, 2, 1_000, True) == Price(1_050_050, -4)
+}
+
+test skew_price_start_past_max_oi_fails() fail {
+  skew_price(Price(100, 0), -1_001, -500, 0, 2, 1_000, False).mantissa > 0
+}
+
 test shares_first_deposit() {
   shares_for_deposit(1_000, 0, 0) == 1_000
 }
@@ -195,4 +286,23 @@ test payout_pro_rata() {
 
 test bps_floor() {
   bps(999, 10) == 0 && bps(10_000, 10) == 10
+}
+
+test skew_price_moves_from_the_anchor() {
+  // a 500 long opened live left the anchor at 500: closing it after hours
+  // takes the skew 500 -> 0, so it sells below the close, not above it
+  skew_price(Price(400000, -2), 500, 0, 500, 10, 1_000, False) == Price(
+    3_900_000_000,
+    -6,
+  )
+}
+
+test closed_fee_doubles_or_covers_the_band() {
+  and {
+    // band 10% (10x or 5x): floor 34 bps beats 2 x 10 and 2 x 15
+    closed_fee_bps(10, 10) == 34,
+    closed_fee_bps(15, 5) == 34,
+    // 20x: band 5%, floor 9 bps, so 2 x 10 wins
+    closed_fee_bps(10, 20) == 20,
+  }
 }

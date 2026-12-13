@@ -9,7 +9,7 @@ import { artOf, GROUPS } from "@/lib/markets";
 import { MarketPicker } from "./MarketPicker";
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
-import { api, isOpen, money, pct, priceOf, tusd, WAIT_WHY, Why } from "./shared";
+import { afterHoursPrice, api, closedFeeBps, closedLeverage, isOpen, isTradable, money, pct, priceOf, session, tusd, WAIT_WHY, Why } from "./shared";
 
 // The chart touches the DOM and canvas: client only.
 const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false, loading: () => <div className="chart-canvas" /> });
@@ -39,7 +39,8 @@ export default function TradeApp() {
   const opening = () => {
     const food = FOOD_FIRST.map((id) => markets.find((m) => m.feedId === id));
     const rest = GROUPS.slice(1).flatMap((g) => markets.filter((m) => m.info?.group === g));
-    return [...food, ...rest].find((m) => m && isOpen(m)) ?? food[0];
+    // food first: after hours it still trades, priced from the pool's skew
+    return [...food, ...rest].find((m) => m && isTradable(m) && m.enabled) ?? food[0];
   };
   useEffect(() => {
     if (feedId === null && markets.length) setFeedId(opening()?.feedId ?? null);
@@ -54,6 +55,9 @@ export default function TradeApp() {
   };
   const selected = markets.find((m) => m.feedId === feedId) ?? opening() ?? markets[0];
   const livePrice = selected?.quote.price ? priceOf(selected.quote.price) : null;
+  const closed = !!selected && session(selected) === "closed";
+  const levCap = selected ? (closed ? closedLeverage(selected.maxLeverage) : selected.maxLeverage) : 1;
+  const lev = Math.min(leverage, levCap);
   const digits = selected?.info?.digits ?? 2;
   const selectedFeed = selected?.feedId;
 
@@ -72,16 +76,22 @@ export default function TradeApp() {
   const preview = useMemo(() => {
     if (!selected || livePrice === null) return null;
     const m = Number(margin) || 0;
-    const notional = m * leverage;
+    const notional = m * lev;
+    // after hours the entry is the last close moved by the pool's skew, and the fee doubles (spec §15)
+    const ah = closed && state ? afterHoursPrice(selected, state.pool.oi, livePrice, side, notional) : null;
+    const entry = ah ? ah.price : livePrice;
     const lossToLiq = notional > 0 ? (m - (notional * selected.maintMarginBps) / 10_000) / notional : 0;
     return {
       notional,
-      fee: (notional * selected.openFeeBps) / 10_000,
+      entry,
+      premium: ah?.premium ?? 0,
+      tooFar: ah?.tooFar ?? false,
+      fee: (notional * (closed ? closedFeeBps(selected.openFeeBps, selected.maxLeverage) : selected.openFeeBps)) / 10_000,
       borrowPerDay: (notional * selected.borrowBpsPerDay) / 10_000,
       maxGain: (notional * selected.maxGainBps) / 10_000,
-      liq: side === "long" ? livePrice * (1 - lossToLiq) : livePrice * (1 + lossToLiq),
+      liq: side === "long" ? entry * (1 - lossToLiq) : entry * (1 + lossToLiq),
     };
-  }, [selected, livePrice, margin, leverage, side]);
+  }, [selected, livePrice, margin, lev, side, closed, state]);
 
   const mine = (state?.positions ?? []).filter((p) => state?.wallet && p.owner === state.wallet.owner);
   const entries = useMemo(
@@ -102,8 +112,17 @@ export default function TradeApp() {
                 <div className="chart-title">
                   <MarketPicker markets={markets} selected={selected} onPick={pick} />
                   <span className="tag">{selected.info?.group}</span>
-                  <span className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : ""}`} title={selected.delayed ? "On testnet this market uses futures data that runs 10 to 20 minutes behind, until Pyth Lazer is connected" : undefined}>
-                    {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : "Closed"}
+                  <span
+                    className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : closed ? "after" : ""}`}
+                    title={
+                      closed
+                        ? `${selected.info?.name ?? "This market"}'s exchange is closed. It still trades on Praetor: the price is the last close, moved by the pool's balance of longs and shorts. Leverage up to ${closedLeverage(selected.maxLeverage)}x, higher fees, no liquidations until it reopens.`
+                        : selected.delayed
+                          ? "On testnet this market uses futures data that runs 10 to 20 minutes behind, until Pyth Lazer is connected"
+                          : undefined
+                    }
+                  >
+                    {isOpen(selected) ? (selected.delayed ? "Delayed data" : "Live") : closed ? "After hours" : "Paused"}
                   </span>
                 </div>
                 <div className="chart-price">
@@ -149,12 +168,12 @@ export default function TradeApp() {
                 </div>
               )}
               <label htmlFor="lev">
-                Leverage <strong>{Math.min(leverage, selected.maxLeverage)}×</strong>
+                Leverage <strong>{lev}×</strong>
               </label>
-              <input id="lev" type="range" min={1} max={selected.maxLeverage} value={Math.min(leverage, selected.maxLeverage)} onChange={(e) => setLeverage(Number(e.target.value))} />
+              <input id="lev" type="range" min={1} max={levCap} value={lev} onChange={(e) => setLeverage(Number(e.target.value))} />
               <div className="ticks">
-                {Array.from({ length: selected.maxLeverage }, (_, i) => i + 1)
-                  .filter((v) => v === 1 || v % (selected.maxLeverage > 5 ? 2 : 1) === 0 || v === selected.maxLeverage)
+                {Array.from({ length: levCap }, (_, i) => i + 1)
+                  .filter((v) => v === 1 || v % (levCap > 5 ? 2 : 1) === 0 || v === levCap)
                   .map((v) => (
                     <button key={v} className="link" onClick={() => setLeverage(v)}>{v}×</button>
                   ))}
@@ -162,39 +181,43 @@ export default function TradeApp() {
               {preview && (
                 <dl className="facts">
                   <dt>Position size</dt><dd>{money(preview.notional)} tUSD</dd>
-                  <dt>Entry price</dt><dd>{livePrice === null ? "n/a" : money(livePrice, digits)}</dd>
+                  <dt>Entry price</dt>
+                  <dd>
+                    {money(preview.entry, digits)}
+                    {closed && <span className="muted"> ({preview.premium >= 0 ? "+" : "−"}{Math.abs(preview.premium * 100).toFixed(2)}% pool skew)</span>}
+                  </dd>
                   <dt>Liquidation near</dt><dd>{money(preview.liq, digits)}</dd>
                   <dt>Max payout</dt><dd>{money(preview.maxGain)} tUSD</dd>
-                  <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD</dd>
+                  <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD{closed && <span className="muted"> (after hours)</span>}</dd>
                   <dt>Borrow fee</dt><dd>{money(preview.borrowPerDay)} tUSD / day</dd>
                 </dl>
               )}
               <Why
                 block
                 why={
-                  !isOpen(selected)
-                    ? selected.info?.hours === "Exchange hours"
-                      ? `${selected.info?.name ?? "This market"} is closed right now. It trades in exchange hours, so you can open a trade when it reopens.`
-                      : `${selected.info?.name ?? "This market"} has no fresh price right now. Try again in a minute.`
+                  !isTradable(selected)
+                    ? `${selected.info?.name ?? "This market"} has no fresh price right now. Try again in a minute.`
                     : !selected.enabled
                       ? "This market is paused in Settings, so no new trades can open."
-                      : locked
+                      : preview?.tooFar
+                        ? `After hours the pool can't lean further ${side === "long" ? "long" : "short"}. Try a smaller size, the other side, or wait for the exchange to reopen.`
+                        : locked
                         ? WAIT_WHY
                         : null
                 }
               >
               <button
-                className={`btn cta ${side} ${isOpen(selected) ? "" : "closed"}`}
-                disabled={locked || !isOpen(selected) || !selected.enabled}
-                onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: Math.min(leverage, selected.maxLeverage) })}
+                className={`btn cta ${side} ${isTradable(selected) ? "" : "closed"}`}
+                disabled={locked || !isTradable(selected) || !selected.enabled || !!preview?.tooFar}
+                onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: lev })}
               >
                 {busy.startsWith("Open")
                   ? "Waiting for your wallet…"
                   : confirming
                     ? "Confirming…"
-                    : !isOpen(selected)
-                      ? "Market closed"
-                      : `${side === "long" ? "Long" : "Short"} ${selected.info?.name ?? ""}`}
+                    : !isTradable(selected)
+                      ? "No price right now"
+                      : `${side === "long" ? "Long" : "Short"} ${selected.info?.name ?? ""}${closed ? " · after hours" : ""}`}
               </button>
               </Why>
               {mine.length > 0 && (

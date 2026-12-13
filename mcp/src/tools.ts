@@ -30,7 +30,7 @@ export function createServer(client: PraetorClient): McpServer {
         "You act as a liquidator: you close trades that ran out of margin and earn a fee in tUSD. " +
         "Read the praetor://guide resource first, or start from the `liquidator` prompt. " +
         "Every minute or so call praetor_liquidate_ready; praetor_watchlist shows what is close, praetor_markets which markets are open. " +
-        "Food markets close outside exchange hours: their trades wait, do not retry them. " +
+        "Outside exchange hours food markets still trade, but liquidations wait for the next live price: do not retry them. " +
         (client.keeper
           ? `Your user signed in with their wallet (${client.payout}): every fee goes there. Praetor's keeper signs and pays the network fees, so there is nothing to ask for.`
           : "Your own wallet signs, pays the network fees and keeps the fees, unless you pass `payout`."),

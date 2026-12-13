@@ -101,6 +101,18 @@ And it's the right time: Cardano has no market for food, metals or stocks yet ("
 
 Every price comes from a real market. Until Pyth Lazer is connected, oil and food only have delayed public futures data, so the app marks them **Delayed data** on testnet.
 
+### Markets never sleep
+
+Coffee, wheat and the S&P 500 trade on exchanges that close at night and on weekends. Praetor doesn't. While an exchange is shut, the market shows **After hours** and still trades:
+
+- **The price is the last close, moved by the pool.** Longs opened after hours push it up, shorts push it down, never more than one max-leverage step (10% at most) from the close. The validator computes it from the pool's open interest, so nobody can make it up.
+- **Trades from before the close pay their own impact.** The pool remembers its balance at the last live trade and measures from there, so a position opened at the live price can't close after hours on the premium it created itself.
+- **Splitting a trade or going round trip gains nothing.** The price uses the pool's balance before and after your trade, and the after-hours fee is set high enough to cover any edge from the order of trades.
+- **Safer limits.** Half the usual leverage, at least double the fees (0.34% per side today), and a cap on how far the pool can lean until the exchange reopens.
+- **Nobody gets liquidated after hours.** Liquidations wait for the first real price, so a thin weekend can't wipe out a trader.
+
+Crypto and gold never close. If their price source stalls, trading pauses instead.
+
 ## Try it on preprod
 
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
@@ -153,9 +165,9 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 | Action | What the validator checks |
 |---|---|
 | Deposit / Withdraw | LP shares are priced on the whole pool (free + reserved); only free money can leave |
-| Open | Market is enabled; 1 ≤ leverage ≤ the cap; margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
-| Close | The owner signs; PnL is capped at the reserve, then the borrow fee comes off; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
-| Liquidate | Anyone can, but only when `margin + pnl ≤ notional × maintenance` (same PnL as a close); the close fee goes to the pool first, then the liquidator's fee, and the owner gets what's left plus the position's ADA |
+| Open | Market is enabled; 1 ≤ leverage ≤ the cap (half of it after hours); margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
+| Close | The owner signs; after hours the exit price comes from the pool's skew and the fee doubles; PnL is capped at the reserve, then the borrow fee comes off; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
+| Liquidate | Never after hours. Anyone can, but only when `margin + pnl ≤ notional × maintenance` (same PnL as a close); the close fee goes to the pool first, then the liquidator's fee, and the owner gets what's left plus the position's ADA |
 | Position spend | Only together with the pool UTxO, which runs all of the above |
 
 - **All the settlement math is whole numbers.** The validator (`math.ak`) and a TypeScript copy (`off-chain/src/math.ts`) are tested on the same examples.
@@ -169,7 +181,7 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 `on-chain/lib/praetor/oracle.ak` reads prices from one of two sources, picked when the validator is deployed:
 
 - **Pyth Lazer** is where we're headed. Pyth's own withdraw script verifies the update in the same transaction, and Praetor checks the feed id and freshness. The parser comes from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
-- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR3" ‖ feed ‖ price ‖ expo ‖ source time ‖ expiry ‖ pool input`, always with the source's own timestamp and an expiry two minutes after signing. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
+- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR4" ‖ feed ‖ price ‖ expo ‖ source time ‖ expiry ‖ closed ‖ pool input`, always with the source's own timestamp and an expiry two minutes after signing. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
 
 ### ContractsLibrary
 
@@ -198,24 +210,26 @@ What they found, and what we did:
 
 All of it shipped as validator **v6**, redeployed on preprod, with a test for every fix that fails on the old code. Full report with each finding before and after: [`docs/security/AUDIT.md`](docs/security/AUDIT.md). It's an AI-assisted audit; a third-party one comes before mainnet.
 
+**v7's after-hours pricing went through three more attack rounds before it shipped.** The first found that a long opened at the live price right before the close could cash in the skew it created itself, after hours. The second found that a big trade across the edge of the price range got a better fill than it should. Both are fixed (the anchor, and a cap on how far the pool can lean), each with a test that fails on the broken code. The third round found nothing it could exploit. Details in the [audit report](docs/security/AUDIT.md#v7-after-hours-pricing).
+
 ## Preprod deployment
 
-[`deployments/preprod.json`](deployments/preprod.json) is v6 (the [security audit](docs/security/AUDIT.md) fixes: quotes that expire, the borrow fee capped right, the close fee on liquidations). Older versions are kept as `preprod-v1…v5-superseded.json`, and tUSD uses the same policy in all of them.
+[`deployments/preprod.json`](deployments/preprod.json) is v7 (markets that never sleep: after-hours trading priced from the pool's skew), on top of v6's [security audit](docs/security/AUDIT.md) fixes. Older versions are kept as `preprod-v1…v6-superseded.json`, and tUSD uses the same policy in all of them.
 
 | Item | Value |
 |---|---|
-| Praetor script address (pool + positions) | `addr_test1wqycnkqy0tu8a2hgwxesq0y3tv3ufyc3yw0wuq0vng9k8zsk8mrc3` |
-| Praetor script hash / policy id (POOL, PLP, position NFTs) | `0989d8047af87eaae871b3003c915b23c49311239eee01ec9a0b638a` |
-| ContractsLibrary Settings policy id | `8f8a2832d3d26ebfb7af32a440fe79485f1ceabf80a01e73270bb935` (address `addr_test1wz8c52pj60fxa0ah4ue2gs8709y97882h7q2q8nnyu9mjdgdwkp6s`) |
+| Praetor script address (pool + positions) | `addr_test1wql5uy6489s3yd5gdzs0d5nhj4hjmpjkucklkw8ev9sln0cvnuz7v` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `3f4e1355396112368868a0f6d277956f2d8656e62dfb38f96161f9bf` |
+| ContractsLibrary Settings policy id | `ae9dba7456927e945e0338df21622c3933ff3331765b62b2d0b5a711` (address `addr_test1wzhfmwn526f8a9z7qvud7gtz9sun8lenx9m9kc4j6z66wygdyrldr`) |
 | Test stablecoin tUSD policy id | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
-| Reference script UTxO | `edf39fe7af63612d63789da75635b5a4ce25c22a43c05ebe1a1c0c7db4802154#0` |
+| Reference script UTxO | `18587ae33fbedc96f838e7dc4ae4598377071c4fc9fd795f5f9d00ebae770a07#0` |
 | Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Tests
 
-- **119 Aiken checks**, and 61 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, and more.
+- **145 Aiken checks**, and 73 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, opening after hours at the bare close or at full leverage, closing after hours on the skew your own live open created, liquidating while the exchange is closed, and more.
 - **Off-chain and MCP unit tests** that use the same settlement examples as the validator, including a devnet check that a keeper can sign a liquidation while the fee goes to someone else.
-- **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, and check the pool balance to the last unit, borrow fee included.
+- **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, then trade after hours (skew price, half leverage, no liquidation), and check the pool balance to the last unit, borrow fee included.
 
 ## Known limits and what's next
 
@@ -223,6 +237,8 @@ All of it shipped as validator **v6**, redeployed on preprod, with a test for ev
 - **Throughput:** with one pool UTxO, only one pool transaction fits in each block. Mainnet needs a batcher.
 - **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades, so someone can deposit just before a liquidation and withdraw right after. v2 will mark to market or delay LP exits.
 - **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
+- **After-hours limits:** a trade that would push the pool more than its open-interest cap away from where it stood at the close waits for the reopen. Someone can pay about 5% impact plus fees to fill that room and hold other closes on that side until the reopen. That delays, it never locks funds: margin plus reserve still caps every loss.
+- **After-hours gaps:** when an exchange reopens far from its last close, positions opened after hours settle at the real price, and the pool takes that gap. Half leverage, double fees, the open-interest caps and the reserve clamp bound it; a mainnet version would also pull in a 24/7 reference (Pyth's session data or index perps) to steer the after-hours price.
 - **The gap between quote and inclusion:** a signed quote lives for two minutes, so a trader still has a small free option while their transaction is in flight. Two-step orders with a batcher close it.
 - **One pool for everything:** LPs can't pick which markets they back, and a bad day in one market reaches every LP (bounded by the reserves and open-interest caps). The contract already allows more than one pool, since each deployment launches its own pool with its own market list in Settings, so themed pools (a Food pool, a Crypto pool) are a deployment away. We'd add them once there's enough liquidity to split.
 - **Keys:** on testnet the admin, the faucet and the hosted MCP keeper share one key. On mainnet, Settings goes behind a multisig and the keeper gets its own wallet with a spending limit.

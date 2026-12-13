@@ -31,7 +31,8 @@ export type PraetorConfig = {
   markets: Market[];
 };
 
-export type OpenInterest = { feedId: number; long: bigint; short: bigint };
+/** `anchor`: the skew after the last live trade; closed markets price from it (spec §15). */
+export type OpenInterest = { feedId: number; long: bigint; short: bigint; anchor: bigint };
 export type PoolDatum = { shares: bigint; reserved: bigint; oi: OpenInterest[] };
 export type PositionDatum = {
   /** key hash, hex */
@@ -93,7 +94,7 @@ export const configToData = (c: PraetorConfig): Data =>
 
 export const poolDatumToData = (pd: PoolDatum): Data =>
   mConStr0([
-    mConStr0([pd.shares, pd.reserved, pd.oi.map((o) => mConStr0([o.feedId, o.long, o.short]))]),
+    mConStr0([pd.shares, pd.reserved, pd.oi.map((o) => mConStr0([o.feedId, o.long, o.short, o.anchor]))]),
   ]);
 
 export const positionDatumToData = (ps: PositionDatum): Data =>
@@ -119,7 +120,7 @@ export const oracleToData = (o: OracleSource): Data =>
   o.kind === "pyth" ? mConStr0([o.policy]) : mConStr1([o.vk]);
 
 const signedPriceToData = (p: SignedPrice): Data =>
-  mConStr0([p.feedId, p.mantissa, p.expo, p.timestampMs, p.validUntilMs, p.signature]);
+  mConStr0([p.feedId, p.mantissa, p.expo, p.timestampMs, p.validUntilMs, bool(p.closed), p.signature]);
 
 const actionToData = (a: PoolAction): Data => {
   switch (a.kind) {
@@ -154,8 +155,8 @@ const fields = (j: Json, ctor: number): Json[] => {
 };
 
 const oiFromJson = (j: Json): OpenInterest => {
-  const [f, l, s] = fields(j, 0);
-  return { feedId: num(f), long: int(l), short: int(s) };
+  const [f, l, s, a] = fields(j, 0);
+  return { feedId: num(f), long: int(l), short: int(s), anchor: int(a) };
 };
 
 export function poolDatumFromJson(j: Json): PoolDatum {

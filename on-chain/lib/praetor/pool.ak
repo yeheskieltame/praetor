@@ -20,7 +20,7 @@ use cardano/transaction.{
 }
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use praetor/math
-use praetor/oracle.{OracleSource, SignedPrice, read_price, window}
+use praetor/oracle.{OracleSource, Quote, SignedPrice, read_price, window}
 use praetor/types.{
   Asset, Close, Deposit, LaunchPool, Liquidate, Long, Market, MintAction, Open,
   OpenInterest, Pool, PoolAction, PoolDatum, PoolOp, Position, PositionDatum,
@@ -164,16 +164,25 @@ fn find_market(cfg: PraetorConfig, feed_id: Int) -> Market {
   m
 }
 
+/// Moves one side of a market's open interest by `delta`. A live trade also
+/// makes the new skew the market's anchor (spec §15).
 fn bump_oi(
   oi: List<OpenInterest>,
   feed_id: Int,
   side: Side,
   delta: Int,
+  live: Bool,
 ) -> List<OpenInterest> {
   let bump = fn(e: OpenInterest) {
-    when side is {
-      Long -> OpenInterest { ..e, long: e.long + delta }
-      Short -> OpenInterest { ..e, short: e.short + delta }
+    let e =
+      when side is {
+        Long -> OpenInterest { ..e, long: e.long + delta }
+        Short -> OpenInterest { ..e, short: e.short + delta }
+      }
+    if live {
+      OpenInterest { ..e, anchor: e.long - e.short }
+    } else {
+      e
     }
   }
   if list.any(oi, fn(e) { e.feed_id == feed_id }) {
@@ -188,18 +197,55 @@ fn bump_oi(
       },
     )
   } else {
-    list.concat(oi, [bump(OpenInterest { feed_id, long: 0, short: 0 })])
+    list.concat(
+      oi,
+      [bump(OpenInterest { feed_id, long: 0, short: 0, anchor: 0 })],
+    )
   }
 }
 
-fn side_oi(oi: List<OpenInterest>, feed_id: Int, side: Side) -> Int {
+/// Price and fee rate of a trade that moves the skew by `delta`. Live: the
+/// quote and the market's fee. Closed exchange: the last close moved by the
+/// skew from the anchor, and the after-hours fee (spec §15).
+fn terms(
+  q: Quote,
+  market: Market,
+  e: OpenInterest,
+  delta: Int,
+  buy: Bool,
+  fee_bps: Int,
+) -> (Price, Int) {
+  if q.closed {
+    let s0 = e.long - e.short
+    (
+      math.skew_price(
+        q.price,
+        s0,
+        s0 + delta,
+        e.anchor,
+        market.max_leverage,
+        market.max_oi,
+        buy,
+      ),
+      math.closed_fee_bps(fee_bps, market.max_leverage),
+    )
+  } else {
+    (q.price, fee_bps)
+  }
+}
+
+fn oi_of(oi: List<OpenInterest>, feed_id: Int) -> OpenInterest {
   when list.find(oi, fn(e) { e.feed_id == feed_id }) is {
-    Some(e) ->
-      when side is {
-        Long -> e.long
-        Short -> e.short
-      }
-    None -> 0
+    Some(e) -> e
+    None -> OpenInterest { feed_id, long: 0, short: 0, anchor: 0 }
+  }
+}
+
+/// The skew, long minus short, that `delta` of `side` adds.
+fn signed(side: Side, delta: Int) -> Int {
+  when side is {
+    Long -> delta
+    Short -> -delta
   }
 }
 
@@ -292,9 +338,7 @@ pub fn spend(
           let market = find_market(cfg, feed_id)
           let notional = margin * leverage
           let reserve = math.bps(notional, market.max_gain_bps)
-          let fee = math.bps(notional, market.open_fee_bps)
-          let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
-          let entry = read_price(
+          let q = read_price(
             oracle,
             tx,
             feed_id,
@@ -302,6 +346,25 @@ pub fn spend(
             price,
             own_ref,
           )
+          // closed exchange: half the leverage, twice the fee, priced by skew
+          let max_leverage =
+            if q.closed {
+              num.max(1, market.max_leverage / 2)
+            } else {
+              market.max_leverage
+            }
+          let e = oi_of(pd.oi, feed_id)
+          let (entry, fee_bps) =
+            terms(
+              q,
+              market,
+              e,
+              signed(side, notional),
+              side == Long,
+              market.open_fee_bps,
+            )
+          let fee = math.bps(notional, fee_bps)
+          let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
           let name = position_name(own_ref)
           let (opened_at, _) = window(tx)
           let expected_position = PositionDatum {
@@ -319,16 +382,19 @@ pub fn spend(
             borrow_bps_per_day: market.borrow_bps_per_day,
             opened_at,
           }
-          let oi = bump_oi(pd.oi, feed_id, side, notional)
+          let oi = bump_oi(pd.oi, feed_id, side, notional, !q.closed)
           and {
             others == [],
             valid_market(market),
             market.enabled,
             leverage >= 1,
-            leverage <= market.max_leverage,
+            leverage <= max_leverage,
             margin >= cfg.min_margin,
             reserve <= free_in,
-            side_oi(oi, feed_id, side) <= market.max_oi,
+            when side is {
+              Long -> e.long
+              Short -> e.short
+            } + notional <= market.max_oi,
             list.has(tx.extra_signatories, owner),
             pool_out_is(free_in - reserve + fee - treasury_cut),
             pd_out == PoolDatum { ..pd, reserved: pd.reserved + reserve, oi },
@@ -348,7 +414,7 @@ pub fn spend(
         Close -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit = read_price(
+          let q = read_price(
             oracle,
             tx,
             ps.feed_id,
@@ -356,19 +422,31 @@ pub fn spend(
             price,
             own_ref,
           )
+          // closed exchange: the exit comes from the skew this close leaves
+          // behind, at the after-hours close fee
+          let (exit, fee_bps) =
+            terms(
+              q,
+              find_market(cfg, ps.feed_id),
+              oi_of(pd.oi, ps.feed_id),
+              -signed(ps.side, ps.notional),
+              ps.side == Short,
+              ps.close_fee_bps,
+            )
           let pnl = net_pnl(ps, exit, tx)
-          let (to_trader, fee_taken, to_pool) = math.settle_close(
-            ps.margin,
-            ps.reserve,
-            pnl,
-            math.bps(ps.notional, ps.close_fee_bps),
-          )
+          let (to_trader, fee_taken, to_pool) =
+            math.settle_close(
+              ps.margin,
+              ps.reserve,
+              pnl,
+              math.bps(ps.notional, fee_bps),
+            )
           let treasury_cut = math.bps(fee_taken, cfg.protocol_fee_share_bps)
           let tag = pos_input.output_reference
           and {
             list.has(tx.extra_signatories, ps.owner),
             pool_out_is(free_in + to_pool + fee_taken - treasury_cut),
-            pd_out == settled(pd, ps),
+            pd_out == settled(pd, ps, !q.closed),
             minted(tx, own) == from_asset(own, name, -1),
             paid_to_key_tagged(stable_asset, tx, ps.owner, to_trader, tag),
             paid_tagged(stable_asset, tx, cfg.treasury, treasury_cut, tag),
@@ -377,7 +455,7 @@ pub fn spend(
         Liquidate -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit = read_price(
+          let q = read_price(
             oracle,
             tx,
             ps.feed_id,
@@ -385,6 +463,9 @@ pub fn spend(
             price,
             own_ref,
           )
+          // nobody is liquidated on a price the pool's own skew made
+          expect !q.closed
+          let exit = q.price
           let pnl = net_pnl(ps, exit, tx)
           let (to_trader, _to_liquidator, to_pool) = math.settle_liquidation(
             ps.margin,
@@ -401,7 +482,7 @@ pub fn spend(
               ps.maint_margin_bps,
             ),
             pool_out_is(free_in + to_pool),
-            pd_out == settled(pd, ps),
+            pd_out == settled(pd, ps, True),
             minted(tx, own) == from_asset(own, name, -1),
             // the owner gets their remainder and the min-ADA they locked in the position
             list.any(
@@ -447,11 +528,12 @@ fn read_position(input: Input, own: PolicyId) -> (PositionDatum, AssetName) {
   (ps, name)
 }
 
-fn settled(pd: PoolDatum, ps: PositionDatum) -> PoolDatum {
+/// The pool after a position leaves. A live exit re-anchors the market's skew.
+fn settled(pd: PoolDatum, ps: PositionDatum, live: Bool) -> PoolDatum {
   PoolDatum {
     ..pd,
     reserved: pd.reserved - ps.reserve,
-    oi: bump_oi(pd.oi, ps.feed_id, ps.side, -ps.notional),
+    oi: bump_oi(pd.oi, ps.feed_id, ps.side, -ps.notional, live),
   }
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/markets";
 
-import { isOpen, type Market, money, pct, priceOf } from "./shared";
+import { type Market, money, pct, priceOf, session } from "./shared";
 
 /** Tiny area sparkline of the last 24 h. */
 function Spark(props: { values: number[]; up: boolean }) {
@@ -152,7 +152,7 @@ export function MarketPicker(props: { markets: Market[]; selected: Market; onPic
                     <img className="ico" src={m.info?.icon} alt="" width={30} height={30} />
                     <span className="mp-row-name">
                       <strong>{m.info?.name}</strong>
-                      <span className={`mp-state ${isOpen(m) ? (m.delayed ? "delayed" : "live") : "closed"}`}>{isOpen(m) ? (m.delayed ? "Delayed" : "Live") : "Closed"}</span>
+                      <span className={`mp-state ${session(m) === "live" ? (m.delayed ? "delayed" : "live") : session(m) === "closed" ? "after" : "closed"}`}>{session(m) === "live" ? (m.delayed ? "Delayed" : "Live") : session(m) === "closed" ? "After hours" : "Paused"}</span>
                     </span>
                     <Spark values={m.spark ?? []} up={(m.change24h ?? 0) >= 0} />
                     <span className="mp-row-price">

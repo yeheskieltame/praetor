@@ -58,7 +58,7 @@ import {
   positionSpendRedeemer,
   type PraetorConfig,
 } from "./data.js";
-import { borrowFee, bps, pnl, type Side, settleClose, settleLiquidation } from "./math.js";
+import { borrowFee, bps, closedFeeBps, closedLeverage, pnl, type Side, settleClose, settleLiquidation, skewPrice } from "./math.js";
 import type { SignedPrice } from "./oracle.js";
 
 /** Signs (or fetches) a price for the pool input the transaction will spend. */
@@ -145,13 +145,25 @@ const quantity = (u: UTxO, unit: string): bigint =>
 
 const ref = (u: UTxO): OutRef => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
 
+/** Long minus short open interest of one market. */
+export function skewOf(oi: PoolDatum["oi"], feedId: number): bigint {
+  const e = oi.find((x) => x.feedId === feedId);
+  return e ? e.long - e.short : 0n;
+}
+
 function bumpOi(pd: PoolDatum, feedId: number, side: Side, delta: bigint): PoolDatum["oi"] {
   const bump = (e: PoolDatum["oi"][number]) =>
     side === "long" ? { ...e, long: e.long + delta } : { ...e, short: e.short + delta };
   return pd.oi.some((e) => e.feedId === feedId)
     ? pd.oi.map((e) => (e.feedId === feedId ? bump(e) : e))
-    : [...pd.oi, bump({ feedId, long: 0n, short: 0n })];
+    : [...pd.oi, bump({ feedId, long: 0n, short: 0n, anchor: 0n })];
 }
+
+/** The skew a closed market prices from: the skew after its last live trade. */
+const anchorOf = (oi: PoolDatum["oi"], feedId: number) => oi.find((e) => e.feedId === feedId)?.anchor ?? 0n;
+
+/** After a live trade the market's skew becomes its anchor. */
+const reAnchor = (oi: PoolDatum["oi"], feedId: number) => oi.map((e) => (e.feedId === feedId ? { ...e, anchor: e.long - e.short } : e));
 
 export function praetorScriptCbor(seed: OutRef, settingsPolicy: string, oracle: OracleSource, stable: { policyId: string; assetName: string }): string {
   return applyParamsToScript(
@@ -377,17 +389,24 @@ export class Praetor {
     const pool = await this.livePool();
     const price = await p.quote(ref(pool.utxo));
     if (price.feedId !== p.feedId) throw new Error("quote is for another market");
+    if (price.closed && p.leverage > closedLeverage(market.maxLeverage)) {
+      throw new Error(`While the exchange is closed, leverage goes up to ${closedLeverage(market.maxLeverage)}x`);
+    }
     const owner = await this.ownerKeyHash();
     const notional = p.margin * BigInt(p.leverage);
     const reserve = bps(notional, market.maxGainBps);
-    const fee = bps(notional, market.openFeeBps);
+    // closed exchange: the after-hours fee, and the entry comes from the pool's skew (spec §15)
+    const fee = bps(notional, price.closed ? closedFeeBps(market.openFeeBps, market.maxLeverage) : market.openFeeBps);
     const treasuryCut = bps(fee, cfg.protocolFeeShareBps);
     const window = this.bounds();
+    const bumped = bumpOi(pool.datum, p.feedId, p.side, notional);
+    const nextOi = price.closed ? bumped : reAnchor(bumped, p.feedId);
+    const close = { mantissa: price.mantissa, expo: price.expo };
     const position: PositionDatum = {
       owner,
       feedId: p.feedId,
       side: p.side,
-      entry: { mantissa: price.mantissa, expo: price.expo },
+      entry: price.closed ? skewPrice(close, skewOf(pool.datum.oi, p.feedId), skewOf(nextOi, p.feedId), anchorOf(pool.datum.oi, p.feedId), market.maxLeverage, market.maxOi, p.side === "long") : close,
       notional,
       margin: p.margin,
       reserve,
@@ -398,7 +417,7 @@ export class Praetor {
       borrowBpsPerDay: market.borrowBpsPerDay,
       openedAt: BigInt(window.from),
     };
-    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved + reserve, oi: bumpOi(pool.datum, p.feedId, p.side, notional) };
+    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved + reserve, oi: nextOi };
     const positionName = pool.utxo.input.txHash;
     const script = await this.refScript();
     return this.builder.build(
@@ -425,16 +444,26 @@ export class Praetor {
     const ps = positionDatumFromJson(deserializeDatum(position.output.plutusData!));
     const price = await quote(ref(pool.utxo));
     if (price.feedId !== ps.feedId) throw new Error("quote is for another market");
+    if (price.closed && kind === "liquidate") throw new Error("The exchange is closed. Liquidations wait for it to reopen.");
     const window = this.bounds();
+    const bumped = bumpOi(pool.datum, ps.feedId, ps.side, -ps.notional);
+    const settledOi = price.closed ? bumped : reAnchor(bumped, ps.feedId);
+    // closed exchange: the exit comes from the skew this close leaves behind, at the after-hours fee (spec §15)
+    const close = { mantissa: price.mantissa, expo: price.expo };
+    const m = this.market(ps.feedId);
+    const exit = price.closed
+      ? skewPrice(close, skewOf(pool.datum.oi, ps.feedId), skewOf(settledOi, ps.feedId), anchorOf(pool.datum.oi, ps.feedId), m.maxLeverage, m.maxOi, ps.side === "short")
+      : close;
+    const closeFeeBps = price.closed ? closedFeeBps(ps.closeFeeBps, m.maxLeverage) : ps.closeFeeBps;
     // price PnL capped at the reserve, minus the borrow fee accrued up to the upper bound, as the validator counts it
-    const gain = pnl(ps.side, ps.notional, ps.entry, { mantissa: price.mantissa, expo: price.expo });
+    const gain = pnl(ps.side, ps.notional, ps.entry, exit);
     const move = (gain < ps.reserve ? gain : ps.reserve) - borrowFee(ps.notional, ps.borrowBpsPerDay, ps.openedAt, BigInt(window.until));
     const tag = ref(position);
     const ownerAddress = serializeAddressObj(pubKeyAddress(ps.owner), this.deployment.networkId);
     let toPool: bigint;
     let extra: ReturnType<typeof output>[] = [];
     if (kind === "close") {
-      const [toTrader, feeTaken, back] = settleClose(ps.margin, ps.reserve, move, bps(ps.notional, ps.closeFeeBps));
+      const [toTrader, feeTaken, back] = settleClose(ps.margin, ps.reserve, move, bps(ps.notional, closeFeeBps));
       const treasuryCut = bps(feeTaken, cfg.protocolFeeShareBps);
       toPool = back + feeTaken - treasuryCut;
       extra = [
@@ -456,7 +485,7 @@ export class Praetor {
         ...(payTo ? this.stableOutput(payTo, toLiquidator, tag, "liquidator") : []),
       ];
     }
-    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved - ps.reserve, oi: bumpOi(pool.datum, ps.feedId, ps.side, -ps.notional) };
+    const next: PoolDatum = { ...pool.datum, reserved: pool.datum.reserved - ps.reserve, oi: settledOi };
     const positionName = position.output.amount.find((a) => a.unit.startsWith(this.deployment.pool.policyId))!.unit.slice(56);
     const script = await this.refScript();
     return this.builder.build(
@@ -567,10 +596,13 @@ export class Praetor {
     const code = praetorScriptCbor(seed, settingsPolicy, o.oracle, { policyId: stablePolicy, assetName: STABLE_NAME });
     const policyId = resolveScriptHash(code, PLUTUS);
     const poolAddress = builder.scriptAddress({ code, version: PLUTUS });
+    // a clean 100 ADA input for it: the script nearly fills the 16 KB limit, so the change can't carry the wallet's other tokens
+    const notSeed = (u: { txHash: string; outputIndex: number }) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex);
+    await send(await builder.build([output({ address: await o.wallet.getChangeAddress(), value: { lovelace: 100_000_000n } })], { payer: o.wallet, canSelect: notSeed }));
     const refTx = await send(
       await builder.build([output({ address: refLockAddress(networkId), value: {}, scriptRef: { code, version: PLUTUS }, label: "ref" })], {
         payer: o.wallet,
-        canSelect: (u) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex),
+        canSelect: (u) => notSeed(u) && Object.keys(u.value).every((unit) => unit === "lovelace"),
       }),
     );
     const refOutputs = await o.provider.fetchUTxOs(refTx);

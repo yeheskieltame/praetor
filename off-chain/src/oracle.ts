@@ -14,6 +14,8 @@ export type SignedPrice = {
   timestampMs: bigint;
   /** Last moment (POSIX ms) a transaction may use this quote: its upper bound must not pass it. */
   validUntilMs: bigint;
+  /** The market's exchange is closed: `mantissa` is its last close, and the validator prices the trade from the pool's skew. */
+  closed: boolean;
   /** Ed25519 signature, hex */
   signature: string;
 };
@@ -31,19 +33,20 @@ export const QUOTE_TTL_MS = 120_000;
 export type Nonce = { txHash: string; outputIndex: number };
 
 /**
- * "PRAETOR3" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms)
- *   ‖ u64(valid_until_ms) ‖ nonce tx id (32 bytes) ‖ u16(nonce output index)
+ * "PRAETOR4" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128) ‖ u64(timestamp_ms)
+ *   ‖ u64(valid_until_ms) ‖ u8(closed) ‖ nonce tx id (32 bytes) ‖ u16(nonce output index)
  */
-export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint, validUntilMs: bigint, nonce: Nonce): Uint8Array {
-  const buf = Buffer.alloc(71);
-  buf.write("PRAETOR3", 0, "ascii");
+export function priceMessage(feedId: number, mantissa: bigint, expo: number, timestampMs: bigint, validUntilMs: bigint, closed: boolean, nonce: Nonce): Uint8Array {
+  const buf = Buffer.alloc(72);
+  buf.write("PRAETOR4", 0, "ascii");
   buf.writeUInt32BE(feedId, 8);
   buf.writeBigUInt64BE(mantissa + (1n << 63n), 12);
   buf.writeUInt8(expo + 128, 20);
   buf.writeBigUInt64BE(timestampMs, 21);
   buf.writeBigUInt64BE(validUntilMs, 29);
-  Buffer.from(nonce.txHash, "hex").copy(buf, 37);
-  buf.writeUInt16BE(nonce.outputIndex, 69);
+  buf.writeUInt8(closed ? 1 : 0, 37);
+  Buffer.from(nonce.txHash, "hex").copy(buf, 38);
+  buf.writeUInt16BE(nonce.outputIndex, 70);
   return buf;
 }
 
@@ -60,7 +63,7 @@ export function verificationKeyFromSeed(seedHex: string): string {
 }
 
 export function signPrice(seedHex: string, p: UnsignedPrice, nonce: Nonce, validUntilMs = BigInt(Date.now() + QUOTE_TTL_MS)): SignedPrice {
-  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs, validUntilMs, nonce);
+  const msg = priceMessage(p.feedId, p.mantissa, p.expo, p.timestampMs, validUntilMs, p.closed, nonce);
   return { ...p, validUntilMs, signature: sign(null, msg, privateKey(seedHex)).toString("hex") };
 }
 
@@ -105,7 +108,7 @@ async function fetchRealtime(feedId: number, symbol: string): Promise<MarketPric
 
 /** Express a decimal price as mantissa × 10^-4. */
 function toPrice(feedId: number, value: number, tsMs: number, source: MarketPrice["source"]): MarketPrice {
-  return { feedId, mantissa: BigInt(Math.round(value * 10_000)), expo: -4, timestampMs: BigInt(tsMs), source };
+  return { feedId, mantissa: BigInt(Math.round(value * 10_000)), expo: -4, timestampMs: BigInt(tsMs), closed: false, source };
 }
 
 async function fetchPublic(feedId: number): Promise<MarketPrice> {
@@ -143,6 +146,7 @@ async function fetchPyth(feedId: number, token: string): Promise<MarketPrice> {
     mantissa: BigInt(feed.price),
     expo: Number(feed.exponent),
     timestampMs: BigInt(Math.floor(Number(body.parsed.timestampUs) / 1000)),
+    closed: false,
     source: "pyth",
   };
 }
@@ -162,15 +166,19 @@ export const maxSourceAgeMs = (feedId: number) => (DELAYED_FEEDS.has(feedId) ? D
 
 /**
  * The fallback signer signs the source's own timestamp, never the signing
- * time, and refuses prices older than maxSourceAgeMs ("market closed").
- * Re-stamping delayed data would hand traders with live data a free option.
+ * time: re-stamping delayed data would hand traders with live data a free option.
+ * A price older than maxSourceAgeMs means the exchange is closed: it is signed
+ * as the last close with `closed`, and the validator prices trades from the
+ * pool's skew around it (spec §15). Real-time 24/7 sources never close, so a
+ * stale one is an outage and is refused.
  */
 export function attestPrice(p: MarketPrice, now = Date.now()): UnsignedPrice {
   const age = now - Number(p.timestampMs);
-  if (age > maxSourceAgeMs(p.feedId)) {
-    throw new Error(`market closed: the latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
+  const closed = age > maxSourceAgeMs(p.feedId);
+  if (closed && REALTIME_SYMBOLS[p.feedId]) {
+    throw new Error(`price source down: the latest price for feed ${p.feedId} is ${Math.round(age / 60_000)} min old`);
   }
-  return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: p.timestampMs };
+  return { feedId: p.feedId, mantissa: p.mantissa, expo: p.expo, timestampMs: p.timestampMs, closed };
 }
 
 export async function fetchPrice(feedId: number, pythToken = process.env.PYTH_LAZER_TOKEN ?? ""): Promise<MarketPrice> {
