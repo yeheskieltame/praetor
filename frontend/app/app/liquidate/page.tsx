@@ -116,10 +116,10 @@ export default function Liquidate() {
                   {(() => {
                     const name = info?.name ?? "This market";
                     // why the button is off, in words the user can act on (shown on hover, focus or tap)
-                    const why = !s.liquidatable
-                      ? `Still safe: ${(s.health * 100).toFixed(0)}% of its margin is left. It can be liquidated once ${name} ${p.side === "long" ? "falls" : "rises"} to ${money(s.liq, d)}.`
-                      : s.market && !isOpen(s.market)
-                        ? `The ${name} market is closed right now. Liquidations wait for its next live price.`
+                    const why = s.market && !isOpen(s.market)
+                      ? `${name}'s exchange is closed right now. Nobody is liquidated after hours: liquidations wait for its next live price.`
+                      : !s.liquidatable
+                        ? `Still safe: ${(s.health * 100).toFixed(0)}% of its margin is left. It can be liquidated once ${name} ${p.side === "long" ? "falls" : "rises"} to ${money(s.liq, d)}.`
                         : !wallet
                           ? "Connect a wallet to liquidate."
                           : locked

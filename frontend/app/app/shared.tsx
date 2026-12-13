@@ -114,7 +114,9 @@ export function positionPnl(p: Position, markets: Market[]) {
   if (now === null) return { market: m, entry, now, notional, margin, borrow, pnl: null as number | null, liquidatable: false };
   const raw = Math.min(((p.side === "long" ? now - entry : entry - now) / entry) * notional, tusd(p.reserve)) - borrow;
   const pnl = Math.max(-margin, raw);
-  return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: margin + raw <= (notional * p.maintMarginBps) / 10_000 };
+  // after hours nobody is liquidated (the validator refuses), so only a live price can make a trade liquidatable
+  const live = !!m && session(m) === "live";
+  return { market: m, entry, now, notional, margin, borrow, pnl, liquidatable: live && margin + raw <= (notional * p.maintMarginBps) / 10_000 };
 }
 
 export const WalletIcon = () => (

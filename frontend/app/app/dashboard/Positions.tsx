@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { artOf } from "@/lib/markets";
 
-import { type Market, money, type Position, positionPnl, WAIT_WHY, Why } from "../shared";
+import { type Market, money, type Position, positionPnl, session, WAIT_WHY, Why } from "../shared";
 import { signed } from "./Portfolio";
 import { Meter, type Tone } from "./viz";
 
@@ -57,7 +57,9 @@ export function Positions(props: { positions: Position[]; markets: Market[]; loc
                   </div>
                 </div>
                 <div className="pos-price">
-                  <span className="k">Entry → now</span>
+                  <span className="k" title={s.market && session(s.market) === "closed" ? "The exchange is closed. Closing now settles at the last close moved by the pool's skew, with a double close fee." : undefined}>
+                    {s.market && session(s.market) === "closed" ? "Entry → last close" : "Entry → now"}
+                  </span>
                   <span>{money(s.entry, d)} → <strong>{s.now === null ? "n/a" : money(s.now, d)}</strong></span>
                 </div>
                 <div className="pos-pnl">
