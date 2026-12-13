@@ -30,7 +30,7 @@ export default function PoolPage() {
       {view && state && (
         <>
           <Exposure poolValue={view.poolValue} reserved={view.reserved} oi={state.pool.oi} markets={state.markets} />
-          <Liquidity shares={view.lpShares} value={view.lpValue} poolValue={view.poolValue} sharePrice={view.sharePrice} locked={locked} run={run} />
+          <Liquidity shares={view.lpShares} value={view.lpValue} poolValue={view.poolValue} sharePrice={view.sharePrice} wallet={state.wallet} pool={state.pool} locked={locked} run={run} />
         </>
       )}
     </div>
