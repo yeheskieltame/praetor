@@ -25,9 +25,10 @@ export const SCENES: Scene[] = [
   {
     id: "s3-trade",
     shots: [
-      { start: 0, end: 3.4, clip: "trade", from: 0.9, rate: 1, cam: [[0, 1.25, 0.3, 0.3], [0.35, 1.75, 0.27, 0.3], [1, 1.75, 0.27, 0.32]] },
-      { start: 3.4, end: 6.0, clip: "trade", from: 4.4, rate: 1, cam: [[0, 1.7, 0.8, 0.42], [1, 1.95, 0.82, 0.48]] },
-      { start: 6.0, end: 9.9, clip: "trade", from: 6.3, rate: 0.9, cam: [[0, 1.95, 0.82, 0.58], [0.45, 2.05, 0.82, 0.66], [1, 2.15, 0.82, 0.76]] },
+      { start: 0, end: 4.22, clip: "trade", from: 0.8, rate: 1.97, cam: [[0, 1.15, 0.3, 0.48], [1, 1.3, 0.27, 0.5]] },
+      // jumps past 7.2 to 7.6 s of the clip, where the chart still shows the previous market while coffee loads
+      { start: 4.22, end: 6.07, clip: "trade", from: 7.65, rate: 1.25, cam: [[0, 1.35, 0.33, 0.3], [0.35, 1.4, 0.4, 0.32], [1, 1.8, 0.8, 0.52]] },
+      { start: 6.07, end: 9.9, clip: "trade", from: 9.4, rate: 0.95, cam: [[0, 1.9, 0.82, 0.62], [0.45, 2.0, 0.82, 0.7], [1, 2.1, 0.82, 0.78]] },
     ],
   },
   {

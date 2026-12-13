@@ -13,14 +13,18 @@ export async function why(a){ await a.go(B+'/'); await a.sleep(5000); await a.st
 export async function security(a){ await a.go(B+'/'); await a.sleep(5000); await a.start(); await nav(a,'Security'); await a.sleep(4200); await a.wheel(380,2200); await a.sleep(2500); }
 // closing call to action (dark)
 export async function cta(a){ await a.go(B+'/'); await a.sleep(5000); await a.start(); await a.ev(`scrollTo(0,document.documentElement.scrollHeight)`); await a.sleep(2500); await a.clickSel('#cta .cbtn'); await a.sleep(600); }
-// trade: find gold, go short, push leverage
-export async function trade(a){ await a.go(B+'/app'); await a.sleep(9000); await a.start(); await a.sleep(500);
-  await a.clickSel('.mp-trigger'); await a.sleep(700); await a.type('gold',110); await a.sleep(700);
-  await a.ev(`document.querySelector('.mp-list [role=option]')?.getAttribute('aria-selected')`); await a.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); await a.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13}); await a.sleep(1500);
-  await a.clickSel('.side.short'); await a.sleep(900); await a.clickSel('.side.long'); await a.sleep(700);
-  const [lx,ly]=await a.ev(`(()=>{const r=document.querySelector('#lev').getBoundingClientRect();return [r.x,r.y+r.height/2,r.width]})()`).then(v=>v);
+// trade: open the full market list on gold, run down the food group, pick coffee (after hours on weekends), push leverage
+export async function trade(a){ await a.go(B+'/app?m=3153'); await a.sleep(9000); await a.start(); const t0=Date.now(), mark=m=>console.log('mark',m,((Date.now()-t0)/1000).toFixed(2)); await a.sleep(400);
+  await a.clickSel('.mp-trigger'); mark('open'); await a.sleep(700);
+  const row=id=>a.center('#mp-'+id);
+  { const [x,y]=await row(3981); await a.move(x+120,y,400); } // show the whole list, then back to food
+  await a.ev(`document.querySelector('.mp-list').scrollTo({top:9999,behavior:'smooth'})`); await a.sleep(1000); mark('bottom');
+  await a.ev(`document.querySelector('.mp-list').scrollTo({top:0,behavior:'smooth'})`); await a.sleep(700); mark('top');
+  for(const id of [3967,3979,3977,3981]){ const [x,y]=await row(id); await a.move(x,y,240); await a.sleep(90); }
+  const [cx,cy]=await row(3967); await a.move(cx,cy,400); await a.sleep(150); await a.click(cx,cy); mark('coffee'); await a.sleep(700);
+  const [lx,ly]=await a.ev(`(()=>{const r=document.querySelector('#lev').getBoundingClientRect();return [r.x,r.y+r.height/2]})()`);
   const w=await a.ev(`document.querySelector('#lev').getBoundingClientRect().width`);
-  await a.drag(lx+w*0.22,ly,lx+w*0.95,ly,1400); await a.sleep(900); await a.move(lx+w*0.5,ly+260,700); await a.sleep(1600); }
+  mark('drag'); await a.drag(lx+w*0.1,ly,lx+w*0.95,ly,1200); mark('dragged'); await a.sleep(700); await a.move(lx+w*0.5,ly+260,600); mark('summary'); await a.sleep(1800); }
 // pool: the coffee trade story, step by step
 export async function pool(a){ await a.go(B+'/app/pool'); await a.sleep(8000); await a.start(); const [x,y]=await a.ev(`(()=>{const e=document.querySelector('.fs-nav .btn.primary');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await a.sleep(900);
   for(let i=0;i<5;i++){ await a.click(x,y); await a.sleep(1900); } }
