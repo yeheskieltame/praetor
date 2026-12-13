@@ -596,10 +596,13 @@ export class Praetor {
     const code = praetorScriptCbor(seed, settingsPolicy, o.oracle, { policyId: stablePolicy, assetName: STABLE_NAME });
     const policyId = resolveScriptHash(code, PLUTUS);
     const poolAddress = builder.scriptAddress({ code, version: PLUTUS });
+    // a clean 100 ADA input for it: the script nearly fills the 16 KB limit, so the change can't carry the wallet's other tokens
+    const notSeed = (u: { txHash: string; outputIndex: number }) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex);
+    await send(await builder.build([output({ address: await o.wallet.getChangeAddress(), value: { lovelace: 100_000_000n } })], { payer: o.wallet, canSelect: notSeed }));
     const refTx = await send(
       await builder.build([output({ address: refLockAddress(networkId), value: {}, scriptRef: { code, version: PLUTUS }, label: "ref" })], {
         payer: o.wallet,
-        canSelect: (u) => !(u.txHash === seed.txHash && u.outputIndex === seed.outputIndex),
+        canSelect: (u) => notSeed(u) && Object.keys(u.value).every((unit) => unit === "lovelace"),
       }),
     );
     const refOutputs = await o.provider.fetchUTxOs(refTx);
