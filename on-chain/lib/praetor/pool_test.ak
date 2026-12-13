@@ -1311,7 +1311,8 @@ fn c3400() -> Option<SignedPrice> {
 }
 
 // 100 x 5 long on an empty book: skew 0 -> 500 of 2,000, average 250, so the
-// entry is the 4,000.00 close plus 1.25% = 4,050.00; the fee doubles to 1 tUSD
+// entry is the 4,000.00 close plus 1.25% = 4,050.00; the after-hours fee is
+// 34 bps, 1.7 tUSD (0.34 to the treasury)
 fn closed_open_tx(entry: Price, pool_out: Int, treasury: Int) -> Transaction {
   Transaction {
     ..open_tx(t0),
@@ -1331,7 +1332,7 @@ test closed_open_priced_by_skew_ok() {
     base_pd(),
     open_action(100_000_000, 5),
     c4000(),
-    closed_open_tx(Price(4_050_000_000, -6), 750_800_000, 200_000),
+    closed_open_tx(Price(4_050_000_000, -6), 751_360_000, 340_000),
   )
 }
 
@@ -1341,7 +1342,7 @@ test closed_open_at_the_close_fails() fail {
     base_pd(),
     open_action(100_000_000, 5),
     c4000(),
-    closed_open_tx(Price(400000, -2), 750_800_000, 200_000),
+    closed_open_tx(Price(400000, -2), 751_360_000, 340_000),
   )
 }
 
@@ -1384,13 +1385,13 @@ test closed_open_full_leverage_fails() fail {
     base_pd(),
     open_action(50_000_000, 10),
     c4000(),
-    ten_x_tx(Price(4_050_000_000, -6), 750_800_000, 200_000),
+    ten_x_tx(Price(4_050_000_000, -6), 751_360_000, 340_000),
   )
 }
 
 // closing that after-hours long while still closed, at a 4,400.00 close:
 // skew 500 -> 0 against an anchor of 0, average 250, so it sells at 4,455.00.
-// pnl 56.875, fee 1, trader 155.875
+// pnl 56.875, fee 1.7, trader 155.175
 test closed_close_priced_by_skew_ok() {
   run_pool(
     closed_open_pd(),
@@ -1399,8 +1400,8 @@ test closed_close_priced_by_skew_ok() {
     settle_from(
       closed_open_pd(),
       closed_pd(),
-      944_325_000,
-      [owner_out(155_875_000), treasury_out(200_000, pos_ref())],
+      944_885_000,
+      [owner_out(155_175_000), treasury_out(340_000, pos_ref())],
       [owner],
     ),
   )
@@ -1408,7 +1409,7 @@ test closed_close_priced_by_skew_ok() {
 
 // a long opened live left the anchor at 500. Closing it after hours takes the
 // skew 500 -> 0, average -250 from the anchor: it sells at 4,345.00, paying
-// for its own impact. pnl 43.125, fee 1, trader 142.125. The anchor stays.
+// for its own impact. pnl 43.125, fee 1.7, trader 141.425. The anchor stays.
 fn live_opened_closed_pd() -> PoolDatum {
   PoolDatum { ..closed_pd(), oi: [OpenInterest(gold, 0, 0, 500_000_000)] }
 }
@@ -1421,8 +1422,8 @@ test closed_close_of_a_live_open_pays_its_impact_ok() {
     settle_from(
       open_pd(),
       live_opened_closed_pd(),
-      958_075_000,
-      [owner_out(142_125_000), treasury_out(200_000, pos_ref())],
+      958_635_000,
+      [owner_out(141_425_000), treasury_out(340_000, pos_ref())],
       [owner],
     ),
   )
@@ -1438,8 +1439,8 @@ test closed_close_of_a_live_open_collecting_its_own_skew_fails() fail {
     settle_from(
       open_pd(),
       live_opened_closed_pd(),
-      944_325_000,
-      [owner_out(155_875_000), treasury_out(200_000, pos_ref())],
+      944_885_000,
+      [owner_out(155_175_000), treasury_out(340_000, pos_ref())],
       [owner],
     ),
   )
@@ -1454,8 +1455,8 @@ test closed_close_resetting_the_anchor_fails() fail {
     settle_from(
       open_pd(),
       closed_pd(),
-      958_075_000,
-      [owner_out(142_125_000), treasury_out(200_000, pos_ref())],
+      958_635_000,
+      [owner_out(141_425_000), treasury_out(340_000, pos_ref())],
       [owner],
     ),
   )

@@ -122,13 +122,15 @@ describe("closed-exchange pricing mirrors the validator", () => {
     const up = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 0n, 10, 7n, true);
     const down = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 0n, 10, 7n, false);
     expect(up.mantissa).toBe(down.mantissa + 1n);
-    expect(skewPrice({ mantissa: 100n, expo: 0 }, 1_000n, 5_000n, 0n, 2, 1_000n, true)).toEqual({ mantissa: 1_200_000n, expo: -4 });
+    expect(skewPrice({ mantissa: 100n, expo: 0 }, 0n, 1_000n, 0n, 2, 1_000n, true)).toEqual({ mantissa: 1_050_000n, expo: -4 });
   });
   it("halves leverage while closed, never below 1x", () => {
     // a long opened live left the anchor at 500: closing it after hours sells below the close
     expect(skewPrice(close, 500n, 0n, 500n, 10, 1_000n, false)).toEqual({ mantissa: 3_900_000_000n, expo: -6 });
-    expect(closedFeeBps(10, 10)).toBe(20);
+    expect(closedFeeBps(10, 10)).toBe(34);
     expect(closedFeeBps(15, 5)).toBe(34);
+    expect(closedFeeBps(10, 20)).toBe(20);
+    expect(() => skewPrice(close, 0n, 1_001n, 0n, 10, 1_000n, true)).toThrow(/waits for the exchange to reopen/);
     expect(closedLeverage(10)).toBe(5);
     expect(closedLeverage(5)).toBe(2);
     expect(closedLeverage(1)).toBe(1);

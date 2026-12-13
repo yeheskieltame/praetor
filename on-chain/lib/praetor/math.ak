@@ -89,11 +89,12 @@ pub fn settle_liquidation(
 
 /// Price of a trade while the market's exchange is closed (spec §15). There is
 /// no live price, so the pool's own long/short skew moves the last close: the
-/// trade moves the skew from `s0` to `s1`, and pays the average of the two
-/// (the curve is linear, so no path through it makes money beyond its fees).
-/// Full skew (open interest at `max_oi` on one side only) moves the price by
-/// the band: 1/max leverage, at most 20%. `buy` rounds up, a sale rounds down,
-/// never in the trader's favour. Four more decimals keep small prices exact.
+/// trade moves the skew from `s0` to `s1`, and pays the average of the two,
+/// measured from the skew at the last live trade (`anchor`). A skew `max_oi`
+/// from the anchor moves the price by the band (1/max leverage, at most 10%);
+/// a trade that would go past that waits for the exchange to reopen, so the
+/// curve stays a straight line. `buy` rounds up, a sale rounds down, never in
+/// the trader's favour. Four more decimals keep small prices exact.
 pub fn skew_price(
   close: Price,
   s0: Int,
@@ -103,10 +104,13 @@ pub fn skew_price(
   max_oi: Int,
   buy: Bool,
 ) -> Price {
+  expect and {
+      math.abs(s0 - anchor) <= max_oi,
+      math.abs(s1 - anchor) <= max_oi,
+    }
   let band = skew_band(max_leverage)
   let d = 2 * max_oi * 10_000
-  let s = math.clamp(s0 + s1 - 2 * anchor, -2 * max_oi, 2 * max_oi)
-  let num = close.mantissa * 10_000 * ( d + band * s )
+  let num = close.mantissa * 10_000 * ( d + band * ( s0 + s1 - 2 * anchor ) )
   let m =
     if buy {
       ( num + d - 1 ) / d
@@ -117,18 +121,18 @@ pub fn skew_price(
 }
 
 /// How far the skew can move a closed market's price, in bps: one
-/// max-leverage step, at most 20%.
+/// max-leverage step, at most 10%.
 pub fn skew_band(max_leverage: Int) -> Int {
-  math.min(10_000 / max_leverage, 2_000)
+  math.min(10_000 / max_leverage, 1_000)
 }
 
 /// Open or close fee while the exchange is closed: twice the market's fee, and
-/// never under band^2 / 12. Measured on notional, the order of trades along the
-/// skew curve can earn up to band^2 / 6 of a round trip; this floor makes the
-/// two fees of a round trip cover it.
+/// never under band^2 / 3. PnL is measured on notional, so the order of trades
+/// along the curve (and closing them live at the reopen) leaves an edge; in
+/// simulation it disappears at about band^2 / 4 per side (spec §15).
 pub fn closed_fee_bps(fee_bps: Int, max_leverage: Int) -> Int {
   let band = skew_band(max_leverage)
-  math.max(2 * fee_bps, ( band * band + 119_999 ) / 120_000)
+  math.max(2 * fee_bps, ( band * band + 29_999 ) / 30_000)
 }
 
 /// LP shares minted for a deposit of `amount` into a pool worth `nav`.
@@ -253,10 +257,19 @@ test skew_price_rounds_against_the_trader() {
   up.mantissa == down.mantissa + 1
 }
 
-test skew_price_band_caps_at_20_percent() {
-  // 2x leverage would allow 50%; the band stops at 20%, and an outsized skew
-  // (open interest above a lowered max_oi) is clamped to full
-  skew_price(Price(100, 0), 1_000, 5_000, 0, 2, 1_000, True) == Price(1_200_000, -4)
+test skew_price_band_caps_at_10_percent() {
+  // 2x leverage would allow 50%; the band stops at 10%: 0 -> 1,000 of 1,000
+  // averages half the band, +5%
+  skew_price(Price(100, 0), 0, 1_000, 0, 2, 1_000, True) == Price(1_050_000, -4)
+}
+
+test skew_price_past_max_oi_from_the_anchor_fails() fail {
+  // past max_oi the line would bend into the clamp: such a trade waits
+  skew_price(Price(100, 0), 0, 1_001, 0, 2, 1_000, True) == Price(1_050_050, -4)
+}
+
+test skew_price_start_past_max_oi_fails() fail {
+  skew_price(Price(100, 0), -1_001, -500, 0, 2, 1_000, False).mantissa > 0
 }
 
 test shares_first_deposit() {
@@ -286,9 +299,10 @@ test skew_price_moves_from_the_anchor() {
 
 test closed_fee_doubles_or_covers_the_band() {
   and {
-    // 10x: band 10%, floor 9 bps, so 2 x 10 wins
-    closed_fee_bps(10, 10) == 20,
-    // 5x: band 20%, floor 34 bps beats 2 x 15
+    // band 10% (10x or 5x): floor 34 bps beats 2 x 10 and 2 x 15
+    closed_fee_bps(10, 10) == 34,
     closed_fee_bps(15, 5) == 34,
+    // 20x: band 5%, floor 9 bps, so 2 x 10 wins
+    closed_fee_bps(10, 20) == 20,
   }
 }
