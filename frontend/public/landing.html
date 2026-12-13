@@ -44,7 +44,29 @@ body.dark-nav .logo img{filter:brightness(0) invert(1)}
 body.dark-nav .links a{color:#8C8F9A}
 body.dark-nav .links a.cur,body.dark-nav .links a:hover{color:#fff}
 body.dark-nav .nav .btn{background:#fff;color:var(--ink)}
-@media (max-width:819px){.links{display:none}}
+/* phone menu: a native dialog, its links are copied from .links so there is one list */
+.menu-btn{display:none;width:44px;height:44px;margin-right:-10px;border:0;background:none;color:var(--ink);cursor:pointer;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;transition:color .35s}
+.menu-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+body.dark-nav .menu-btn.open{color:#fff}
+.menu{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;opacity:0;transition:opacity .28s var(--eo3),overlay .28s allow-discrete,display .28s allow-discrete}
+.menu[open]{opacity:1}
+@starting-style{.menu[open]{opacity:0}}
+.menu::backdrop{background:none}
+.menu-in{position:relative;min-height:100%;display:flex;flex-direction:column;isolation:isolate}
+.menu-top{display:flex;align-items:center;justify-content:space-between;height:calc(var(--n)*86px);padding:0 calc(var(--n)*40px)}
+.menu-top .logo{opacity:1}
+.menu-top .menu-btn{display:flex}
+.menu-list{display:flex;flex-direction:column;align-items:flex-start;padding:14px calc(var(--n)*40px) 24px}
+.menu-list a{padding:7px 0;font-size:clamp(26px,min(9vw,5.2vh),44px);font-weight:500;letter-spacing:-.035em;line-height:1.15;color:var(--muted)}
+.menu-list a[aria-current],.menu-list a:active{color:var(--ink)}
+.menu[open] .menu-list a{animation:menu-in .5s var(--eo3) both;animation-delay:calc(var(--i)*35ms)}
+@keyframes menu-in{from{opacity:0;transform:translateY(16px);filter:blur(6px)}}
+.menu-foot{position:relative;flex:1;min-height:130px;display:flex;align-items:flex-end;padding:0 calc(var(--n)*40px) max(24px,env(safe-area-inset-bottom))}
+.menu-foot::before{content:"";position:absolute;inset:0;z-index:-1;background:url(/art/fields.webp) center 70%/cover;-webkit-mask:linear-gradient(transparent,#000 55%);mask:linear-gradient(transparent,#000 55%)}
+.menu-foot .cbtn{width:100%;max-width:440px;justify-content:center}
+html:has(.menu[open]){overflow:hidden}
+@media (max-width:819px){.links{display:none}.nav .btn{margin-left:auto}.nav .menu-btn{display:flex;margin-left:8px}}
+@media (prefers-reduced-motion:reduce){.menu,.menu[open] .menu-list a{transition:none;animation:none}}
 /* over the detail sections the nav gets a frosted bar so links never sit on top of text */
 .nav{transition:background-color .35s,box-shadow .35s,backdrop-filter .35s}
 body.solid-nav .nav{background:rgba(241,236,234,.84);box-shadow:0 1px 0 rgba(31,36,48,.08);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
@@ -477,7 +499,18 @@ html:not(.m) .psub{max-width:62vw;margin-inline:auto} /* keeps the sub-line betw
     <a href="#security" data-go="security">Security</a>
   </div>
   <a class="btn" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  <button class="menu-btn open" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"/></svg></button>
 </nav>
+<dialog class="menu" id="menu" aria-label="Menu">
+  <div class="menu-in">
+    <div class="menu-top">
+      <a class="logo" href="#top" data-go="top" aria-label="Praetor home"><img src="/praetor-mark.png" alt="" width="46" height="46"></a>
+      <button class="menu-btn" type="button" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <nav class="menu-list" aria-label="Sections"></nav>
+    <div class="menu-foot"><a class="cbtn dark" href="/app">Launch App <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></div>
+  </div>
+</dialog>
 
 <main>
 <button class="scroll-cue" id="cue" aria-label="Scroll down"><svg class="cue-arc" viewBox="0 0 240 50" aria-hidden="true"><defs><path id="cue-path" d="M -74.4 120.35 A 224.5 224.5 0 0 1 314.4 120.35"/><linearGradient id="cue-fade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="cue-mask"><rect x="-20" y="-20" width="280" height="90" fill="url(#cue-fade)"/></mask></defs><g mask="url(#cue-mask)"><text><textPath href="#cue-path" id="cue-text"></textPath></text></g></svg><svg class="cue-mouse" viewBox="0 0 18 27" aria-hidden="true"><rect x=".9" y=".9" width="16.2" height="25.2" rx="8.1"/><path class="cue-wheel" d="M9 5v4.6"/></svg><svg class="cue-chev" viewBox="0 0 14.6 9.3" aria-hidden="true"><path d="M2.4 1 7.3 4.3 12.2 1"/><path d="M2.4 4.8 7.3 8.1l4.9-3.3"/></svg></button>
@@ -1223,8 +1256,18 @@ const goSection = g => {
   const reaim = () => { const y = Math.round(clamp(goY(g), 0, maxScroll())); if (Math.abs(y - (SMOOTH ? ty : scrollY)) > 4) goTo(y); if (++n < 12) setTimeout(reaim, 150); };
   setTimeout(reaim, 150);
 };
+// phone menu: same links as the header; marks where you are, closes before it scrolls
+const menu = $('#menu');
+$('.menu-list').append(...links.map((a, i) => { const c = a.cloneNode(true); c.removeAttribute('class'); c.removeAttribute('style'); c.style.setProperty('--i', i); return c; }));
+$('.menu-btn.open').addEventListener('click', () => {
+  $$('.menu-list a').forEach((c, i) => links[i].classList.contains('cur') ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current'));
+  menu.showModal();
+});
+$('.menu-top .menu-btn').addEventListener('click', () => menu.close());
+matchMedia('(min-width:820px)').addEventListener('change', e => { if (e.matches) menu.close(); });
 $$('[data-go]').forEach(a => a.addEventListener('click', e => {
   e.preventDefault();
+  menu.close();
   goSection(a.dataset.go);
 }));
 // the hash changing in place (back/forward, a typed #section): go there too
