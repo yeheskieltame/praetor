@@ -13,6 +13,8 @@ export type Market = {
   closeFeeBps: number;
   liqFeeBps: number;
   maxGainBps: number;
+  /** Open interest cap per side, base units. */
+  maxOi: string;
   borrowBpsPerDay: number;
   enabled: boolean;
   /** Quoted from ~10 min delayed public data until Pyth Lazer (testnet only). */
@@ -57,8 +59,35 @@ export const money = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFr
 export const priceOf = (p: { mantissa: string; expo: number }) => Number(p.mantissa) * 10 ** p.expo;
 export const pct = (x: number | null) => (x === null ? "n/a" : `${x >= 0 ? "↑" : "↓"} ${Math.abs(x * 100).toFixed(2)}%`);
 /** A market is open while its latest source price is young enough for the signer. */
-export function isOpen(m: Pick<Market, "quote" | "maxAgeMs">) {
-  return !!m.quote.price && Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000);
+/**
+ * live: a fresh price. closed: the exchange is shut (after hours, weekends): still tradable, priced on chain
+ * from the pool's long/short skew around the last close (spec §15). down: a 24/7 source stalled, not tradable.
+ */
+export function session(m: Pick<Market, "quote" | "maxAgeMs" | "info">): "live" | "closed" | "down" {
+  if (!m.quote.price) return "down";
+  if (Date.now() - Number(m.quote.price.timestampMs) < (m.maxAgeMs ?? 120_000)) return "live";
+  return m.info?.hours === "Exchange hours" ? "closed" : "down";
+}
+/** A live price: what liquidations need. */
+export const isOpen = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) === "live";
+/** Open or after hours: a trade can open or close now. */
+export const isTradable = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) !== "down";
+
+/** Leverage cap while the exchange is closed: half, at least 1x (as the validator checks). */
+export const closedLeverage = (maxLeverage: number) => Math.max(1, Math.floor(maxLeverage / 2));
+
+/**
+ * Price a trade gets while the exchange is closed: the last close moved by the pool's skew, averaged over the
+ * skew before and after this trade (preview of math.skew_price; the builder computes the exact figure).
+ */
+export function afterHoursPrice(m: Pick<Market, "feedId" | "maxLeverage" | "maxOi">, oi: OpenInterest[], close: number, side: "long" | "short", notional: number) {
+  const e = oi.find((x) => x.feedId === m.feedId);
+  const s0 = e ? tusd(e.long) - tusd(e.short) : 0;
+  const s1 = s0 + (side === "long" ? notional : -notional);
+  const maxOi = tusd(m.maxOi);
+  const band = Math.min(1 / m.maxLeverage, 0.2);
+  const s = Math.max(-2 * maxOi, Math.min(2 * maxOi, s0 + s1));
+  return { price: close * (1 + (band * s) / (2 * maxOi)), premium: (band * s) / (2 * maxOi) };
 }
 
 /** Borrow fee accrued so far (tUSD), rounded up like the validator. */

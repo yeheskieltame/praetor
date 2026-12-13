@@ -108,8 +108,9 @@ export async function marketPrice(feedId: number) {
 
 /**
  * Quote callback for a trade: fetches the price and signs it for the exact pool
- * input the transaction spends (a signature is single-use). Fails when the
- * market is closed.
+ * input the transaction spends (a signature is single-use). When the exchange is
+ * closed the quote is the last close, flagged closed, and the validator prices
+ * the trade from the pool's skew. Fails only when a 24/7 source is down.
  */
 export function quoteFor(feedId: number) {
   return async (nonce: { txHash: string; outputIndex: number }) => {
