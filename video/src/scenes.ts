@@ -19,7 +19,7 @@ export const SCENES: Scene[] = [
     shots: [
       { start: 0, end: 2.2, clip: "hero", from: 4.2, rate: 1.4, cam: [[0, 1.0, 0.5, 0.5], [1, 1.1, 0.5, 0.42]] },
       { start: 2.2, end: 6.0, clip: "markets", from: 2.0, rate: 1.05, cam: [[0, 1.12, 0.5, 0.58], [1, 1.22, 0.5, 0.62]] },
-      { start: 6.0, end: 10.14, clip: "markets", from: 6.8, rate: 0.62, cam: [[0, 1.15, 0.5, 0.5], [1, 1.38, 0.52, 0.48]] },
+      { start: 6.0, end: 10.14, clip: "markets", from: 7.2, rate: 0.62, cam: [[0, 1.15, 0.5, 0.5], [1, 1.38, 0.52, 0.48]] },
     ],
   },
   {
