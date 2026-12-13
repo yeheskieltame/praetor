@@ -30,6 +30,23 @@ export function pnl(side: Side, notional: bigint, entry: Price, exit: Price): bi
   return fdiv(notional * move, p0);
 }
 
+/**
+ * Price of a trade while the market's exchange is closed (mirror of
+ * math.skew_price, spec §15): the pool's long/short skew moves the last close.
+ * The trade moves the skew from s0 to s1 and pays the average; full skew moves
+ * the price by the band (1/max leverage, at most 20%). Buys round up, sales down.
+ */
+export function skewPrice(close: Price, s0: bigint, s1: bigint, maxLeverage: number, maxOi: bigint, buy: boolean): Price {
+  const band = BigInt(Math.min(Math.floor(10_000 / maxLeverage), 2_000));
+  const d = 2n * maxOi * 10_000n;
+  const s = clamp(s0 + s1, -2n * maxOi, 2n * maxOi);
+  const num = close.mantissa * 10_000n * (d + band * s);
+  return { mantissa: buy ? fdiv(num + d - 1n, d) : fdiv(num, d), expo: close.expo - 4 };
+}
+
+/** Leverage cap while the exchange is closed: half the market's, at least 1x. */
+export const closedLeverage = (maxLeverage: number) => Math.max(1, Math.floor(maxLeverage / 2));
+
 /** Borrow fee for holding `notional` from `from` to `to` (POSIX ms); rounded up like the validator. */
 export function borrowFee(notional: bigint, rateBpsPerDay: number, from: bigint, to: bigint): bigint {
   const elapsed = to > from ? to - from : 0n;

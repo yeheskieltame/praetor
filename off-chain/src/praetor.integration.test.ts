@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork } from "./node.js";
 import { signPrice, verificationKeyFromSeed } from "./oracle.js";
-import { borrowFee } from "./math.js";
+import { borrowFee, skewPrice } from "./math.js";
 import { DEFAULT_MARKETS, Praetor } from "./praetor.js";
 
 // End-to-end lifecycle against a local Yaci devnet: deploy the whole protocol
@@ -77,7 +77,10 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     expect(pool0.datum.shares).toBe(tusd(1_000));
 
     const price = (mantissa: bigint) => (nonce: { txHash: string; outputIndex: number }) =>
-      signPrice(ORACLE_SEED, { feedId: GOLD, mantissa, expo: -2, timestampMs: BigInt(Date.now()) }, nonce);
+      signPrice(ORACLE_SEED, { feedId: GOLD, mantissa, expo: -2, timestampMs: BigInt(Date.now()), closed: false }, nonce);
+    // a closed exchange: the last close (stamped a day ago), priced on chain from the pool's skew
+    const closedPrice = (mantissa: bigint) => (nonce: { txHash: string; outputIndex: number }) =>
+      signPrice(ORACLE_SEED, { feedId: GOLD, mantissa, expo: -2, timestampMs: BigInt(Date.now() - 86_400_000), closed: true }, nonce);
     const submit = async (built: { sign(): Promise<unknown>; submit(): Promise<unknown>; txHash: string }) => {
       await built.sign();
       await built.submit();
@@ -126,6 +129,23 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     // −250 reserve + 0.4 fee at open, then + 350 − (25 − borrow) equity returned to the pool,
     // plus the 0.5 close fee a liquidation now pays too.
     expect(afterLiq.stable).toBe(afterClose.stable + 75_900_000n + liqBorrow);
+    expect(await praetor.positions()).toHaveLength(0);
+
+    // Exchange closed: a 100 x 5 long at the 4,000.00 close pays the skew premium and twice the fee,
+    // can't be opened at 10x, can't be liquidated, and closes normally once a live price is back.
+    clock = Date.now();
+    await expect(praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 10, quote: closedPrice(400000n) })).rejects.toThrow(/leverage goes up to 5x/);
+    const market = DEFAULT_MARKETS.find((m) => m.feedId === GOLD)!;
+    await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, quote: closedPrice(400000n) }));
+    const [weekend] = await praetor.positions();
+    expect(weekend.datum.entry).toEqual(skewPrice({ mantissa: 400000n, expo: -2 }, 0n, tusd(500), market.maxLeverage, market.maxOi, true));
+    expect(weekend.datum.entry.mantissa).toBeGreaterThan(4_000_000_000n); // above the close: longs pay the premium
+    const afterWeekendOpen = await praetor.readPool();
+    // -250 reserve + 1.0 fee (2 x 0.1% of 500) - 0.2 to the treasury
+    expect(afterWeekendOpen.stable).toBe(afterLiq.stable - 250_000_000n + 800_000n);
+    await expect(praetor.liquidate(weekend.utxo, closedPrice(200000n))).rejects.toThrow(/Liquidations wait/);
+    clock = Date.now();
+    await submit(await praetor.close(weekend.utxo, price(400000n)));
     expect(await praetor.positions()).toHaveLength(0);
   }, 600_000);
 });

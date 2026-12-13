@@ -4,12 +4,14 @@ import { deserializeDatum, serializeData } from "@meshsdk/core";
 import {
   borrowFee,
   bps,
+  closedLeverage,
   isLiquidatable,
   payoutForShares,
   pnl,
   settleClose,
   settleLiquidation,
   sharesForDeposit,
+  skewPrice,
 } from "./math.js";
 import { QUOTE_TTL_MS, attestPrice, priceMessage, signPrice, verificationKeyFromSeed } from "./oracle.js";
 import {
@@ -57,8 +59,8 @@ describe("oracle signing matches the on-chain verifier", () => {
   const nonce = { txHash: "33".repeat(32), outputIndex: 0 };
 
   it("lays out the message exactly like praetor/oracle.price_message", () => {
-    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n, 1_765_400_120_000n, nonce)).toString("hex")).toBe(
-      "50524145544f523300000c518000000000064ab97e0000019b0a0a36000000019b0a0c0ac033333333333333333333333333333333333333333333333333333333333333330000",
+    expect(Buffer.from(priceMessage(3153, 412345n, -2, 1_765_400_000_000n, 1_765_400_120_000n, false, nonce)).toString("hex")).toBe(
+      "50524145544f523400000c518000000000064ab97e0000019b0a0a36000000019b0a0c0ac00033333333333333333333333333333333333333333333333333333333333333330000",
     );
   });
 
@@ -66,15 +68,15 @@ describe("oracle signing matches the on-chain verifier", () => {
     expect(verificationKeyFromSeed(seed)).toBe(
       "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
     );
-    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n }, nonce, 1_765_400_120_000n);
+    const signed = signPrice(seed, { feedId: 3153, mantissa: 400000n, expo: -2, timestampMs: 1_765_400_000_000n, closed: false }, nonce, 1_765_400_120_000n);
     expect(signed.signature).toBe(
-      "92bdad7866be07432cf08cc5aa0921f9ef0e5ee5bfeadd54afd98a337f406927a1037d4b536734eb518aceb6a7d3c9fca22970ab4f1b54d609d4b0bfb4c0a601",
+      "596e30aa77b4a01730323e090eaf3b41b348902e1bd1bb2b67cd19268a72634413424a990adc5d524e7a887a4198eab7d50d1a33c928b4621a873d197333800e",
     );
   });
 });
 
 describe("fallback signer attestation", () => {
-  const base = { feedId: 3153, mantissa: 37489000n, expo: -4, source: "public" as const };
+  const base = { feedId: 3153, mantissa: 37489000n, expo: -4, closed: false, source: "public" as const };
   const now = 1_765_400_000_000;
 
   it("keeps the source timestamp of a fresh price (never re-stamps it)", () => {
@@ -83,14 +85,48 @@ describe("fallback signer attestation", () => {
     expect(p.mantissa).toBe(37489000n);
   });
 
-  it("refuses a delayed source price (market closed for the fallback signer)", () => {
-    expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now)).toThrow(/market closed/);
+  it("refuses a stale 24/7 source: that is an outage, not a closed exchange", () => {
+    expect(() => attestPrice({ ...base, timestampMs: BigInt(now - 10 * 60_000) }, now)).toThrow(/price source down/);
   });
 
-  it("signs delayed futures data (10 to 20 min) for the delayed testnet markets, up to 25 min", () => {
+  it("signs delayed futures data (10 to 20 min) as live for the delayed testnet markets, up to 25 min", () => {
     const coffee = { ...base, feedId: 3967 };
-    expect(attestPrice({ ...coffee, timestampMs: BigInt(now - 20 * 60_000) }, now).timestampMs).toBe(BigInt(now - 20 * 60_000));
-    expect(() => attestPrice({ ...coffee, timestampMs: BigInt(now - 26 * 60_000) }, now)).toThrow(/market closed/);
+    const p = attestPrice({ ...coffee, timestampMs: BigInt(now - 20 * 60_000) }, now);
+    expect(p.timestampMs).toBe(BigInt(now - 20 * 60_000));
+    expect(p.closed).toBe(false);
+  });
+
+  it("signs an older price as the last close of a closed exchange, keeping its timestamp", () => {
+    const coffee = { ...base, feedId: 3967 };
+    const p = attestPrice({ ...coffee, timestampMs: BigInt(now - 2 * 86_400_000) }, now);
+    expect(p.closed).toBe(true);
+    expect(p.timestampMs).toBe(BigInt(now - 2 * 86_400_000));
+  });
+});
+
+// The same numbers as the Aiken tests skew_price_* in on-chain/lib/praetor/math.ak.
+describe("closed-exchange pricing mirrors the validator", () => {
+  const close = { mantissa: 400000n, expo: -2 };
+  it("prices a flat pool at the close", () => {
+    expect(skewPrice(close, 0n, 0n, 10, 1_000n, true)).toEqual({ mantissa: 4_000_000_000n, expo: -6 });
+  });
+  it("charges longs a premium and gives shorts a discount from the skew", () => {
+    expect(skewPrice(close, 0n, 500n, 10, 1_000n, true)).toEqual({ mantissa: 4_100_000_000n, expo: -6 });
+    expect(skewPrice(close, 0n, -500n, 10, 1_000n, false)).toEqual({ mantissa: 3_900_000_000n, expo: -6 });
+  });
+  it("leaves no edge in an open-then-close round trip", () => {
+    expect(skewPrice(close, 0n, 500n, 10, 1_000n, true)).toEqual(skewPrice(close, 500n, 0n, 10, 1_000n, false));
+  });
+  it("rounds against the trader and caps the band at 20%", () => {
+    const up = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 10, 7n, true);
+    const down = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 10, 7n, false);
+    expect(up.mantissa).toBe(down.mantissa + 1n);
+    expect(skewPrice({ mantissa: 100n, expo: 0 }, 1_000n, 5_000n, 2, 1_000n, true)).toEqual({ mantissa: 1_200_000n, expo: -4 });
+  });
+  it("halves leverage while closed, never below 1x", () => {
+    expect(closedLeverage(10)).toBe(5);
+    expect(closedLeverage(5)).toBe(2);
+    expect(closedLeverage(1)).toBe(1);
   });
 });
 
