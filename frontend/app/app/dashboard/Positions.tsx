@@ -57,7 +57,7 @@ export function Positions(props: { positions: Position[]; markets: Market[]; loc
                   </div>
                 </div>
                 <div className="pos-price">
-                  <span className="k" title={s.market && session(s.market) === "closed" ? "The exchange is closed. Closing now settles at the last close moved by the pool's skew, with a double close fee." : undefined}>
+                  <span className="k" title={s.market && session(s.market) === "closed" ? "The exchange is closed. Closing now settles at the last close moved by the pool's skew, with the higher after-hours fee." : undefined}>
                     {s.market && session(s.market) === "closed" ? "Entry → last close" : "Entry → now"}
                   </span>
                   <span>{money(s.entry, d)} → <strong>{s.now === null ? "n/a" : money(s.now, d)}</strong></span>

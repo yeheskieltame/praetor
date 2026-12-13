@@ -41,7 +41,7 @@ export type Position = {
   /** POSIX ms */
   openedAt: string;
 };
-export type OpenInterest = { feedId: number; long: string; short: string };
+export type OpenInterest = { feedId: number; long: string; short: string; anchor: string };
 export type State = {
   poolAddress: string;
   oracle: "signed" | "pyth";
@@ -73,6 +73,12 @@ export const isOpen = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => sessio
 /** Open or after hours: a trade can open or close now. */
 export const isTradable = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) !== "down";
 
+const skewBand = (maxLeverage: number) => Math.min(1 / maxLeverage, 0.2);
+
+/** Fee while the exchange is closed: twice the market's, never under band^2 / 12 (math.closed_fee_bps). */
+export const closedFeeBps = (feeBps: number, maxLeverage: number) =>
+  Math.max(2 * feeBps, Math.ceil((skewBand(maxLeverage) * 10_000) ** 2 / 120_000));
+
 /** Leverage cap while the exchange is closed: half, at least 1x (as the validator checks). */
 export const closedLeverage = (maxLeverage: number) => Math.max(1, Math.floor(maxLeverage / 2));
 
@@ -84,9 +90,10 @@ export function afterHoursPrice(m: Pick<Market, "feedId" | "maxLeverage" | "maxO
   const e = oi.find((x) => x.feedId === m.feedId);
   const s0 = e ? tusd(e.long) - tusd(e.short) : 0;
   const s1 = s0 + (side === "long" ? notional : -notional);
+  const anchor = e ? tusd(e.anchor) : 0;
   const maxOi = tusd(m.maxOi);
-  const band = Math.min(1 / m.maxLeverage, 0.2);
-  const s = Math.max(-2 * maxOi, Math.min(2 * maxOi, s0 + s1));
+  const band = skewBand(m.maxLeverage);
+  const s = Math.max(-2 * maxOi, Math.min(2 * maxOi, s0 + s1 - 2 * anchor));
   return { price: close * (1 + (band * s) / (2 * maxOi)), premium: (band * s) / (2 * maxOi) };
 }
 

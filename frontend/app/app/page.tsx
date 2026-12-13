@@ -9,7 +9,7 @@ import { artOf, GROUPS } from "@/lib/markets";
 import { MarketPicker } from "./MarketPicker";
 import type { Candle } from "./PriceChart";
 import { useApp } from "./provider";
-import { afterHoursPrice, api, closedLeverage, isOpen, isTradable, money, pct, priceOf, session, tusd, WAIT_WHY, Why } from "./shared";
+import { afterHoursPrice, api, closedFeeBps, closedLeverage, isOpen, isTradable, money, pct, priceOf, session, tusd, WAIT_WHY, Why } from "./shared";
 
 // The chart touches the DOM and canvas: client only.
 const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false, loading: () => <div className="chart-canvas" /> });
@@ -85,7 +85,7 @@ export default function TradeApp() {
       notional,
       entry,
       premium: ah?.premium ?? 0,
-      fee: (notional * selected.openFeeBps * (closed ? 2 : 1)) / 10_000,
+      fee: (notional * (closed ? closedFeeBps(selected.openFeeBps, selected.maxLeverage) : selected.openFeeBps)) / 10_000,
       borrowPerDay: (notional * selected.borrowBpsPerDay) / 10_000,
       maxGain: (notional * selected.maxGainBps) / 10_000,
       liq: side === "long" ? entry * (1 - lossToLiq) : entry * (1 + lossToLiq),
@@ -115,7 +115,7 @@ export default function TradeApp() {
                     className={`tag ${isOpen(selected) ? (selected.delayed ? "delayed" : "live") : closed ? "after" : ""}`}
                     title={
                       closed
-                        ? `${selected.info?.name ?? "This market"}'s exchange is closed. It still trades on Praetor: the price is the last close, moved by the pool's balance of longs and shorts. Leverage up to ${closedLeverage(selected.maxLeverage)}x, fees doubled, no liquidations until it reopens.`
+                        ? `${selected.info?.name ?? "This market"}'s exchange is closed. It still trades on Praetor: the price is the last close, moved by the pool's balance of longs and shorts. Leverage up to ${closedLeverage(selected.maxLeverage)}x, higher fees, no liquidations until it reopens.`
                         : selected.delayed
                           ? "On testnet this market uses futures data that runs 10 to 20 minutes behind, until Pyth Lazer is connected"
                           : undefined
@@ -187,7 +187,7 @@ export default function TradeApp() {
                   </dd>
                   <dt>Liquidation near</dt><dd>{money(preview.liq, digits)}</dd>
                   <dt>Max payout</dt><dd>{money(preview.maxGain)} tUSD</dd>
-                  <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD{closed && <span className="muted"> (after hours, 2×)</span>}</dd>
+                  <dt>Opening fee</dt><dd>{money(preview.fee)} tUSD{closed && <span className="muted"> (after hours)</span>}</dd>
                   <dt>Borrow fee</dt><dd>{money(preview.borrowPerDay)} tUSD / day</dd>
                 </dl>
               )}
