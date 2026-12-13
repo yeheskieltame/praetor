@@ -36,12 +36,21 @@ export function pnl(side: Side, notional: bigint, entry: Price, exit: Price): bi
  * The trade moves the skew from s0 to s1 and pays the average; full skew moves
  * the price by the band (1/max leverage, at most 20%). Buys round up, sales down.
  */
-export function skewPrice(close: Price, s0: bigint, s1: bigint, maxLeverage: number, maxOi: bigint, buy: boolean): Price {
-  const band = BigInt(Math.min(Math.floor(10_000 / maxLeverage), 2_000));
+export function skewPrice(close: Price, s0: bigint, s1: bigint, anchor: bigint, maxLeverage: number, maxOi: bigint, buy: boolean): Price {
+  const band = BigInt(skewBand(maxLeverage));
   const d = 2n * maxOi * 10_000n;
-  const s = clamp(s0 + s1, -2n * maxOi, 2n * maxOi);
+  const s = clamp(s0 + s1 - 2n * anchor, -2n * maxOi, 2n * maxOi);
   const num = close.mantissa * 10_000n * (d + band * s);
   return { mantissa: buy ? fdiv(num + d - 1n, d) : fdiv(num, d), expo: close.expo - 4 };
+}
+
+/** How far the skew can move a closed market's price, in bps: one max-leverage step, at most 20%. */
+export const skewBand = (maxLeverage: number) => Math.min(Math.floor(10_000 / maxLeverage), 2_000);
+
+/** Open or close fee while the exchange is closed: twice the fee, never under band^2 / 12 (math.closed_fee_bps). */
+export function closedFeeBps(feeBps: number, maxLeverage: number): number {
+  const band = skewBand(maxLeverage);
+  return Math.max(2 * feeBps, Math.floor((band * band + 119_999) / 120_000));
 }
 
 /** Leverage cap while the exchange is closed: half the market's, at least 1x. */

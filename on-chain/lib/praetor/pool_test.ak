@@ -318,19 +318,25 @@ fn base_pd() -> PoolDatum {
   PoolDatum { shares: 1_000_000_000, reserved: 0, oi: [] }
 }
 
+// after a live open the skew (500 long) is also the anchor
 fn open_pd() -> PoolDatum {
   PoolDatum {
     shares: 1_000_000_000,
     reserved: 250_000_000,
-    oi: [OpenInterest(gold, 500_000_000, 0)],
+    oi: [OpenInterest(gold, 500_000_000, 0, 500_000_000)],
   }
+}
+
+// the same long opened while the exchange was closed: the anchor stays put
+fn closed_open_pd() -> PoolDatum {
+  PoolDatum { ..open_pd(), oi: [OpenInterest(gold, 500_000_000, 0, 0)] }
 }
 
 fn closed_pd() -> PoolDatum {
   PoolDatum {
     shares: 1_000_000_000,
     reserved: 0,
-    oi: [OpenInterest(gold, 0, 0)],
+    oi: [OpenInterest(gold, 0, 0, 0)],
   }
 }
 
@@ -536,7 +542,7 @@ test open_reserve_above_free_fails() fail {
 }
 
 test open_oi_cap_fails() fail {
-  let pd = PoolDatum { ..base_pd(), oi: [OpenInterest(gold, 1_800_000_000, 0)] }
+  let pd = PoolDatum { ..base_pd(), oi: [OpenInterest(gold, 1_800_000_000, 0, 0)] }
   run_pool(
     pd,
     open_action(100_000_000, 5),
@@ -547,7 +553,7 @@ test open_oi_cap_fails() fail {
       outputs: [
         pool_output(
           750_400_000,
-          PoolDatum { ..open_pd(), oi: [OpenInterest(gold, 2_300_000_000, 0)] },
+          PoolDatum { ..open_pd(), oi: [OpenInterest(gold, 2_300_000_000, 0, 2_300_000_000)] },
         ),
         position_output(position_name(pool_ref()), long_position(400000)),
         treasury_out(100_000, pool_ref()),
@@ -623,11 +629,21 @@ fn settle_tx(
   outs: List<Output>,
   signers: List<VerificationKeyHash>,
 ) -> Transaction {
+  settle_from(open_pd(), closed_pd(), pool_out, outs, signers)
+}
+
+fn settle_from(
+  pd_in: PoolDatum,
+  pd_out: PoolDatum,
+  pool_out: Int,
+  outs: List<Output>,
+  signers: List<VerificationKeyHash>,
+) -> Transaction {
   Transaction {
     ..placeholder,
-    inputs: [pool_input(750_400_000, open_pd()), position_input()],
+    inputs: [pool_input(750_400_000, pd_in), position_input()],
     reference_inputs: [settings_input()],
-    outputs: [pool_output(pool_out, closed_pd()), ..outs],
+    outputs: [pool_output(pool_out, pd_out), ..outs],
     mint: from_asset(own, position_name(opened_at_ref()), -1),
     extra_signatories: signers,
     validity_range: interval.between(t1, t1 + 30_000),
@@ -1300,7 +1316,7 @@ fn closed_open_tx(entry: Price, pool_out: Int, treasury: Int) -> Transaction {
   Transaction {
     ..open_tx(t0),
     outputs: [
-      pool_output(pool_out, open_pd()),
+      pool_output(pool_out, closed_open_pd()),
       position_output(
         position_name(pool_ref()),
         PositionDatum { ..long_position(400000), entry },
@@ -1372,14 +1388,17 @@ test closed_open_full_leverage_fails() fail {
   )
 }
 
-// closing that long while closed at a 4,400.00 close: skew 500 -> 0, average
-// 250, so it sells at 4,455.00. pnl 56.875, fee 1, trader 155.875, pool +193.125
+// closing that after-hours long while still closed, at a 4,400.00 close:
+// skew 500 -> 0 against an anchor of 0, average 250, so it sells at 4,455.00.
+// pnl 56.875, fee 1, trader 155.875
 test closed_close_priced_by_skew_ok() {
   run_pool(
-    open_pd(),
+    closed_open_pd(),
     Close,
     c4400(),
-    settle_tx(
+    settle_from(
+      closed_open_pd(),
+      closed_pd(),
       944_325_000,
       [owner_out(155_875_000), treasury_out(200_000, pos_ref())],
       [owner],
@@ -1387,13 +1406,87 @@ test closed_close_priced_by_skew_ok() {
   )
 }
 
-test closed_close_at_the_bare_close_fails() fail {
-  // the live-price payout (exit 4,400, single fee) is refused when closed
+// a long opened live left the anchor at 500. Closing it after hours takes the
+// skew 500 -> 0, average -250 from the anchor: it sells at 4,345.00, paying
+// for its own impact. pnl 43.125, fee 1, trader 142.125. The anchor stays.
+fn live_opened_closed_pd() -> PoolDatum {
+  PoolDatum { ..closed_pd(), oi: [OpenInterest(gold, 0, 0, 500_000_000)] }
+}
+
+test closed_close_of_a_live_open_pays_its_impact_ok() {
   run_pool(
     open_pd(),
     Close,
     c4400(),
-    settle_tx(
+    settle_from(
+      open_pd(),
+      live_opened_closed_pd(),
+      958_075_000,
+      [owner_out(142_125_000), treasury_out(200_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test closed_close_of_a_live_open_collecting_its_own_skew_fails() fail {
+  // the audit's attack: open at the live close right before the exchange
+  // shuts, close after hours and be paid the premium your own long created
+  run_pool(
+    open_pd(),
+    Close,
+    c4400(),
+    settle_from(
+      open_pd(),
+      live_opened_closed_pd(),
+      944_325_000,
+      [owner_out(155_875_000), treasury_out(200_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test closed_close_resetting_the_anchor_fails() fail {
+  // a close after hours may not move the anchor
+  run_pool(
+    open_pd(),
+    Close,
+    c4400(),
+    settle_from(
+      open_pd(),
+      closed_pd(),
+      958_075_000,
+      [owner_out(142_125_000), treasury_out(200_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test live_open_without_re_anchoring_fails() fail {
+  // a live open must set the anchor to the new skew
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    p4000(),
+    Transaction {
+      ..open_tx(t0),
+      outputs: [
+        pool_output(750_400_000, closed_open_pd()),
+        position_output(position_name(pool_ref()), long_position(400000)),
+        treasury_out(100_000, pool_ref()),
+      ],
+    },
+  )
+}
+
+test closed_close_at_the_bare_close_fails() fail {
+  // the live-price payout (exit 4,400, single fee) is refused when closed
+  run_pool(
+    closed_open_pd(),
+    Close,
+    c4400(),
+    settle_from(
+      closed_open_pd(),
+      closed_pd(),
       950_800_000,
       [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
       [owner],

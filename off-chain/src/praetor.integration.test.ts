@@ -138,7 +138,7 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     const market = DEFAULT_MARKETS.find((m) => m.feedId === GOLD)!;
     await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, quote: closedPrice(400000n) }));
     const [weekend] = await praetor.positions();
-    expect(weekend.datum.entry).toEqual(skewPrice({ mantissa: 400000n, expo: -2 }, 0n, tusd(500), market.maxLeverage, market.maxOi, true));
+    expect(weekend.datum.entry).toEqual(skewPrice({ mantissa: 400000n, expo: -2 }, 0n, tusd(500), 0n, market.maxLeverage, market.maxOi, true));
     expect(weekend.datum.entry.mantissa).toBeGreaterThan(4_000_000_000n); // above the close: longs pay the premium
     const afterWeekendOpen = await praetor.readPool();
     // -250 reserve + 1.0 fee (2 x 0.1% of 500) - 0.2 to the treasury
@@ -146,6 +146,23 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90):
     await expect(praetor.liquidate(weekend.utxo, closedPrice(200000n))).rejects.toThrow(/Liquidations wait/);
     clock = Date.now();
     await submit(await praetor.close(weekend.utxo, price(400000n)));
+    expect(await praetor.positions()).toHaveLength(0);
+
+    // The audit's attack: open at the live close, then close after hours. The live open set the anchor,
+    // so the after-hours exit pays for this long's own impact (below the close) instead of collecting it.
+    const beforeLive = await praetor.readPool();
+    clock = Date.now();
+    await submit(await praetor.open({ feedId: GOLD, side: "long", margin: tusd(100), leverage: 5, quote: price(400000n) }));
+    expect((await praetor.readPool()).datum.oi.find((e) => e.feedId === GOLD)?.anchor).toBe(tusd(500));
+    const [live] = await praetor.positions();
+    clock = Date.now();
+    await submit(await praetor.close(live.utxo, closedPrice(400000n)));
+    const afterAttack = await praetor.readPool();
+    const gold = afterAttack.datum.oi.find((e) => e.feedId === GOLD)!;
+    expect(gold.long - gold.short).toBe(0n);
+    expect(gold.anchor).toBe(tusd(500)); // a close after hours leaves the anchor alone
+    // the pool kept 0.4 + 0.8 in fees plus the trader's impact loss and borrow fee: the attacker lost money
+    expect(afterAttack.stable - beforeLive.stable).toBeGreaterThan(1_200_000n);
     expect(await praetor.positions()).toHaveLength(0);
   }, 600_000);
 });

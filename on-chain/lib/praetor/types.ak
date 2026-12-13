@@ -52,6 +52,10 @@ pub type OpenInterest {
   feed_id: Int,
   long: Int,
   short: Int,
+  /// Skew (long minus short) after the last trade on a live price. While the
+  /// exchange is closed, prices move with the skew relative to this, so a
+  /// position opened live pays for its own impact when it closes after hours.
+  anchor: Int,
 }
 
 pub type PoolDatum {

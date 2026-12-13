@@ -98,13 +98,14 @@ pub fn skew_price(
   close: Price,
   s0: Int,
   s1: Int,
+  anchor: Int,
   max_leverage: Int,
   max_oi: Int,
   buy: Bool,
 ) -> Price {
-  let band = math.min(10_000 / max_leverage, 2_000)
+  let band = skew_band(max_leverage)
   let d = 2 * max_oi * 10_000
-  let s = math.clamp(s0 + s1, -2 * max_oi, 2 * max_oi)
+  let s = math.clamp(s0 + s1 - 2 * anchor, -2 * max_oi, 2 * max_oi)
   let num = close.mantissa * 10_000 * ( d + band * s )
   let m =
     if buy {
@@ -113,6 +114,21 @@ pub fn skew_price(
       num / d
     }
   Price { mantissa: m, expo: close.expo - 4 }
+}
+
+/// How far the skew can move a closed market's price, in bps: one
+/// max-leverage step, at most 20%.
+pub fn skew_band(max_leverage: Int) -> Int {
+  math.min(10_000 / max_leverage, 2_000)
+}
+
+/// Open or close fee while the exchange is closed: twice the market's fee, and
+/// never under band^2 / 12. Measured on notional, the order of trades along the
+/// skew curve can earn up to band^2 / 6 of a round trip; this floor makes the
+/// two fees of a round trip cover it.
+pub fn closed_fee_bps(fee_bps: Int, max_leverage: Int) -> Int {
+  let band = skew_band(max_leverage)
+  math.max(2 * fee_bps, ( band * band + 119_999 ) / 120_000)
 }
 
 /// LP shares minted for a deposit of `amount` into a pool worth `nav`.
@@ -210,37 +226,37 @@ test self_liquidation_pays_like_close() {
 }
 
 test skew_price_flat_pool_is_the_close() {
-  skew_price(Price(400000, -2), 0, 0, 10, 1_000, True) == Price(4_000_000_000, -6)
+  skew_price(Price(400000, -2), 0, 0, 0, 10, 1_000, True) == Price(4_000_000_000, -6)
 }
 
 test skew_price_longs_pay_a_premium() {
   // band 10% (10x); skew 0 -> 500 of max 1000: average 250, so +2.5%
-  skew_price(Price(400000, -2), 0, 500, 10, 1_000, True) == Price(4_100_000_000, -6)
+  skew_price(Price(400000, -2), 0, 500, 0, 10, 1_000, True) == Price(4_100_000_000, -6)
 }
 
 test skew_price_shorts_sell_at_a_discount() {
-  skew_price(Price(400000, -2), 0, -500, 10, 1_000, False) == Price(3_900_000_000, -6)
+  skew_price(Price(400000, -2), 0, -500, 0, 10, 1_000, False) == Price(3_900_000_000, -6)
 }
 
 test skew_price_round_trip_has_no_edge() {
   // opening then closing the same size at the same moment: bought at 2.5% up,
   // sold back at 2.5% up, so nothing is left but the fees
-  let opened = skew_price(Price(400000, -2), 0, 500, 10, 1_000, True)
-  let closed = skew_price(Price(400000, -2), 500, 0, 10, 1_000, False)
+  let opened = skew_price(Price(400000, -2), 0, 500, 0, 10, 1_000, True)
+  let closed = skew_price(Price(400000, -2), 500, 0, 0, 10, 1_000, False)
   opened == closed
 }
 
 test skew_price_rounds_against_the_trader() {
   // 3 x (1 + 0.1 x 1/14) = 3.0214285...: a buyer pays 3.0215, a seller gets 3.0214
-  let up = skew_price(Price(3, 0), 0, 1, 10, 7, True)
-  let down = skew_price(Price(3, 0), 0, 1, 10, 7, False)
+  let up = skew_price(Price(3, 0), 0, 1, 0, 10, 7, True)
+  let down = skew_price(Price(3, 0), 0, 1, 0, 10, 7, False)
   up.mantissa == down.mantissa + 1
 }
 
 test skew_price_band_caps_at_20_percent() {
   // 2x leverage would allow 50%; the band stops at 20%, and an outsized skew
   // (open interest above a lowered max_oi) is clamped to full
-  skew_price(Price(100, 0), 1_000, 5_000, 2, 1_000, True) == Price(1_200_000, -4)
+  skew_price(Price(100, 0), 1_000, 5_000, 0, 2, 1_000, True) == Price(1_200_000, -4)
 }
 
 test shares_first_deposit() {
@@ -257,4 +273,22 @@ test payout_pro_rata() {
 
 test bps_floor() {
   bps(999, 10) == 0 && bps(10_000, 10) == 10
+}
+
+test skew_price_moves_from_the_anchor() {
+  // a 500 long opened live left the anchor at 500: closing it after hours
+  // takes the skew 500 -> 0, so it sells below the close, not above it
+  skew_price(Price(400000, -2), 500, 0, 500, 10, 1_000, False) == Price(
+    3_900_000_000,
+    -6,
+  )
+}
+
+test closed_fee_doubles_or_covers_the_band() {
+  and {
+    // 10x: band 10%, floor 9 bps, so 2 x 10 wins
+    closed_fee_bps(10, 10) == 20,
+    // 5x: band 20%, floor 34 bps beats 2 x 15
+    closed_fee_bps(15, 5) == 34,
+  }
 }

@@ -4,6 +4,7 @@ import { deserializeDatum, serializeData } from "@meshsdk/core";
 import {
   borrowFee,
   bps,
+  closedFeeBps,
   closedLeverage,
   isLiquidatable,
   payoutForShares,
@@ -108,22 +109,26 @@ describe("fallback signer attestation", () => {
 describe("closed-exchange pricing mirrors the validator", () => {
   const close = { mantissa: 400000n, expo: -2 };
   it("prices a flat pool at the close", () => {
-    expect(skewPrice(close, 0n, 0n, 10, 1_000n, true)).toEqual({ mantissa: 4_000_000_000n, expo: -6 });
+    expect(skewPrice(close, 0n, 0n, 0n, 10, 1_000n, true)).toEqual({ mantissa: 4_000_000_000n, expo: -6 });
   });
   it("charges longs a premium and gives shorts a discount from the skew", () => {
-    expect(skewPrice(close, 0n, 500n, 10, 1_000n, true)).toEqual({ mantissa: 4_100_000_000n, expo: -6 });
-    expect(skewPrice(close, 0n, -500n, 10, 1_000n, false)).toEqual({ mantissa: 3_900_000_000n, expo: -6 });
+    expect(skewPrice(close, 0n, 500n, 0n, 10, 1_000n, true)).toEqual({ mantissa: 4_100_000_000n, expo: -6 });
+    expect(skewPrice(close, 0n, -500n, 0n, 10, 1_000n, false)).toEqual({ mantissa: 3_900_000_000n, expo: -6 });
   });
   it("leaves no edge in an open-then-close round trip", () => {
-    expect(skewPrice(close, 0n, 500n, 10, 1_000n, true)).toEqual(skewPrice(close, 500n, 0n, 10, 1_000n, false));
+    expect(skewPrice(close, 0n, 500n, 0n, 10, 1_000n, true)).toEqual(skewPrice(close, 500n, 0n, 0n, 10, 1_000n, false));
   });
   it("rounds against the trader and caps the band at 20%", () => {
-    const up = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 10, 7n, true);
-    const down = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 10, 7n, false);
+    const up = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 0n, 10, 7n, true);
+    const down = skewPrice({ mantissa: 3n, expo: 0 }, 0n, 1n, 0n, 10, 7n, false);
     expect(up.mantissa).toBe(down.mantissa + 1n);
-    expect(skewPrice({ mantissa: 100n, expo: 0 }, 1_000n, 5_000n, 2, 1_000n, true)).toEqual({ mantissa: 1_200_000n, expo: -4 });
+    expect(skewPrice({ mantissa: 100n, expo: 0 }, 1_000n, 5_000n, 0n, 2, 1_000n, true)).toEqual({ mantissa: 1_200_000n, expo: -4 });
   });
   it("halves leverage while closed, never below 1x", () => {
+    // a long opened live left the anchor at 500: closing it after hours sells below the close
+    expect(skewPrice(close, 500n, 0n, 500n, 10, 1_000n, false)).toEqual({ mantissa: 3_900_000_000n, expo: -6 });
+    expect(closedFeeBps(10, 10)).toBe(20);
+    expect(closedFeeBps(15, 5)).toBe(34);
     expect(closedLeverage(10)).toBe(5);
     expect(closedLeverage(5)).toBe(2);
     expect(closedLeverage(1)).toBe(1);
@@ -165,7 +170,7 @@ describe("borrow fee mirrors the validator", () => {
 
 describe("datums round-trip through CBOR", () => {
   it("pool datum", () => {
-    const pd: PoolDatum = { shares: 1_000n, reserved: 250n, oi: [{ feedId: 3153, long: 500n, short: 0n }] };
+    const pd: PoolDatum = { shares: 1_000n, reserved: 250n, oi: [{ feedId: 3153, long: 500n, short: 0n, anchor: 500n }] };
     const json = deserializeDatum(serializeData(poolDatumToData(pd), "Mesh"));
     expect(poolDatumFromJson(json)).toEqual(pd);
   });
