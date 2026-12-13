@@ -6,7 +6,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // token is a signed, self-describing string. A user "logs in" by signing a short
 // message with their Cardano wallet (CIP-8); the token then carries that address,
 // which is where their liquidation fees go.
-// ponytail: stateless, so a code can be replayed until it expires (5 min, PKCE-bound);
+// Simplification: stateless, so a code can be replayed until it expires (5 min, PKCE-bound);
 // a store of used codes would close that if this ever guards real money.
 
 const key = () => {
