@@ -126,7 +126,7 @@ const hourly: number[] = [];
 export const FAUCET_AMOUNT = 1_000_000_000n; // 1,000 tUSD
 
 // The faucet wallet also pays the keeper's network fees, so drips are limited per
-// address, per IP and per hour. ponytail: in-memory per instance; a shared store
+// address, per IP and per hour. simplification: in-memory per instance; a shared store
 // (or splitting faucet and keeper wallets) if this ever guards more than test ADA.
 export async function drip(address: string, ip: string): Promise<string> {
   const now = Date.now();

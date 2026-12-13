@@ -1,5 +1,5 @@
 //// Praetor: oracle-priced long/short markets against a stablecoin LP pool.
-//// The rules live in `praetor/pool`; see docs/superpowers/specs for the design.
+//// The rules live in `praetor/pool`; see spec/praetor.md for the design.
 
 use cardano/assets.{PolicyId}
 use cardano/transaction.{OutputReference, Transaction}
