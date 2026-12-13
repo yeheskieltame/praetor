@@ -73,11 +73,11 @@ export const isOpen = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => sessio
 /** Open or after hours: a trade can open or close now. */
 export const isTradable = (m: Pick<Market, "quote" | "maxAgeMs" | "info">) => session(m) !== "down";
 
-const skewBand = (maxLeverage: number) => Math.min(1 / maxLeverage, 0.2);
+const skewBand = (maxLeverage: number) => Math.min(1 / maxLeverage, 0.1);
 
-/** Fee while the exchange is closed: twice the market's, never under band^2 / 12 (math.closed_fee_bps). */
+/** Fee while the exchange is closed: twice the market's, never under band^2 / 3 (math.closed_fee_bps). */
 export const closedFeeBps = (feeBps: number, maxLeverage: number) =>
-  Math.max(2 * feeBps, Math.ceil((skewBand(maxLeverage) * 10_000) ** 2 / 120_000));
+  Math.max(2 * feeBps, Math.ceil((skewBand(maxLeverage) * 10_000) ** 2 / 30_000));
 
 /** Leverage cap while the exchange is closed: half, at least 1x (as the validator checks). */
 export const closedLeverage = (maxLeverage: number) => Math.max(1, Math.floor(maxLeverage / 2));
@@ -93,8 +93,10 @@ export function afterHoursPrice(m: Pick<Market, "feedId" | "maxLeverage" | "maxO
   const anchor = e ? tusd(e.anchor) : 0;
   const maxOi = tusd(m.maxOi);
   const band = skewBand(m.maxLeverage);
-  const s = Math.max(-2 * maxOi, Math.min(2 * maxOi, s0 + s1 - 2 * anchor));
-  return { price: close * (1 + (band * s) / (2 * maxOi)), premium: (band * s) / (2 * maxOi) };
+  const s = s0 + s1 - 2 * anchor;
+  // the validator refuses a trade that takes the skew more than max_oi from the anchor
+  const tooFar = Math.abs(s1 - anchor) > maxOi;
+  return { price: close * (1 + (band * s) / (2 * maxOi)), premium: (band * s) / (2 * maxOi), tooFar };
 }
 
 /** Borrow fee accrued so far (tUSD), rounded up like the validator. */

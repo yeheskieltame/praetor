@@ -85,6 +85,7 @@ export default function TradeApp() {
       notional,
       entry,
       premium: ah?.premium ?? 0,
+      tooFar: ah?.tooFar ?? false,
       fee: (notional * (closed ? closedFeeBps(selected.openFeeBps, selected.maxLeverage) : selected.openFeeBps)) / 10_000,
       borrowPerDay: (notional * selected.borrowBpsPerDay) / 10_000,
       maxGain: (notional * selected.maxGainBps) / 10_000,
@@ -198,14 +199,16 @@ export default function TradeApp() {
                     ? `${selected.info?.name ?? "This market"} has no fresh price right now. Try again in a minute.`
                     : !selected.enabled
                       ? "This market is paused in Settings, so no new trades can open."
-                      : locked
+                      : preview?.tooFar
+                        ? `After hours the pool can't lean further ${side === "long" ? "long" : "short"}. Try a smaller size, the other side, or wait for the exchange to reopen.`
+                        : locked
                         ? WAIT_WHY
                         : null
                 }
               >
               <button
                 className={`btn cta ${side} ${isTradable(selected) ? "" : "closed"}`}
-                disabled={locked || !isTradable(selected) || !selected.enabled}
+                disabled={locked || !isTradable(selected) || !selected.enabled || !!preview?.tooFar}
                 onClick={() => run(`Open ${side}`, { action: "open", feedId: selected.feedId, side, margin, leverage: lev })}
               >
                 {busy.startsWith("Open")
