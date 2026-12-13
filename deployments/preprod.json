@@ -6,18 +6,18 @@
     "keyHash": "bcd65b8bbbd934ea64ad4eb9891964211197a254923af4543f72d915"
   },
   "settings": {
-    "policyId": "8f8a2832d3d26ebfb7af32a440fe79485f1ceabf80a01e73270bb935",
-    "address": "addr_test1wz8c52pj60fxa0ah4ue2gs8709y97882h7q2q8nnyu9mjdgdwkp6s"
+    "policyId": "ae9dba7456927e945e0338df21622c3933ff3331765b62b2d0b5a711",
+    "address": "addr_test1wzhfmwn526f8a9z7qvud7gtz9sun8lenx9m9kc4j6z66wygdyrldr"
   },
   "pool": {
     "seed": {
-      "txHash": "640c70bf8f809327fb958bfe766066427e227743c311112d3eef264b22da4b5a",
+      "txHash": "8adf53cd2a21c8fdf224d03cb928dd55d0335ceb6b87c9fdf521c044050996dd",
       "outputIndex": 3
     },
-    "policyId": "0989d8047af87eaae871b3003c915b23c49311239eee01ec9a0b638a",
-    "address": "addr_test1wqycnkqy0tu8a2hgwxesq0y3tv3ufyc3yw0wuq0vng9k8zsk8mrc3",
+    "policyId": "3f4e1355396112368868a0f6d277956f2d8656e62dfb38f96161f9bf",
+    "address": "addr_test1wql5uy6489s3yd5gdzs0d5nhj4hjmpjkucklkw8ev9sln0cvnuz7v",
     "refScript": {
-      "txHash": "edf39fe7af63612d63789da75635b5a4ce25c22a43c05ebe1a1c0c7db4802154",
+      "txHash": "18587ae33fbedc96f838e7dc4ae4598377071c4fc9fd795f5f9d00ebae770a07",
       "outputIndex": 0
     }
   },
