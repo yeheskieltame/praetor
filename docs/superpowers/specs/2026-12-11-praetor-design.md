@@ -218,20 +218,30 @@ the price.
   closed quote: if its source stalls, the signer refuses. A closed quote keeps the source's own
   timestamp (the last close), so the validator skips the staleness check for it but still bounds the
   validity window, the expiry and the single-use nonce.
-- **Price = last close moved by the pool's skew.** With `s = long OI − short OI` for the feed before
-  the trade (`s0`) and after it (`s1`), `band = min(1 / max_leverage, 20%)` and `D = 2 × max_oi`:
-  `price = close × (1 + band × (s0 + s1) / D)`, with `s0 + s1` clamped to `±D`. Using the average of
-  before and after makes the price path independent, so splitting a trade or going round trip gains
-  nothing. Buys (open long, close short) round up, sells round down. The price can never leave
+- **Price = last close moved by the pool's skew, measured from an anchor.** Each market's open
+  interest entry carries `anchor`: the skew (`long OI − short OI`) after the last trade on a live
+  price. Live opens, closes and liquidations reset it; after-hours trades leave it alone. With the
+  skew before the trade (`s0`) and after it (`s1`), `band = min(1 / max_leverage, 20%)` and
+  `D = 2 × max_oi`: `price = close × (1 + band × (s0 + s1 − 2 × anchor) / D)`, clamped to `±D`.
+  Buys (open long, close short) round up, sells round down. The price can never leave
   `close × (1 ± band)`, the same bound trade.xyz uses for discovery.
-- **Safer limits while closed.** Leverage is capped at half the market's maximum (at least 1×), and
-  the open and close fees are doubled. No new Settings fields: both derive from the market's values.
+- **Why the anchor.** Without it, a long opened at the live close just before the exchange shuts
+  moves the skew for free, and closing it after hours pays it the premium it created (found in
+  review: 47,750 tUSD per close on a 500k coffee long). Measured from the anchor, that close sells
+  below the close instead: the position pays for its own impact.
+- **Safer limits while closed.** Leverage is capped at half the market's maximum (at least 1×). The
+  open and close fees are `max(2 × fee, band² / 12)`. Because PnL is measured on notional, the
+  order of trades along the curve can still earn up to about `band² / 6` of a round trip (FIFO
+  closes of stacked longs; simulated: 55 bps at a 20% band, 15 bps at 10%), so the floor makes the
+  two fees of a round trip cover it. No new Settings fields: all of it derives from the market.
 - **No liquidations while closed.** A trader is never liquidated on a price the real market did not
   trade. Liquidations resume with the first live price, and then use it.
 - **The pool cannot owe more than it holds.** Payouts are still clamped to margin plus reserve, so a
   gap at the reopen costs LPs at most what the reserve already set aside.
 
-Tests: Aiken positive cases (open and close priced by skew) and attacks (opening at the bare close,
-the single fee, full leverage, liquidating while closed, flipping the closed flag, an expired or
-unbounded closed quote); the TypeScript mirror is checked against the same numbers; the devnet run
-opens and closes a trade after hours.
+Tests: Aiken positive cases (open and close priced by skew, a live-opened long paying its impact)
+and attacks (opening at the bare close, the single fee, full leverage, collecting your own skew,
+resetting or skipping the anchor, liquidating while closed, flipping the closed flag, an expired or
+unbounded closed quote). Mutation checks: dropping the anchor or the re-anchoring makes those tests
+fail. The TypeScript mirror is checked against the same numbers; the devnet run trades after hours
+and replays the anchor attack, which now loses money.
