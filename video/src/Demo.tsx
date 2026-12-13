@@ -100,12 +100,14 @@ function EndCard() {
 function SceneView({ id }: { id: string }) {
   const scene = SCENES.find((s) => s.id === id)!;
   const len = sceneFrames(id);
+  // shot times are authored for the scene's planned length; stretch them to the narration we have
+  const k = len / FPS / scene.shots[scene.shots.length - 1].end;
   return (
     <AbsoluteFill style={{ background: BG, fontFamily }}>
       <div style={{ position: "absolute", left: M, top: M, width: SW, height: SH, borderRadius: 30, overflow: "hidden", background: "#fff", boxShadow: "0 30px 80px rgba(31,36,48,0.18)" }}>
         {scene.shots.map((shot, i) => {
-          const from = Math.round(shot.start * FPS);
-          const to = i === scene.shots.length - 1 ? len : Math.round(shot.end * FPS);
+          const from = Math.round(shot.start * k * FPS);
+          const to = i === scene.shots.length - 1 ? len : Math.round(shot.end * k * FPS);
           return (
             <Sequence key={i} from={from} durationInFrames={Math.max(1, to - from)} layout="none">
               <ShotView shot={shot} frames={to - from} />
