@@ -118,7 +118,7 @@ Crypto and gold never close. If their price source stalls, trading pauses instea
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
 2. Open [the app](https://praetor-fi.vercel.app/app), connect your wallet and press **Get test tUSD** for 1,000 test dollars.
 3. On **Trade**, pick a market and go long or short. Before you sign, you'll see the size, where you'd get liquidated, the most you can win, and the open and borrow fees.
-4. On **Pool**, follow one trade through the pool step by step, see what the pool is holding right now, and deposit or withdraw as an LP.
+4. On **Pool**, follow one trade through the pool step by step, see what the pool is holding right now, and deposit or withdraw as an LP (10%, 20%, 50%, 75% or Max fills the amount for you).
 5. On **Dashboard**, you'll find your portfolio, your open trades and how close each one is to liquidation, your liquidity, the market and your activity.
 6. On **Liquidate**, you'll see every open trade sorted by risk and the fee you'd earn for closing it, plus the URL and prompt to hand the job to an AI agent.
 
