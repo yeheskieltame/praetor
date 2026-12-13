@@ -31,3 +31,6 @@ devnet/logs/
 devnet/yaci-cli.history
 blueprint/plutus.json
 .vercel
+
+# demo video project (kept local only)
+video/
