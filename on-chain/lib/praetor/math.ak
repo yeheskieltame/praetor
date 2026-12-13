@@ -87,6 +87,34 @@ pub fn settle_liquidation(
   )
 }
 
+/// Price of a trade while the market's exchange is closed (spec §15). There is
+/// no live price, so the pool's own long/short skew moves the last close: the
+/// trade moves the skew from `s0` to `s1`, and pays the average of the two
+/// (the curve is linear, so no path through it makes money beyond its fees).
+/// Full skew (open interest at `max_oi` on one side only) moves the price by
+/// the band: 1/max leverage, at most 20%. `buy` rounds up, a sale rounds down,
+/// never in the trader's favour. Four more decimals keep small prices exact.
+pub fn skew_price(
+  close: Price,
+  s0: Int,
+  s1: Int,
+  max_leverage: Int,
+  max_oi: Int,
+  buy: Bool,
+) -> Price {
+  let band = math.min(10_000 / max_leverage, 2_000)
+  let d = 2 * max_oi * 10_000
+  let s = math.clamp(s0 + s1, -2 * max_oi, 2 * max_oi)
+  let num = close.mantissa * 10_000 * ( d + band * s )
+  let m =
+    if buy {
+      ( num + d - 1 ) / d
+    } else {
+      num / d
+    }
+  Price { mantissa: m, expo: close.expo - 4 }
+}
+
 /// LP shares minted for a deposit of `amount` into a pool worth `nav`.
 pub fn shares_for_deposit(amount: Int, shares: Int, nav: Int) -> Int {
   if shares == 0 {
@@ -179,6 +207,40 @@ test self_liquidation_pays_like_close() {
   let (to_trader, to_liquidator, _) = settle_liquidation(100, 250, -80, 1, 5)
   let (close_trader, _, _) = settle_close(100, 250, -80, 1)
   to_trader + to_liquidator == close_trader
+}
+
+test skew_price_flat_pool_is_the_close() {
+  skew_price(Price(400000, -2), 0, 0, 10, 1_000, True) == Price(4_000_000_000, -6)
+}
+
+test skew_price_longs_pay_a_premium() {
+  // band 10% (10x); skew 0 -> 500 of max 1000: average 250, so +2.5%
+  skew_price(Price(400000, -2), 0, 500, 10, 1_000, True) == Price(4_100_000_000, -6)
+}
+
+test skew_price_shorts_sell_at_a_discount() {
+  skew_price(Price(400000, -2), 0, -500, 10, 1_000, False) == Price(3_900_000_000, -6)
+}
+
+test skew_price_round_trip_has_no_edge() {
+  // opening then closing the same size at the same moment: bought at 2.5% up,
+  // sold back at 2.5% up, so nothing is left but the fees
+  let opened = skew_price(Price(400000, -2), 0, 500, 10, 1_000, True)
+  let closed = skew_price(Price(400000, -2), 500, 0, 10, 1_000, False)
+  opened == closed
+}
+
+test skew_price_rounds_against_the_trader() {
+  // 3 x (1 + 0.1 x 1/14) = 3.0214285...: a buyer pays 3.0215, a seller gets 3.0214
+  let up = skew_price(Price(3, 0), 0, 1, 10, 7, True)
+  let down = skew_price(Price(3, 0), 0, 1, 10, 7, False)
+  up.mantissa == down.mantissa + 1
+}
+
+test skew_price_band_caps_at_20_percent() {
+  // 2x leverage would allow 50%; the band stops at 20%, and an outsized skew
+  // (open interest above a lowered max_oi) is clamped to full
+  skew_price(Price(100, 0), 1_000, 5_000, 2, 1_000, True) == Price(1_200_000, -4)
 }
 
 test shares_first_deposit() {

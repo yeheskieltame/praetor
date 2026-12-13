@@ -192,6 +192,11 @@ fn bump_oi(
   }
 }
 
+/// Long minus short open interest of one market.
+fn skew(oi: List<OpenInterest>, feed_id: Int) -> Int {
+  side_oi(oi, feed_id, Long) - side_oi(oi, feed_id, Short)
+}
+
 fn side_oi(oi: List<OpenInterest>, feed_id: Int, side: Side) -> Int {
   when list.find(oi, fn(e) { e.feed_id == feed_id }) is {
     Some(e) ->
@@ -292,9 +297,7 @@ pub fn spend(
           let market = find_market(cfg, feed_id)
           let notional = margin * leverage
           let reserve = math.bps(notional, market.max_gain_bps)
-          let fee = math.bps(notional, market.open_fee_bps)
-          let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
-          let entry = read_price(
+          let q = read_price(
             oracle,
             tx,
             feed_id,
@@ -302,8 +305,39 @@ pub fn spend(
             price,
             own_ref,
           )
+          // closed exchange: half the leverage, twice the fee, priced by skew
+          let max_leverage =
+            if q.closed {
+              num.max(1, market.max_leverage / 2)
+            } else {
+              market.max_leverage
+            }
+          let fee =
+            math.bps(
+              notional,
+              if q.closed {
+                2 * market.open_fee_bps
+              } else {
+                market.open_fee_bps
+              },
+            )
+          let treasury_cut = math.bps(fee, cfg.protocol_fee_share_bps)
           let name = position_name(own_ref)
           let (opened_at, _) = window(tx)
+          let oi_after = bump_oi(pd.oi, feed_id, side, notional)
+          let entry =
+            if q.closed {
+              math.skew_price(
+                q.price,
+                skew(pd.oi, feed_id),
+                skew(oi_after, feed_id),
+                market.max_leverage,
+                market.max_oi,
+                side == Long,
+              )
+            } else {
+              q.price
+            }
           let expected_position = PositionDatum {
             owner,
             feed_id,
@@ -319,13 +353,14 @@ pub fn spend(
             borrow_bps_per_day: market.borrow_bps_per_day,
             opened_at,
           }
-          let oi = bump_oi(pd.oi, feed_id, side, notional)
+          let oi = oi_after
           and {
             others == [],
             valid_market(market),
             market.enabled,
             leverage >= 1,
-            leverage <= market.max_leverage,
+            leverage <= max_leverage,
+            entry.mantissa > 0,
             margin >= cfg.min_margin,
             reserve <= free_in,
             side_oi(oi, feed_id, side) <= market.max_oi,
@@ -348,7 +383,7 @@ pub fn spend(
         Close -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit = read_price(
+          let q = read_price(
             oracle,
             tx,
             ps.feed_id,
@@ -356,12 +391,35 @@ pub fn spend(
             price,
             own_ref,
           )
+          // closed exchange: the exit comes from the skew this close leaves
+          // behind, at twice the close fee
+          let exit =
+            if q.closed {
+              let market = find_market(cfg, ps.feed_id)
+              math.skew_price(
+                q.price,
+                skew(pd.oi, ps.feed_id),
+                skew(settled(pd, ps).oi, ps.feed_id),
+                market.max_leverage,
+                market.max_oi,
+                ps.side == Short,
+              )
+            } else {
+              q.price
+            }
           let pnl = net_pnl(ps, exit, tx)
           let (to_trader, fee_taken, to_pool) = math.settle_close(
             ps.margin,
             ps.reserve,
             pnl,
-            math.bps(ps.notional, ps.close_fee_bps),
+            math.bps(
+              ps.notional,
+              if q.closed {
+                2 * ps.close_fee_bps
+              } else {
+                ps.close_fee_bps
+              },
+            ),
           )
           let treasury_cut = math.bps(fee_taken, cfg.protocol_fee_share_bps)
           let tag = pos_input.output_reference
@@ -377,7 +435,7 @@ pub fn spend(
         Liquidate -> {
           expect [pos_input] = others
           let (ps, name) = read_position(pos_input, own)
-          let exit = read_price(
+          let q = read_price(
             oracle,
             tx,
             ps.feed_id,
@@ -385,6 +443,9 @@ pub fn spend(
             price,
             own_ref,
           )
+          // nobody is liquidated on a price the pool's own skew made
+          expect !q.closed
+          let exit = q.price
           let pnl = net_pnl(ps, exit, tx)
           let (to_trader, _to_liquidator, to_pool) = math.settle_liquidation(
             ps.margin,

@@ -227,6 +227,7 @@ fn signed(mantissa: Int, ts: Int, signature: ByteArray) -> Option<SignedPrice> {
       expo: -2,
       timestamp_ms: ts,
       valid_until_ms: ts + 120_000,
+      closed: False,
       signature,
     },
   )
@@ -236,7 +237,7 @@ fn p4000() -> Option<SignedPrice> {
   signed(
     400000,
     t0,
-    #"92bdad7866be07432cf08cc5aa0921f9ef0e5ee5bfeadd54afd98a337f406927a1037d4b536734eb518aceb6a7d3c9fca22970ab4f1b54d609d4b0bfb4c0a601",
+    #"596e30aa77b4a01730323e090eaf3b41b348902e1bd1bb2b67cd19268a72634413424a990adc5d524e7a887a4198eab7d50d1a33c928b4621a873d197333800e",
   )
 }
 
@@ -244,7 +245,7 @@ fn p4400() -> Option<SignedPrice> {
   signed(
     440000,
     t1,
-    #"cdeb99c7a3f9d0f6ed60d3aec037346ff3cd92111401f5be23fd6822ad18a8e448f28b4ac92f346f1ededd5050c48eb61a83dca829277574e100508262474d0e",
+    #"a4f61517c2f529f9efa1d73a13e5df4a35f564a6b60770a7200860246d9093db96d8ef765beeec171396038efd9d453bf9c30a070d774743cad7fd1f695bb005",
   )
 }
 
@@ -252,7 +253,7 @@ fn p3400() -> Option<SignedPrice> {
   signed(
     340000,
     t1,
-    #"094b632cfa22c6bad2307cd130655165b06d73b157a0c34a990dee5eec9a5a212314cdd93e3b85fcce5d8ca80b641088a53789594138c7241096f727e0486000",
+    #"a12c7aed4988876494e02b09e5a181630b1d03ae1e22eac9eb419470b95630d77394d49980c54794a1793af2cc5abbeb873328e17a6072bbd2d1ecb57c036c05",
   )
 }
 
@@ -260,7 +261,7 @@ fn p3600() -> Option<SignedPrice> {
   signed(
     360000,
     t1,
-    #"9357113be8d9740906ee5647fd09f88640d651e57fd332108839eb9907ffab3e809aff132774a3a2104b03edf3f2d0c11a65abd1d4e229edf2d14c0855cff301",
+    #"b7a3965fbb526657a5ab7ae9c2abeacf5fe753cf33c9856ddb747077ade706272473e425dc551899f70daf911e9f5d70e02da3cf0081a0c4f2b87114b9ed7304",
   )
 }
 
@@ -268,7 +269,7 @@ fn p6400() -> Option<SignedPrice> {
   signed(
     640000,
     t1,
-    #"20b4f85fc7a020fe8280f35c44cd563e1b9211ccfe9293e71e205c3ab899fd2f01eb2fdca3db51a921857e4e73290635ac4e048e649e12ed803103e7b436ef09",
+    #"fc84bab47c2a897ff785a782eec744d7a7304ce414686fafdfd1556b5d8672ab2bb63f1366ba389ce2d82220f5154a2c4e69bd8a3f436dca5d43c48635dd9e06",
   )
 }
 
@@ -276,7 +277,7 @@ fn p2000() -> Option<SignedPrice> {
   signed(
     200000,
     t1,
-    #"11131176f652a33521149e6b30acbee633a9de0e10ba5bd27c965ddf606d394a68b0229e319f54b251364b78b1006f9bc9662def34d62808c50f4e7ac8c00b00",
+    #"7ff66909732e384a830a33acfcfe60254cfb27c49dae3794e61cec37f0aa562e009c0e33addd5afc2286d247227c24312cd6ade6877010028c738dc33255fd0e",
   )
 }
 
@@ -289,7 +290,8 @@ fn p4400_expo4() -> Option<SignedPrice> {
       expo: -4,
       timestamp_ms: t1,
       valid_until_ms: t1 + 120_000,
-      signature: #"47ed86844e260d39ccc3dfc190534ac557b4962bd71566c3b4cbad787a382f0a036999356e2c779cad90fe91f046ea9c2c1a338f6b71ae6646945131454e3209",
+      closed: False,
+      signature: #"d56186148037275edf71f3a3e7c332c1944e130e4e089a96cd133a3098fb35e5f0a52b76e750e0f7b564ad6c703d9cc8046c6cc121e2850ec8f08ea98cc4db05",
     },
   )
 }
@@ -1248,4 +1250,163 @@ test market_bounds_ok() {
 test market_liquidatable_at_open_rejected() {
   // 20x with a 5% maintenance margin: a max-leverage position opens already liquidatable
   !valid_market(Market { ..gold_market(), max_leverage: 20 })
+}
+
+// ------------------------------- CLOSED EXCHANGE (spec §15) -------------------
+// Gold at 10x: the band is 10%, max_oi 2,000 tUSD. Quotes carry the last close
+// (stamped a day earlier) and `closed: True`.
+
+fn closed_quote(mantissa: Int, t: Int, signature: ByteArray) -> Option<SignedPrice> {
+  Some(
+    SignedPrice {
+      feed_id: gold,
+      mantissa,
+      expo: -2,
+      timestamp_ms: t - 86_400_000,
+      valid_until_ms: t + 120_000,
+      closed: True,
+      signature,
+    },
+  )
+}
+
+fn c4000() -> Option<SignedPrice> {
+  closed_quote(
+    400000,
+    t0,
+    #"d20b28d30cc23a769d117dd3e043ab9a8877af0342f5a56637de1169e6d238b62c6c3396ee2568df354a4ada207edc202de9c6c0e8a5a3cff0396c7df569150b",
+  )
+}
+
+fn c4400() -> Option<SignedPrice> {
+  closed_quote(
+    440000,
+    t1,
+    #"f372eed4a2fb07696a1de1ca6655e4c627e18144aa7fa2591212c904d7acf256d23241e507ebe913ae1f6337677483e18159609d6b3d479ab5bf5db1101c540f",
+  )
+}
+
+fn c3400() -> Option<SignedPrice> {
+  closed_quote(
+    340000,
+    t1,
+    #"72088c930ea9f708215fda2bb46aa5c8edb2fb9a425f6169e769bc909a2deaea00d46cf1e24d29b6c8226c9b4af184584fee82c26ce229cf41448890acecd800",
+  )
+}
+
+// 100 x 5 long on an empty book: skew 0 -> 500 of 2,000, average 250, so the
+// entry is the 4,000.00 close plus 1.25% = 4,050.00; the fee doubles to 1 tUSD
+fn closed_open_tx(entry: Price, pool_out: Int, treasury: Int) -> Transaction {
+  Transaction {
+    ..open_tx(t0),
+    outputs: [
+      pool_output(pool_out, open_pd()),
+      position_output(
+        position_name(pool_ref()),
+        PositionDatum { ..long_position(400000), entry },
+      ),
+      treasury_out(treasury, pool_ref()),
+    ],
+  }
+}
+
+test closed_open_priced_by_skew_ok() {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    c4000(),
+    closed_open_tx(Price(4_050_000_000, -6), 750_800_000, 200_000),
+  )
+}
+
+test closed_open_at_the_close_fails() fail {
+  // entering at the bare close would hand a weekend long the skew premium
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    c4000(),
+    closed_open_tx(Price(400000, -2), 750_800_000, 200_000),
+  )
+}
+
+test closed_open_single_fee_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(100_000_000, 5),
+    c4000(),
+    closed_open_tx(Price(4_050_000_000, -6), 750_400_000, 100_000),
+  )
+}
+
+// 50 x 10: same notional, margin 50; passes live, refused closed (cap 5x)
+fn ten_x_tx(entry: Price, pool_out: Int, treasury: Int) -> Transaction {
+  Transaction {
+    ..open_tx(t0),
+    inputs: [pool_input(1_000_000_000, base_pd())],
+    outputs: [
+      pool_output(pool_out, open_pd()),
+      position_output(
+        position_name(pool_ref()),
+        PositionDatum { ..long_position(400000), entry, margin: 50_000_000 },
+      ),
+      treasury_out(treasury, pool_ref()),
+    ],
+  }
+}
+
+test live_open_full_leverage_ok() {
+  run_pool(
+    base_pd(),
+    open_action(50_000_000, 10),
+    p4000(),
+    ten_x_tx(Price(400000, -2), 750_400_000, 100_000),
+  )
+}
+
+test closed_open_full_leverage_fails() fail {
+  run_pool(
+    base_pd(),
+    open_action(50_000_000, 10),
+    c4000(),
+    ten_x_tx(Price(4_050_000_000, -6), 750_800_000, 200_000),
+  )
+}
+
+// closing that long while closed at a 4,400.00 close: skew 500 -> 0, average
+// 250, so it sells at 4,455.00. pnl 56.875, fee 1, trader 155.875, pool +193.125
+test closed_close_priced_by_skew_ok() {
+  run_pool(
+    open_pd(),
+    Close,
+    c4400(),
+    settle_tx(
+      944_325_000,
+      [owner_out(155_875_000), treasury_out(200_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test closed_close_at_the_bare_close_fails() fail {
+  // the live-price payout (exit 4,400, single fee) is refused when closed
+  run_pool(
+    open_pd(),
+    Close,
+    c4400(),
+    settle_tx(
+      950_800_000,
+      [owner_out(149_500_000), treasury_out(100_000, pos_ref())],
+      [owner],
+    ),
+  )
+}
+
+test closed_liquidation_fails() fail {
+  // the same liquidation that passes on a live 3,400 is refused on a closed one
+  run_pool(
+    open_pd(),
+    Liquidate,
+    c3400(),
+    settle_tx(1_075_900_000, [owner_back(19_500_000)], []),
+  )
 }

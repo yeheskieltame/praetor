@@ -30,13 +30,23 @@ pub type SignedPrice {
   /// the quote past it, so a trader can't sit on a quote for the whole
   /// staleness window and use it only once the market has moved their way.
   valid_until_ms: Int,
+  /// The market's exchange is closed: `mantissa` is its last close, and the
+  /// trade is priced from the pool's own long/short skew around it (spec §15).
+  closed: Bool,
   signature: ByteArray,
 }
 
+/// A price this transaction may use, and whether the market's exchange is
+/// closed (then it is the last close, not a live price).
+pub type Quote {
+  price: Price,
+  closed: Bool,
+}
+
 /// Bytes signed by the fallback oracle key (mirrored off-chain):
-/// "PRAETOR3" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128)
-///   ‖ u64(timestamp_ms) ‖ u64(valid_until_ms) ‖ nonce tx id (32 bytes)
-///   ‖ u16(nonce output index).
+/// "PRAETOR4" ‖ u32(feed_id) ‖ u64(mantissa + 2^63) ‖ u8(expo + 128)
+///   ‖ u64(timestamp_ms) ‖ u64(valid_until_ms) ‖ u8(closed) ‖ nonce tx id
+///   (32 bytes) ‖ u16(nonce output index).
 /// The nonce is the pool input being spent, so a signature is single-use.
 pub fn price_message(
   feed_id: Int,
@@ -44,9 +54,10 @@ pub fn price_message(
   expo: Int,
   timestamp_ms: Int,
   valid_until_ms: Int,
+  closed: Bool,
   nonce: OutputReference,
 ) -> ByteArray {
-  "PRAETOR3"
+  "PRAETOR4"
     |> bytearray.concat(bytearray.from_int_big_endian(feed_id, 4))
     |> bytearray.concat(
         bytearray.from_int_big_endian(mantissa + 9_223_372_036_854_775_808, 8),
@@ -54,6 +65,16 @@ pub fn price_message(
     |> bytearray.concat(bytearray.from_int_big_endian(expo + 128, 1))
     |> bytearray.concat(bytearray.from_int_big_endian(timestamp_ms, 8))
     |> bytearray.concat(bytearray.from_int_big_endian(valid_until_ms, 8))
+    |> bytearray.concat(
+        bytearray.from_int_big_endian(
+          if closed {
+            1
+          } else {
+            0
+          },
+          1,
+        ),
+      )
     |> bytearray.concat(nonce.transaction_id)
     |> bytearray.concat(bytearray.from_int_big_endian(nonce.output_index, 2))
 }
@@ -70,11 +91,13 @@ pub fn window(tx: Transaction) -> (Int, Int) {
 /// included (its upper bound), and the window itself may not exceed the
 /// staleness limit, so a submitter cannot backdate the lower bound to an old
 /// price. A price may be at most 60 s ahead of the lower bound (clock skew).
-fn fresh(tx: Transaction, ts: Int, max_staleness_ms: Int) -> Bool {
+/// A closed market's last close is as old as the closure, so only the window
+/// is bounded; the signer's expiry still limits how long the quote lives.
+fn fresh(tx: Transaction, ts: Int, max_staleness_ms: Int, closed: Bool) -> Bool {
   let (lower, upper) = window(tx)
   and {
     upper - lower <= max_staleness_ms,
-    upper - ts <= max_staleness_ms,
+    closed || upper - ts <= max_staleness_ms,
     ts <= lower + 60_000,
   }
 }
@@ -89,7 +112,7 @@ pub fn read_price(
   max_staleness_ms: Int,
   signed: Option<SignedPrice>,
   nonce: OutputReference,
-) -> Price {
+) -> Quote {
   when source is {
     Signed { vk } -> {
       expect Some(p) = signed
@@ -104,14 +127,15 @@ pub fn read_price(
             p.expo,
             p.timestamp_ms,
             p.valid_until_ms,
+            p.closed,
             nonce,
           ),
           p.signature,
         )
-      expect fresh(tx, p.timestamp_ms, max_staleness_ms)
+      expect fresh(tx, p.timestamp_ms, max_staleness_ms, p.closed)
       let (_, upper) = window(tx)
       expect upper <= p.valid_until_ms
-      Price { mantissa: p.mantissa, expo: p.expo }
+      Quote { price: Price { mantissa: p.mantissa, expo: p.expo }, closed: p.closed }
     }
     PythLazer { pyth_id } -> {
       expect Some(price) = list.find_map(
@@ -140,8 +164,8 @@ pub fn read_price(
       )
       let (p, ts) = price
       expect p.mantissa > 0
-      expect fresh(tx, ts, max_staleness_ms)
-      p
+      expect fresh(tx, ts, max_staleness_ms, False)
+      Quote { price: p, closed: False }
     }
   }
 }
@@ -174,7 +198,8 @@ fn test_price() -> SignedPrice {
     expo: -2,
     timestamp_ms: test_ts,
     valid_until_ms: test_ts + 120_000,
-    signature: #"2c38b6033f37c9f40e0a1edb09d5d7e6fd8dbfc3977b719914ef96c465850676f4b232867bf39b381e687a4fdf86a4f29de2ecb3e951aee4213bf812277fe50d",
+    closed: False,
+    signature: #"aa0ee06fc0ac75803538065731af7d9a4365b45d9d4eaf318de69c5e2848b0ff4b0da349d3d5c05bac7debd0da2a4c429d5d445fdf31d61fb7dfe6cdade65302",
   }
 }
 
@@ -188,11 +213,11 @@ fn read(
   p: SignedPrice,
   n: OutputReference,
 ) -> Price {
-  read_price(Signed(test_vk), tx, feed_id, 60_000, Some(p), n)
+  read_price(Signed(test_vk), tx, feed_id, 60_000, Some(p), n).price
 }
 
 test price_message_layout() {
-  price_message(3153, 412345, -2, test_ts, test_ts + 120_000, nonce()) == #"50524145544f523300000c518000000000064ab97e0000019b0a0a36000000019b0a0c0ac033333333333333333333333333333333333333333333333333333333333333330000"
+  price_message(3153, 412345, -2, test_ts, test_ts + 120_000, False, nonce()) == #"50524145544f523400000c518000000000064ab97e0000019b0a0a36000000019b0a0c0ac00033333333333333333333333333333333333333333333333333333333333333330000"
 }
 
 test signed_ok() {
@@ -261,7 +286,7 @@ test signed_used_after_expiry() fail {
     300_000,
     Some(test_price()),
     nonce(),
-  ) == Price(412345, -2)
+  ).price == Price(412345, -2)
 }
 
 test signed_expiry_tampered() fail {
@@ -271,6 +296,35 @@ test signed_expiry_tampered() fail {
     SignedPrice { ..test_price(), valid_until_ms: test_ts + 3_600_000 },
     nonce(),
   ) == Price(412345, -2)
+}
+
+fn closed_price() -> SignedPrice {
+  // last close stamped a day before, quote signed for the next 2 minutes
+  SignedPrice {
+    ..test_price(),
+    timestamp_ms: test_ts - 86_400_000,
+    valid_until_ms: test_ts + 120_000,
+    closed: True,
+    signature: #"9b6144414e4117f1cc9f1e9270780562390e27e8ba817297897c00b386a7dca48f3fcd2cbc6d11458ff39aff6dac78e23827ded5877b4538580f13e15e86fd0e",
+  }
+}
+
+test signed_closed_last_close_is_accepted() {
+  // a day old is fine while the exchange is closed, and the quote says so
+  read_price(Signed(test_vk), tx_between(test_ts, test_ts + 30_000), 3153, 60_000, Some(closed_price()), nonce()) == Quote { price: Price(412345, -2), closed: True }
+}
+
+test signed_closed_flag_flipped() fail {
+  // the same day-old price passed off as live: the signature covers the flag
+  read(tx_between(test_ts, test_ts + 30_000), 3153, SignedPrice { ..closed_price(), closed: False }, nonce()) == Price(412345, -2)
+}
+
+test signed_closed_still_expires() fail {
+  read(tx_between(test_ts + 100_000, test_ts + 130_000), 3153, closed_price(), nonce()) == Price(412345, -2)
+}
+
+test signed_closed_window_still_bounded() fail {
+  read(tx_between(test_ts - 3_600_000, test_ts + 30_000), 3153, closed_price(), nonce()) == Price(412345, -2)
 }
 
 test signed_future() fail {
@@ -289,7 +343,7 @@ test signed_zero_price() fail {
     SignedPrice {
       ..test_price(),
       mantissa: 0,
-      signature: #"3bcef454ce0d186e7f582028bf63bbd63ec29d1f9ecdbd805d1f9efb49a7234045e9ac13a0ac9ba5f2e167eb3976211a219e8a07b3e1f9b6ae449758351c8d05",
+      signature: #"a6caa5676e8bfd14a12bace4cd6515bd081639f79d501e25b3c293146165c9d661c74c41013a8fdcc73e66d55a81ef7d9b04b6fe94566085da512a7fd4a81a02",
     },
     nonce(),
   ) == Price(0, -2)
@@ -303,5 +357,5 @@ test signed_missing() fail {
     60_000,
     None,
     nonce(),
-  ) == Price(412345, -2)
+  ).price == Price(412345, -2)
 }
