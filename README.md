@@ -105,10 +105,10 @@ Every price comes from a real market. Until Pyth Lazer is connected, oil and foo
 
 Coffee, wheat and the S&P 500 trade on exchanges that close at night and on weekends. Praetor doesn't. While an exchange is shut, the market shows **After hours** and still trades:
 
-- **The price is the last close, moved by the pool.** Longs opened after hours push it up, shorts push it down, never more than one max-leverage step (20% at most) from the close. The validator computes it from the pool's open interest, so nobody can make it up.
+- **The price is the last close, moved by the pool.** Longs opened after hours push it up, shorts push it down, never more than one max-leverage step (10% at most) from the close. The validator computes it from the pool's open interest, so nobody can make it up.
 - **Trades from before the close pay their own impact.** The pool remembers its balance at the last live trade and measures from there, so a position opened at the live price can't close after hours on the premium it created itself.
 - **Splitting a trade or going round trip gains nothing.** The price uses the pool's balance before and after your trade, and the after-hours fee is set high enough to cover any edge from the order of trades.
-- **Safer limits.** Half the usual leverage and at least double the fees until the exchange reopens.
+- **Safer limits.** Half the usual leverage, at least double the fees (0.34% per side today), and a cap on how far the pool can lean until the exchange reopens.
 - **Nobody gets liquidated after hours.** Liquidations wait for the first real price, so a thin weekend can't wipe out a trader.
 
 Crypto and gold never close. If their price source stalls, trading pauses instead.
@@ -225,7 +225,7 @@ All of it shipped as validator **v6**, redeployed on preprod, with a test for ev
 
 ## Tests
 
-- **143 Aiken checks**, and 71 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, opening after hours at the bare close or at full leverage, closing after hours on the skew your own live open created, liquidating while the exchange is closed, and more.
+- **145 Aiken checks**, and 73 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, opening after hours at the bare close or at full leverage, closing after hours on the skew your own live open created, liquidating while the exchange is closed, and more.
 - **Off-chain and MCP unit tests** that use the same settlement examples as the validator, including a devnet check that a keeper can sign a liquidation while the fee goes to someone else.
 - **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, then trade after hours (skew price, half leverage, no liquidation), and check the pool balance to the last unit, borrow fee included.
 
