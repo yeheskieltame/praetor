@@ -64,7 +64,7 @@ export default function Dashboard() {
               nearest={view.nearest}
             />
             <Positions positions={view.mine} markets={markets} locked={locked} onClose={(ref) => run("Close", { action: "close", ref })} />
-            <Liquidity shares={view.lpShares} value={view.lpValue} poolValue={view.poolValue} sharePrice={view.sharePrice} locked={locked} run={run} />
+            <Liquidity shares={view.lpShares} value={view.lpValue} poolValue={view.poolValue} sharePrice={view.sharePrice} wallet={state.wallet} pool={state.pool} locked={locked} run={run} />
           </>
         )}
 
