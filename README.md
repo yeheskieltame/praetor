@@ -16,6 +16,10 @@
 
 <p align="center">You don't buy the coffee. You take a side on where its price goes next.<br>If you're right, you get paid in stablecoin; if you're wrong, you pay.<br>Every trade settles in a Cardano smart contract against one shared pool,<br>so there's no order book and nobody on the other side to wait for.</p>
 
+<p align="center"><b>Watch the 1 minute demo</b></p>
+
+https://github.com/user-attachments/assets/d92d0717-f8e3-40ff-bf4b-7b0bab95b33b
+
 <p align="center"><sub>Built for the Cardano DevX Hackathon 2026 with <a href="https://github.com/input-output-hk/cardano-init"><code>cardano-init</code></a> (Aiken, MeshJS, Yaci DevKit) and IOG's <a href="https://github.com/input-output-hk/contracts-library">ContractsLibrary</a>.</sub></p>
 
 <p align="center"><a href="#try-it-on-preprod"><b>Try it</b></a> &nbsp;·&nbsp; <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp; <a href="#why-it-has-to-be-cardano"><b>Why Cardano</b></a> &nbsp;·&nbsp; <a href="#fees-and-revenue"><b>Fees and revenue</b></a> &nbsp;·&nbsp; <a href="#run-it-locally"><b>Run it locally</b></a> &nbsp;·&nbsp; <a href="#security"><b>Security</b></a> &nbsp;·&nbsp; <a href="#preprod-deployment"><b>Addresses</b></a></p>
