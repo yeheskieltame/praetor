@@ -210,17 +210,19 @@ What they found, and what we did:
 
 All of it shipped as validator **v6**, redeployed on preprod, with a test for every fix that fails on the old code. Full report with each finding before and after: [`docs/security/AUDIT.md`](docs/security/AUDIT.md). It's an AI-assisted audit; a third-party one comes before mainnet.
 
+**v7's after-hours pricing went through three more attack rounds before it shipped.** The first found that a long opened at the live price right before the close could cash in the skew it created itself, after hours. The second found that a big trade across the edge of the price range got a better fill than it should. Both are fixed (the anchor, and a cap on how far the pool can lean), each with a test that fails on the broken code. The third round found nothing it could exploit. Details in the [audit report](docs/security/AUDIT.md#v7-after-hours-pricing).
+
 ## Preprod deployment
 
-[`deployments/preprod.json`](deployments/preprod.json) is v6 (the [security audit](docs/security/AUDIT.md) fixes: quotes that expire, the borrow fee capped right, the close fee on liquidations). Older versions are kept as `preprod-v1…v5-superseded.json`, and tUSD uses the same policy in all of them.
+[`deployments/preprod.json`](deployments/preprod.json) is v7 (markets that never sleep: after-hours trading priced from the pool's skew), on top of v6's [security audit](docs/security/AUDIT.md) fixes. Older versions are kept as `preprod-v1…v6-superseded.json`, and tUSD uses the same policy in all of them.
 
 | Item | Value |
 |---|---|
-| Praetor script address (pool + positions) | `addr_test1wqycnkqy0tu8a2hgwxesq0y3tv3ufyc3yw0wuq0vng9k8zsk8mrc3` |
-| Praetor script hash / policy id (POOL, PLP, position NFTs) | `0989d8047af87eaae871b3003c915b23c49311239eee01ec9a0b638a` |
-| ContractsLibrary Settings policy id | `8f8a2832d3d26ebfb7af32a440fe79485f1ceabf80a01e73270bb935` (address `addr_test1wz8c52pj60fxa0ah4ue2gs8709y97882h7q2q8nnyu9mjdgdwkp6s`) |
+| Praetor script address (pool + positions) | `addr_test1wql5uy6489s3yd5gdzs0d5nhj4hjmpjkucklkw8ev9sln0cvnuz7v` |
+| Praetor script hash / policy id (POOL, PLP, position NFTs) | `3f4e1355396112368868a0f6d277956f2d8656e62dfb38f96161f9bf` |
+| ContractsLibrary Settings policy id | `ae9dba7456927e945e0338df21622c3933ff3331765b62b2d0b5a711` (address `addr_test1wzhfmwn526f8a9z7qvud7gtz9sun8lenx9m9kc4j6z66wygdyrldr`) |
 | Test stablecoin tUSD policy id | `058e02866a870b5be60b6f867a2dddd5f675f0154913f92f36d0a045` |
-| Reference script UTxO | `edf39fe7af63612d63789da75635b5a4ce25c22a43c05ebe1a1c0c7db4802154#0` |
+| Reference script UTxO | `18587ae33fbedc96f838e7dc4ae4598377071c4fc9fd795f5f9d00ebae770a07#0` |
 | Oracle | signed fallback, key `07e092ee86aa65953b0b5f6fb572982e0750e5e17d90c7792073de6afc1d318b` |
 
 ## Tests
@@ -235,6 +237,7 @@ All of it shipped as validator **v6**, redeployed on preprod, with a test for ev
 - **Throughput:** with one pool UTxO, only one pool transaction fits in each block. Mainnet needs a batcher.
 - **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades, so someone can deposit just before a liquidation and withdraw right after. v2 will mark to market or delay LP exits.
 - **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
+- **After-hours limits:** a trade that would push the pool more than its open-interest cap away from where it stood at the close waits for the reopen. Someone can pay about 5% impact plus fees to fill that room and hold other closes on that side until the reopen. That delays, it never locks funds: margin plus reserve still caps every loss.
 - **After-hours gaps:** when an exchange reopens far from its last close, positions opened after hours settle at the real price, and the pool takes that gap. Half leverage, double fees, the open-interest caps and the reserve clamp bound it; a mainnet version would also pull in a 24/7 reference (Pyth's session data or index perps) to steer the after-hours price.
 - **The gap between quote and inclusion:** a signed quote lives for two minutes, so a trader still has a small free option while their transaction is in flight. Two-step orders with a batcher close it.
 - **One pool for everything:** LPs can't pick which markets they back, and a bad day in one market reaches every LP (bounded by the reserves and open-interest caps). The contract already allows more than one pool, since each deployment launches its own pool with its own market list in Settings, so themed pools (a Food pool, a Crypto pool) are a deployment away. We'd add them once there's enough liquidity to split.
