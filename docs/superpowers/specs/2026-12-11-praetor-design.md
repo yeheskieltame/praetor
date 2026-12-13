@@ -204,3 +204,34 @@ An audit (see `docs/security/AUDIT.md`) found three validator issues; v6 fixes t
   min-ADA the trader locked at open.
 - `valid_market` also requires `max_leverage × maint_margin_bps < 10000`, so a max-leverage
   position never opens already liquidatable.
+
+## 15. Markets never sleep: pricing after hours, v7 (added 2026-12-13)
+
+Food, oil and the indices trade on exchanges that close at night and on weekends. Before v7 a closed
+market froze: no opens, no closes. v7 keeps them open around the clock, borrowing the idea behind
+trade.xyz's internal pricing and discovery bounds: while the exchange is shut, the pool itself sets
+the price.
+
+- **The quote says when the exchange is closed.** `SignedPrice` gains `closed: Bool`, covered by the
+  signature (message prefix `PRAETOR4`, one byte after the expiry). The signer sets it when the
+  source's last price is older than the feed's live limit. A 24/7 feed (crypto, gold) never gets a
+  closed quote: if its source stalls, the signer refuses. A closed quote keeps the source's own
+  timestamp (the last close), so the validator skips the staleness check for it but still bounds the
+  validity window, the expiry and the single-use nonce.
+- **Price = last close moved by the pool's skew.** With `s = long OI − short OI` for the feed before
+  the trade (`s0`) and after it (`s1`), `band = min(1 / max_leverage, 20%)` and `D = 2 × max_oi`:
+  `price = close × (1 + band × (s0 + s1) / D)`, with `s0 + s1` clamped to `±D`. Using the average of
+  before and after makes the price path independent, so splitting a trade or going round trip gains
+  nothing. Buys (open long, close short) round up, sells round down. The price can never leave
+  `close × (1 ± band)`, the same bound trade.xyz uses for discovery.
+- **Safer limits while closed.** Leverage is capped at half the market's maximum (at least 1×), and
+  the open and close fees are doubled. No new Settings fields: both derive from the market's values.
+- **No liquidations while closed.** A trader is never liquidated on a price the real market did not
+  trade. Liquidations resume with the first live price, and then use it.
+- **The pool cannot owe more than it holds.** Payouts are still clamped to margin plus reserve, so a
+  gap at the reopen costs LPs at most what the reserve already set aside.
+
+Tests: Aiken positive cases (open and close priced by skew) and attacks (opening at the bare close,
+the single fee, full leverage, liquidating while closed, flipping the closed flag, an expired or
+unbounded closed quote); the TypeScript mirror is checked against the same numbers; the devnet run
+opens and closes a trade after hours.

@@ -101,6 +101,17 @@ And it's the right time: Cardano has no market for food, metals or stocks yet ("
 
 Every price comes from a real market. Until Pyth Lazer is connected, oil and food only have delayed public futures data, so the app marks them **Delayed data** on testnet.
 
+### Markets never sleep
+
+Coffee, wheat and the S&P 500 trade on exchanges that close at night and on weekends. Praetor doesn't. While an exchange is shut, the market shows **After hours** and still trades:
+
+- **The price is the last close, moved by the pool.** More longs than shorts pushes it up, more shorts pushes it down, never more than one max-leverage step (20% at most) from the close. The validator computes it from the pool's open interest, so nobody can make it up.
+- **Splitting a trade or going round trip gains nothing.** The price uses the pool's balance before and after your trade, so the order you trade in doesn't matter.
+- **Safer limits.** Half the usual leverage and double the fees until the exchange reopens.
+- **Nobody gets liquidated after hours.** Liquidations wait for the first real price, so a thin weekend can't wipe out a trader.
+
+Crypto and gold never close. If their price source stalls, trading pauses instead.
+
 ## Try it on preprod
 
 1. Install **Lace** or **Eternl**, switch it to **preprod**, and grab some test ADA from the [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
@@ -153,9 +164,9 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 | Action | What the validator checks |
 |---|---|
 | Deposit / Withdraw | LP shares are priced on the whole pool (free + reserved); only free money can leave |
-| Open | Market is enabled; 1 ≤ leverage ≤ the cap; margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
-| Close | The owner signs; PnL is capped at the reserve, then the borrow fee comes off; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
-| Liquidate | Anyone can, but only when `margin + pnl ≤ notional × maintenance` (same PnL as a close); the close fee goes to the pool first, then the liquidator's fee, and the owner gets what's left plus the position's ADA |
+| Open | Market is enabled; 1 ≤ leverage ≤ the cap (half of it after hours); margin ≥ the minimum; reserve ≤ free liquidity; open interest per side stays under its cap; the owner signs; the price is fresh and authenticated; the position output is exact; the protocol fee goes to the treasury; fees, borrow rate and `opened_at` (the validity lower bound) are saved in the position |
+| Close | The owner signs; after hours the exit price comes from the pool's skew and the fee doubles; PnL is capped at the reserve, then the borrow fee comes off; pays `clamp(margin + pnl, 0, margin + reserve) − fee`; the rest returns to the pool; the position NFT is burned |
+| Liquidate | Never after hours. Anyone can, but only when `margin + pnl ≤ notional × maintenance` (same PnL as a close); the close fee goes to the pool first, then the liquidator's fee, and the owner gets what's left plus the position's ADA |
 | Position spend | Only together with the pool UTxO, which runs all of the above |
 
 - **All the settlement math is whole numbers.** The validator (`math.ak`) and a TypeScript copy (`off-chain/src/math.ts`) are tested on the same examples.
@@ -169,7 +180,7 @@ We read the chain through a [Demeter](https://demeter.run) Blockfrost port (`DEM
 `on-chain/lib/praetor/oracle.ak` reads prices from one of two sources, picked when the validator is deployed:
 
 - **Pyth Lazer** is where we're headed. Pyth's own withdraw script verifies the update in the same transaction, and Praetor checks the feed id and freshness. The parser comes from `pyth-lazer-cardano` (Apache-2.0, see `on-chain/lib/pyth_lazer/NOTICE`).
-- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR3" ‖ feed ‖ price ‖ expo ‖ source time ‖ expiry ‖ pool input`, always with the source's own timestamp and an expiry two minutes after signing. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
+- **A signed fallback** runs this deployment until our Pyth Lazer access comes through. One Ed25519 key signs `"PRAETOR4" ‖ feed ‖ price ‖ expo ‖ source time ‖ expiry ‖ closed ‖ pool input`, always with the source's own timestamp and an expiry two minutes after signing. Crypto and gold come from live public trades, indices are live during US hours, and oil and food use delayed futures data (up to 25 minutes old, testnet only). It's a key you have to trust, and the app says so.
 
 ### ContractsLibrary
 
@@ -213,9 +224,9 @@ All of it shipped as validator **v6**, redeployed on preprod, with a test for ev
 
 ## Tests
 
-- **119 Aiken checks**, and 61 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, and more.
+- **137 Aiken checks**, and 68 of them are attacks that must fail: forged Settings, backdated validity windows, replayed or expired prices, admin fee abuse, double satisfaction, a later `opened_at`, a skipped borrow fee, liquidating a healthy trade, self-liquidating to skip the close fee, opening after hours at the bare close or at full leverage, liquidating while the exchange is closed, and more.
 - **Off-chain and MCP unit tests** that use the same settlement examples as the validator, including a devnet check that a keeper can sign a liquidation while the fee goes to someone else.
-- **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, and check the pool balance to the last unit, borrow fee included.
+- **A full run on a throwaway Yaci devnet**: deploy, open a long, close it at +10%, open a short, liquidate it at +15%, then trade after hours (skew price, half leverage, no liquidation), and check the pool balance to the last unit, borrow fee included.
 
 ## Known limits and what's next
 
@@ -223,6 +234,7 @@ All of it shipped as validator **v6**, redeployed on preprod, with a test for ev
 - **Throughput:** with one pool UTxO, only one pool transaction fits in each block. Mainnet needs a batcher.
 - **LP pricing:** PLP is valued at book value (free + reserved) and ignores open trades, so someone can deposit just before a liquidation and withdraw right after. v2 will mark to market or delay LP exits.
 - **Borrow fee:** it's a flat rate per market for now. On mainnet it should rise and fall with how much of the pool is in use.
+- **After-hours gaps:** when an exchange reopens far from its last close, positions opened after hours settle at the real price, and the pool takes that gap. Half leverage, double fees, the open-interest caps and the reserve clamp bound it; a mainnet version would also pull in a 24/7 reference (Pyth's session data or index perps) to steer the after-hours price.
 - **The gap between quote and inclusion:** a signed quote lives for two minutes, so a trader still has a small free option while their transaction is in flight. Two-step orders with a batcher close it.
 - **One pool for everything:** LPs can't pick which markets they back, and a bad day in one market reaches every LP (bounded by the reserves and open-interest caps). The contract already allows more than one pool, since each deployment launches its own pool with its own market list in Settings, so themed pools (a Food pool, a Crypto pool) are a deployment away. We'd add them once there's enough liquidity to split.
 - **Keys:** on testnet the admin, the faucet and the hosted MCP keeper share one key. On mainnet, Settings goes behind a multisig and the keeper gets its own wallet with a spending limit.
