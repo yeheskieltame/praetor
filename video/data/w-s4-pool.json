@@ -1,0 +1,340 @@
+{
+	"systeminfo": "WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | SME = 1 | ACCELERATE = 1 | OPENMP = 1 | REPACK = 1 | ",
+	"model": {
+		"type": "small",
+		"multilingual": false,
+		"vocab": 51864,
+		"audio": {
+			"ctx": 1500,
+			"state": 768,
+			"head": 12,
+			"layer": 12
+		},
+		"text": {
+			"ctx": 448,
+			"state": 768,
+			"head": 12,
+			"layer": 12
+		},
+		"mels": 80,
+		"ftype": 1
+	},
+	"params": {
+		"model": "/Users/kiel/.cache/whisper/ggml-small.en.bin",
+		"language": "en",
+		"translate": false
+	},
+	"result": {
+		"language": "en"
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:00,000",
+				"to": "00:00:00,120"
+			},
+			"offsets": {
+				"from": 0,
+				"to": 120
+			},
+			"text": ""
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,120",
+				"to": "00:00:00,390"
+			},
+			"offsets": {
+				"from": 120,
+				"to": 390
+			},
+			"text": " One"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,390",
+				"to": "00:00:00,860"
+			},
+			"offsets": {
+				"from": 390,
+				"to": 860
+			},
+			"text": " shared"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,860",
+				"to": "00:00:01,320"
+			},
+			"offsets": {
+				"from": 860,
+				"to": 1320
+			},
+			"text": " pool"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,320",
+				"to": "00:00:01,810"
+			},
+			"offsets": {
+				"from": 1320,
+				"to": 1810
+			},
+			"text": " takes"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,810",
+				"to": "00:00:01,980"
+			},
+			"offsets": {
+				"from": 1810,
+				"to": 1980
+			},
+			"text": " the"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,980",
+				"to": "00:00:02,590"
+			},
+			"offsets": {
+				"from": 1980,
+				"to": 2590
+			},
+			"text": " other"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:02,590",
+				"to": "00:00:02,830"
+			},
+			"offsets": {
+				"from": 2590,
+				"to": 2830
+			},
+			"text": " side"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:02,830",
+				"to": "00:00:03,110"
+			},
+			"offsets": {
+				"from": 2830,
+				"to": 3110
+			},
+			"text": " of"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,110",
+				"to": "00:00:03,490"
+			},
+			"offsets": {
+				"from": 3110,
+				"to": 3490
+			},
+			"text": " every"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,490",
+				"to": "00:00:04,140"
+			},
+			"offsets": {
+				"from": 3490,
+				"to": 4140
+			},
+			"text": " trade"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,140",
+				"to": "00:00:04,140"
+			},
+			"offsets": {
+				"from": 4140,
+				"to": 4140
+			},
+			"text": "."
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,140",
+				"to": "00:00:04,660"
+			},
+			"offsets": {
+				"from": 4140,
+				"to": 4660
+			},
+			"text": " Liquid"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,660",
+				"to": "00:00:05,080"
+			},
+			"offsets": {
+				"from": 4660,
+				"to": 5080
+			},
+			"text": "ity"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:05,080",
+				"to": "00:00:05,700"
+			},
+			"offsets": {
+				"from": 5080,
+				"to": 5700
+			},
+			"text": " providers"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:05,700",
+				"to": "00:00:06,040"
+			},
+			"offsets": {
+				"from": 5700,
+				"to": 6040
+			},
+			"text": " earn"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:06,040",
+				"to": "00:00:06,370"
+			},
+			"offsets": {
+				"from": 6040,
+				"to": 6370
+			},
+			"text": " the"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:06,370",
+				"to": "00:00:06,730"
+			},
+			"offsets": {
+				"from": 6370,
+				"to": 6730
+			},
+			"text": " fees"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:06,730",
+				"to": "00:00:06,840"
+			},
+			"offsets": {
+				"from": 6730,
+				"to": 6840
+			},
+			"text": ","
+		},
+		{
+			"timestamps": {
+				"from": "00:00:06,840",
+				"to": "00:00:07,250"
+			},
+			"offsets": {
+				"from": 6840,
+				"to": 7250
+			},
+			"text": " the"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:07,250",
+				"to": "00:00:07,700"
+			},
+			"offsets": {
+				"from": 7250,
+				"to": 7700
+			},
+			"text": " borrow"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:07,700",
+				"to": "00:00:08,000"
+			},
+			"offsets": {
+				"from": 7700,
+				"to": 8000
+			},
+			"text": " fee"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:08,000",
+				"to": "00:00:08,340"
+			},
+			"offsets": {
+				"from": 8000,
+				"to": 8340
+			},
+			"text": ","
+		},
+		{
+			"timestamps": {
+				"from": "00:00:08,340",
+				"to": "00:00:08,360"
+			},
+			"offsets": {
+				"from": 8340,
+				"to": 8360
+			},
+			"text": " and"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:08,360",
+				"to": "00:00:08,880"
+			},
+			"offsets": {
+				"from": 8360,
+				"to": 8880
+			},
+			"text": " whatever"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:08,880",
+				"to": "00:00:09,350"
+			},
+			"offsets": {
+				"from": 8880,
+				"to": 9350
+			},
+			"text": " traders"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:09,350",
+				"to": "00:00:09,800"
+			},
+			"offsets": {
+				"from": 9350,
+				"to": 9800
+			},
+			"text": " lose"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:09,800",
+				"to": "00:00:09,840"
+			},
+			"offsets": {
+				"from": 9800,
+				"to": 9840
+			},
+			"text": "."
+		}
+	]
+}

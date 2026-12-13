@@ -1,0 +1,263 @@
+{
+	"systeminfo": "WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | SME = 1 | ACCELERATE = 1 | OPENMP = 1 | REPACK = 1 | ",
+	"model": {
+		"type": "small",
+		"multilingual": false,
+		"vocab": 51864,
+		"audio": {
+			"ctx": 1500,
+			"state": 768,
+			"head": 12,
+			"layer": 12
+		},
+		"text": {
+			"ctx": 448,
+			"state": 768,
+			"head": 12,
+			"layer": 12
+		},
+		"mels": 80,
+		"ftype": 1
+	},
+	"params": {
+		"model": "/Users/kiel/.cache/whisper/ggml-small.en.bin",
+		"language": "en",
+		"translate": false
+	},
+	"result": {
+		"language": "en"
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:00,000",
+				"to": "00:00:00,140"
+			},
+			"offsets": {
+				"from": 0,
+				"to": 140
+			},
+			"text": ""
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,140",
+				"to": "00:00:00,270"
+			},
+			"offsets": {
+				"from": 140,
+				"to": 270
+			},
+			"text": " So"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,270",
+				"to": "00:00:00,320"
+			},
+			"offsets": {
+				"from": 270,
+				"to": 320
+			},
+			"text": " P"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,320",
+				"to": "00:00:00,630"
+			},
+			"offsets": {
+				"from": 320,
+				"to": 630
+			},
+			"text": "reet"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,630",
+				"to": "00:00:00,810"
+			},
+			"offsets": {
+				"from": 630,
+				"to": 810
+			},
+			"text": "al"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:00,810",
+				"to": "00:00:01,290"
+			},
+			"offsets": {
+				"from": 810,
+				"to": 1290
+			},
+			"text": ","
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,290",
+				"to": "00:00:01,440"
+			},
+			"offsets": {
+				"from": 1290,
+				"to": 1440
+			},
+			"text": " trade"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,440",
+				"to": "00:00:01,670"
+			},
+			"offsets": {
+				"from": 1440,
+				"to": 1670
+			},
+			"text": " the"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:01,670",
+				"to": "00:00:02,300"
+			},
+			"offsets": {
+				"from": 1670,
+				"to": 2300
+			},
+			"text": " world"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:02,300",
+				"to": "00:00:02,560"
+			},
+			"offsets": {
+				"from": 2300,
+				"to": 2560
+			},
+			"text": " from"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:02,560",
+				"to": "00:00:02,920"
+			},
+			"offsets": {
+				"from": 2560,
+				"to": 2920
+			},
+			"text": " Card"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:02,920",
+				"to": "00:00:03,300"
+			},
+			"offsets": {
+				"from": 2920,
+				"to": 3300
+			},
+			"text": "ano"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,300",
+				"to": "00:00:03,340"
+			},
+			"offsets": {
+				"from": 3300,
+				"to": 3340
+			},
+			"text": ","
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,340",
+				"to": "00:00:03,670"
+			},
+			"offsets": {
+				"from": 3340,
+				"to": 3670
+			},
+			"text": " live"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,670",
+				"to": "00:00:03,770"
+			},
+			"offsets": {
+				"from": 3670,
+				"to": 3770
+			},
+			"text": " on"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,770",
+				"to": "00:00:03,990"
+			},
+			"offsets": {
+				"from": 3770,
+				"to": 3990
+			},
+			"text": " pre"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,990",
+				"to": "00:00:04,060"
+			},
+			"offsets": {
+				"from": 3990,
+				"to": 4060
+			},
+			"text": "-"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,060",
+				"to": "00:00:04,280"
+			},
+			"offsets": {
+				"from": 4060,
+				"to": 4280
+			},
+			"text": "pro"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,280",
+				"to": "00:00:04,350"
+			},
+			"offsets": {
+				"from": 4280,
+				"to": 4350
+			},
+			"text": "d"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,350",
+				"to": "00:00:04,720"
+			},
+			"offsets": {
+				"from": 4350,
+				"to": 4720
+			},
+			"text": " today"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:04,720",
+				"to": "00:00:04,980"
+			},
+			"offsets": {
+				"from": 4720,
+				"to": 4980
+			},
+			"text": "."
+		}
+	]
+}
