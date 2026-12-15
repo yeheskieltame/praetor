@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://praetor-fi.vercel.app"><img src="assets/readme/btn-app.svg?v=3" height="48" alt="Open the live app"></a>
-  <a href="pitch/praetor-pitch.pdf"><img src="assets/readme/btn-pitch.svg?v=3" height="48" alt="Read the pitch"></a>
+  <a href="praetor-pitch.pdf"><img src="assets/readme/btn-pitch.svg?v=3" height="48" alt="Read the pitch"></a>
   <a href="mcp/README.md"><img src="assets/readme/btn-agent.svg?v=3" height="48" alt="Add the AI agent"></a>
 </p>
 
@@ -256,9 +256,9 @@ off-chain/    MeshJS: transaction builders, datum codecs, oracle signer, CLI and
 frontend/     Next.js app: landing page, Trade, Pool, Dashboard, Liquidate, the hosted MCP server (/mcp) and its wallet sign-in (OAuth)
 mcp/          MCP server for AI-agent liquidators (tools, guide, prompt; runs hosted or on stdio)
 devnet/       Yaci DevKit throwaway chain for integration tests
-docs/         design spec, implementation plan and the security audit
-pitch/        the pitch deck (PDF)
+docs/         the security audit
 deployments/  deployed addresses per network
+praetor-pitch.pdf  the pitch deck
 ```
 
 ## License
